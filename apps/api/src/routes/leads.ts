@@ -220,8 +220,13 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       : checked.filter((lead: any) => lead.icp.status !== 'outside' || lead.signals?.leadType === 'inbound_form');
     // Leads the team marked "not relevant" are hidden unless includeNotRelevant=true.
     const includeNotRelevant = req.query.includeNotRelevant === 'true';
+    // Most recent first: newest day found first, then the higher score within
+    // the same day (decided 2026-12-02; it was score first).
+    // Day in the team's timezone (as the scan schedule: SCAN_TIMEZONE, India).
+    const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.SCAN_TIMEZONE || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const foundDay = (lead: any) => dayFormat.format(new Date(lead.discoveredAt));
     const visible = (includeNotRelevant ? inIcp : inIcp.filter((lead: any) => lead.signals?.workflow?.status !== 'not_relevant')).sort(
-      (a: any, b: any) => b.leadScore - a.leadScore
+      (a: any, b: any) => foundDay(b).localeCompare(foundDay(a)) || b.leadScore - a.leadScore
     );
     const total = visible.length;
     const leads = visible.slice((page - 1) * limit, page * limit);
