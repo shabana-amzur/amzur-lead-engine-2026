@@ -5,7 +5,7 @@ import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile } from '../lib/companyProfile';
 import { classifyLinkedInPost } from '../lib/linkedinFilters';
-import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed } from '../lib/linkedinPost';
+import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
@@ -798,52 +798,24 @@ async function saveLinkedInLead(search, result, seenCompanies) {
 
   try {
     await prisma.lead.create({
-      data: {
-        companyName: author,
-        industry,
-        website: null,
-        employees: null,
-        revenue: null,
-        hq: null,
+      data: linkedInLeadData({
+        author,
+        authorUrl,
+        authorLocation,
+        url,
+        post,
+        requirement: requirementFromPost(post),
         lob,
-        intentSignal: search.intent,
-        recommendedService: LOB_SERVICES[lob],
-        leadScore: score,
+        industry,
+        intent: search.intent,
+        score,
         source: `${search.query} (${result.provider || 'web search'} · LinkedIn)`,
-        outreachEmail: null,
-        signals: {
-          leadType: 'linkedin_post',
-          dataSource: 'LinkedIn',
-          author,
-          authorProfileUrl: authorUrl,
-          authorLocation,
-          postedAt: postedAt ? postedAt.toISOString() : null,
-          postedAtSource: postedAt ? 'LinkedIn post ID' : null,
-          postedAtChecked: true,
-          whyThisLead: [search.intent, 'Publicly asked for a provider on LinkedIn', 'Company not yet identified'],
-          searchContext: text.substring(0, 500),
-          tavilyUrl: url,
-          techStack: [],
-          sourceTitle: result.title || null,
-          requirement: requirementFromPost(post),
-          linkedinPost: {
-            author: post.author,
-            authorUrl: post.authorUrl,
-            authorFollowers: post.authorFollowers,
-            likes: post.likes,
-            comments: post.comments,
-            postedAt: post.postedAt,
-            hashtags: post.hashtags,
-            isRequest: true,
-            notRequestReason: null,
-            fetchedAt: post.fetchedAt,
-          },
-          requirementChecked: true,
-          geography: geo.region,
-          location: geo.location,
-          requirementRegion: geo.needRegion,
-        },
-      },
+        postedAt,
+        postedAtSource: 'LinkedIn post ID',
+        searchContext: text.substring(0, 500),
+        title: result.title || null,
+        geo,
+      }),
     });
     console.log(`   ✅ LinkedIn lead: ${author} (${lob}, ${industry}, ${geo.region}${geo.location ? `: ${geo.location}` : ''})`);
     return true;
@@ -851,6 +823,151 @@ async function saveLinkedInLead(search, result, seenCompanies) {
     console.error(`   ❌ Error saving LinkedIn lead:`, error.message);
     return false;
   }
+}
+
+// The lead record for a LinkedIn post (found by a scan or added by hand).
+function linkedInLeadData({ author, authorUrl, authorLocation, url, post, requirement, lob, industry, intent, score, source, postedAt, postedAtSource, searchContext, title, geo, extra = {} }) {
+  return {
+    companyName: author,
+    industry,
+    website: null,
+    employees: null,
+    revenue: null,
+    hq: null,
+    lob,
+    intentSignal: intent,
+    recommendedService: LOB_SERVICES[lob],
+    leadScore: score,
+    source,
+    outreachEmail: null,
+    signals: {
+      leadType: 'linkedin_post',
+      dataSource: 'LinkedIn',
+      author,
+      authorProfileUrl: authorUrl,
+      authorLocation,
+      postedAt: postedAt ? postedAt.toISOString() : null,
+      postedAtSource: postedAt ? postedAtSource : null,
+      postedAtChecked: true,
+      whyThisLead: [intent, 'Publicly asked for a provider on LinkedIn', 'Company not yet identified'],
+      searchContext,
+      tavilyUrl: url,
+      techStack: [],
+      sourceTitle: title,
+      requirement,
+      linkedinPost: {
+        author: post.author,
+        authorUrl: post.authorUrl,
+        authorFollowers: post.authorFollowers,
+        likes: post.likes,
+        comments: post.comments,
+        postedAt: post.postedAt,
+        hashtags: post.hashtags,
+        isRequest: true,
+        notRequestReason: null,
+        fetchedAt: post.fetchedAt,
+      },
+      requirementChecked: true,
+      geography: geo.region,
+      location: geo.location,
+      requirementRegion: geo.needRegion,
+      ...extra,
+    },
+  };
+}
+
+// Posted date from a post link's activity id (…-activity-123… or …activity:123…).
+function postDateFromLink(url) {
+  const match = String(url || '').match(/activity[-:](\d{19})/);
+  return match ? linkedInPostDate(`activity-${match[1]}`) : null;
+}
+
+/**
+ * Add a LinkedIn post someone found themselves (the dashboard's "Add LinkedIn
+ * post"). Runs the same checks as a scan: a real request for a provider, the
+ * author's profile location and the places named in the post in the target
+ * regions, and posted within LINKEDIN_MAX_AGE_DAYS days. A failed check is
+ * returned for the person to confirm; force saves anyway.
+ * @param {{ url: string, text?: string, author?: string, postedAt?: string, lob?: string, force?: boolean }} input
+ *   url: the post link, or the author's profile link when the post link isn't
+ *   at hand. text: the post as pasted, needed when LinkedIn can't be read.
+ * @returns {Promise<{ status: 'saved', lead: object } | { status: 'rejected', reason: string }
+ *   | { status: 'duplicate', leadId: string, name: string } | { status: 'invalid', error: string }>}
+ */
+export async function addLinkedInPostByHand({ url = '', text = '', author: authorName = '', postedAt: postedAtInput = '', lob: lobInput = '', force = false } = {}) {
+  const link = String(url).trim().replace(/\?.*$/, '');
+  const pasted = String(text).trim();
+  const isPost = /linkedin\.com\/(posts|feed\/update)\//i.test(link);
+  const isProfile = /linkedin\.com\/in\//i.test(link);
+  if (!isPost && !isProfile) return { status: 'invalid', error: "Paste the post's LinkedIn link (⋯ → Copy link to post), or the author's profile link." };
+
+  // The post as LinkedIn shows it, when it can be read (free).
+  let read = null;
+  if (/\/posts\//i.test(link)) {
+    const { post, removed } = await readLinkedInPost(link);
+    if (removed) return { status: 'invalid', error: 'LinkedIn says this post has been deleted.' };
+    read = post;
+  }
+  const body = read ? read.body : pasted;
+  if (!body) {
+    return {
+      status: 'invalid',
+      error: isProfile ? "A profile link doesn't include the post: paste the post's text as well." : "LinkedIn didn't show this post right now: paste the post's text as well.",
+    };
+  }
+  const author = (read?.author && read.author.replace(/,.*$/, '').trim()) || String(authorName).trim();
+  if (!author) return { status: 'invalid', error: "Enter the author's name." };
+
+  const key = companyKey(author);
+  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
+  const duplicate = leads.find((lead) => (lead.signals && lead.signals.tavilyUrl === link) || companyKey(lead.companyName) === key);
+  if (duplicate) return { status: 'duplicate', leadId: duplicate.id, name: duplicate.companyName };
+
+  const lob = LOB_SERVICES[lobInput] ? lobInput : inferLob(body);
+  const industry = classifyIndustry(body);
+  const slug = linkedInSlug(link);
+  const authorUrl = read?.authorUrl || (isProfile ? link : slug ? `https://www.linkedin.com/in/${slug}/` : null);
+  const authorLocation = authorUrl ? await findAuthorLocation(authorUrl) : null;
+  const geo = linkedInGeography({ author: authorLocation, text: body, lob });
+  const fromLink = postDateFromLink(link);
+  const typed = postedAtInput ? new Date(postedAtInput) : null;
+  const postedAt = fromLink || (typed && !Number.isNaN(typed.getTime()) ? typed : new Date());
+
+  const problems = [];
+  const verdict = classifyLinkedInPost(isPost ? link : '', body);
+  if (!verdict.ok) problems.push(verdict.reason);
+  if (!geo.ok) problems.push(geo.reason);
+  if (Date.now() - postedAt.getTime() > LINKEDIN_MAX_AGE_DAYS * 86400000) problems.push(`posted more than ${LINKEDIN_MAX_AGE_DAYS} days ago`);
+  if (problems.length && !force) return { status: 'rejected', reason: problems.join('; ') };
+
+  const structured = read || { ...structurePost(body), body, author, authorUrl, authorFollowers: null, likes: null, comments: null, postedAt: null };
+  const requirement = requirementFromPost({ ...structured, author });
+  if (!read) requirement.from = 'LinkedIn post (text pasted by hand)';
+  const intent = `Asked on LinkedIn for ${LOB_SERVICES[lob]}`;
+  const lead = await prisma.lead.create({
+    data: linkedInLeadData({
+      author,
+      authorUrl,
+      authorLocation,
+      url: link,
+      post: { ...structured, author: structured.author || author, fetchedAt: structured.fetchedAt || new Date().toISOString() },
+      requirement,
+      lob,
+      industry,
+      intent,
+      score: scoreLead(industry, 80, 90),
+      source: `Added by hand on the dashboard (${isPost ? 'post link' : 'profile link; post link not given'})`,
+      postedAt,
+      postedAtSource: fromLink ? 'LinkedIn post ID' : typed ? 'Entered by hand' : 'Date added',
+      // Kept in full: the post can only be re-checked from this text when LinkedIn can't be read.
+      searchContext: body.substring(0, 3000),
+      title: structured.ask || null,
+      geo,
+      extra: { addedManually: true, ...(problems.length ? { savedDespite: problems } : {}) },
+    }),
+  });
+  console.log(`   ✅ LinkedIn lead added by hand: ${author} (${lob}, ${industry}, ${geo.region})${problems.length ? ` despite: ${problems.join('; ')}` : ''}`);
+  return { status: 'saved', lead };
 }
 
 /**

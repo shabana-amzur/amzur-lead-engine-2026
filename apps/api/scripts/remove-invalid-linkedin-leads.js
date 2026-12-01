@@ -41,6 +41,9 @@ async function main() {
       invalid.push({ ...lead, reason: 'post deleted on LinkedIn' });
       continue;
     }
+    // Added by hand on the dashboard: someone chose it (possibly with "Save
+    // anyway"), so only a deleted post removes it.
+    if (lead.signals.addedManually) continue;
     const verdict = classifyLinkedInPost(lead.signals.tavilyUrl, post ? post.body : lead.signals.searchContext || '');
     if (!verdict.ok) {
       invalid.push({ ...lead, reason: `${verdict.reason}${post ? '' : ' (from the snippet)'}` });
