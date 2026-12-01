@@ -10,7 +10,7 @@
 //   Recency              up to 15  15 when posted today, 0 at 20 days
 //   Priority industry        5     priority industries in config/industries.json
 //                                  (Healthcare, Pharma, MedTech, Energy, Retail, F&B manufacturing)
-//   Target region        up to 10  USA 10 (first priority); UAE, Europe, India or Kenya 5
+//   Target region        up to 10  USA 10 (first priority); UAE, Europe or Kenya 5
 //   Contact found            5     a decision maker's email revealed
 // CommonJS so scripts can require it too.
 const { LEAD_MAX_AGE_DAYS } = require('../config/recency');

@@ -50,22 +50,28 @@ const foundThisWeek = (lead: any) => new Date(lead.discoveredAt).getTime() >= st
 const isHighIntent = (lead: any) => lead.leadScore >= 75 && vendorStatus(lead) !== 'review';
 const QUICK_LABELS: Record<string, string> = { 'new-today': 'New today', 'high-intent': 'High intent (75+)' };
 
+// A filter can hold several values ("USA|Europe"); 'all' means none picked.
+// A lead matches a filter when it matches any of its values.
+const SEP = '|';
+const picked = (value: string) => (value === 'all' ? [] : value.split(SEP));
+const anyOf = (value: string, leadValue: string) => value === 'all' || picked(value).includes(leadValue);
+
 function matchesFilters(lead: any, filters: Filters) {
   return (
     (filters.quick === 'all' ||
       (filters.quick === 'new-today' && foundToday(lead)) ||
       (filters.quick === 'high-intent' && isHighIntent(lead))) &&
-    (filters.icp === 'all' || icpStatus(lead) === filters.icp) &&
-    (filters.region === 'all' || leadRegion(lead) === filters.region) &&
-    (filters.source === 'all' || sourceType(lead) === filters.source) &&
-    (filters.signal === 'all' || signalType(lead) === filters.signal) &&
-    (filters.status === 'all' || vendorStatus(lead) === filters.status) &&
-    (filters.service === 'all' || lead.lob === filters.service) &&
-    (filters.industry === 'all' || (lead.industry || 'Other') === filters.industry)
+    anyOf(filters.icp, icpStatus(lead)) &&
+    anyOf(filters.region, leadRegion(lead)) &&
+    anyOf(filters.source, sourceType(lead)) &&
+    anyOf(filters.signal, signalType(lead)) &&
+    anyOf(filters.status, vendorStatus(lead)) &&
+    anyOf(filters.service, lead.lob) &&
+    anyOf(filters.industry, lead.industry || 'Other')
   );
 }
 
-// A compact labelled dropdown for the filter bar.
+// A labelled dropdown with checkboxes: pick one or several values.
 function FilterSelect({
   label,
   value,
@@ -77,25 +83,86 @@ function FilterSelect({
   onChange: (value: string) => void;
   options: { value: string; label: string; count: number }[];
 }) {
-  const active = value !== 'all';
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const selected = picked(value);
+  const active = selected.length > 0;
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  const toggle = (optionValue: string) => {
+    const next = selected.includes(optionValue) ? selected.filter((v) => v !== optionValue) : [...selected, optionValue];
+    onChange(next.length ? next.join(SEP) : 'all');
+  };
+  const summary = !active
+    ? 'All'
+    : selected.length === 1
+      ? options.find((option) => option.value === selected[0])?.label || selected[0]
+      : `${selected.length} selected`;
+
   return (
-    <label className="flex items-center gap-1.5 text-xs text-gray-600">
+    <div ref={boxRef} className="relative flex items-center gap-1.5 text-xs text-gray-600">
       <span>{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`text-xs rounded-md border px-2 py-1.5 pr-7 bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-200 ${
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`flex items-center gap-1 rounded-md border px-2 py-1.5 bg-white text-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-200 ${
           active ? 'border-blue-400 text-blue-700 font-medium' : 'border-gray-300 text-gray-700'
         }`}
+        title={active ? selected.map((v) => options.find((o) => o.value === v)?.label || v).join(', ') : `All ${label.toLowerCase()}`}
       >
-        <option value="all">All</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.count === 0 && option.value !== value}>
-            {option.label} ({option.count})
-          </option>
-        ))}
-      </select>
-    </label>
+        <span className="max-w-[11rem] truncate">{summary}</span>
+        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-gray-400" fill="currentColor" aria-hidden>
+          <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[14rem] max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+          <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-gray-500 border-b border-gray-100">
+            <span>Pick one or more</span>
+            {active && (
+              <button type="button" onClick={() => onChange('all')} className="text-blue-600 hover:text-blue-800">
+                Clear
+              </button>
+            )}
+          </div>
+          {options.map((option) => {
+            const checked = selected.includes(option.value);
+            const disabled = option.count === 0 && !checked;
+            return (
+              <label
+                key={option.value}
+                className={`flex items-center gap-2 px-3 py-1.5 text-xs ${disabled ? 'text-gray-300 cursor-default' : 'text-gray-700 hover:bg-gray-50 cursor-pointer'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => toggle(option.value)}
+                  className="h-3.5 w-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-200"
+                />
+                <span className="flex-1">{option.label}</span>
+                <span className="text-gray-400">{option.count}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -159,7 +226,11 @@ export default function DashboardPage() {
 
   // Sidebar shortcuts toggle one filter and jump to the table.
   const toggleFilter = (key: keyof Filters, value: string) => {
-    setFilters((current) => ({ ...current, [key]: current[key] === value ? 'all' : value }));
+    setFilters((current) => {
+      const list = picked(current[key]);
+      const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+      return { ...current, [key]: next.length ? next.join(SEP) : 'all' };
+    });
     scrollToTable();
   };
 
@@ -311,7 +382,7 @@ export default function DashboardPage() {
   // Website enquiries can be deleted from the Enquiries list (spam, tests, duplicates).
   // Deleting marks the lead "not relevant": it leaves every list but can be recovered,
   // and needs no login (the app has none; permanent DELETE requires one).
-  const showingEnquiries = filters.signal === 'Website enquiry';
+  const showingEnquiries = picked(filters.signal).includes('Website enquiry');
   const deleteEnquiry = async (lead: any) => {
     if (!window.confirm(`Delete the enquiry from ${lead.companyName}? It will be removed from all lists.`)) return;
     setDeletingId(lead.id);
@@ -326,7 +397,7 @@ export default function DashboardPage() {
     }
   };
 
-  const filteredLeads = (filters.signal === 'Website enquiry' ? [...leads, ...internalTests] : leads).filter((lead: any) =>
+  const filteredLeads = (showingEnquiries ? [...leads, ...internalTests] : leads).filter((lead: any) =>
     matchesFilters(lead, filters)
   );
   const industryCount = (industry: string) => leads.filter((l: any) => (l.industry || 'Other') === industry).length;
@@ -389,7 +460,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => toggleFilter('signal', 'Tender / RFP')}
-            className={navItemClass(filters.signal === 'Tender / RFP')}
+            className={navItemClass(picked(filters.signal).includes('Tender / RFP'))}
           >
             <span className="flex items-center gap-2"><SidebarIcon name="tender" /> Tenders</span>
             <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full">{tenders}</span>
@@ -399,7 +470,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => toggleFilter('signal', 'Website enquiry')}
-            className={navItemClass(filters.signal === 'Website enquiry')}
+            className={navItemClass(picked(filters.signal).includes('Website enquiry'))}
             title="People who contacted Amzur through the website form"
           >
             <span className="flex items-center gap-2"><SidebarIcon name="mail" /> Enquiries</span>
@@ -420,7 +491,7 @@ export default function DashboardPage() {
               type="button"
               key={lob}
               onClick={() => toggleFilter('service', lob)}
-              className={navItemClass(filters.service === lob)}
+              className={navItemClass(picked(filters.service).includes(lob))}
             >
               <span className="flex items-center gap-2"><SidebarIcon name={SERVICE_ICONS[lob] || 'list'} /> {label}</span>
               <span className="text-[10px] text-gray-400">
@@ -435,7 +506,7 @@ export default function DashboardPage() {
               type="button"
               key={value}
               onClick={() => toggleFilter('industry', value)}
-              className={navItemClass(filters.industry === value)}
+              className={navItemClass(picked(filters.industry).includes(value))}
             >
               <span className="flex items-center gap-2"><SidebarIcon name={INDUSTRY_ICONS[value] || 'list'} /> {label}</span>
               <span className="text-[10px] text-gray-400">{industryCount(value)}</span>
@@ -786,11 +857,6 @@ export default function DashboardPage() {
                               <>
                                 <div className="text-gray-700">
                                   {source.type}
-                                  {lead.signals?.jobOpen === true && (
-                                    <span className="ml-1 inline-flex items-center gap-0.5 text-emerald-600" title="Posting still open">
-                                      <SidebarIcon name="check" className="w-3 h-3" /> open
-                                    </span>
-                                  )}
                                 </div>
                                 <div className="text-[10px] text-gray-400">{source.where}</div>
                               </>

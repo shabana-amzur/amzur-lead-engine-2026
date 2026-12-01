@@ -11,7 +11,7 @@ import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
 import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent } from '../config/recency';
-import { classifyGeography, leadGeography, linkedInGeography, regionAllows } from '../lib/geography';
+import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
@@ -447,7 +447,6 @@ const SEARCHES = [
   ...regionalNewsSearches('Europe', 'GB', ['UK tender software', 'UK council tender IT', 'NHS tender digital', 'UK procurement ERP', 'Ireland tender IT services', 'Germany tender software', 'Europe tender cloud']),
   // Kenya: ERP / NetSuite work only (see REGION_RULES in lib/geography.js).
   ...regionalNewsSearches('Kenya', 'KE', ['Kenya tender ERP', 'Kenya ERP system tender', 'Kenya RFP ERP implementation', 'Nairobi ERP tender', 'Kenya NetSuite', 'Kenya invites bids ERP'], { lob: 'ERP', topic: 'ERP' }),
-  ...regionalNewsSearches('India', 'IN', ['India tender software', 'India RFP IT services', 'floats tender ERP', 'invites bids software', 'RFP digital transformation India', 'tender AI platform India']),
 ];
 
 // Amzur service recommended for each line of business.
@@ -1460,8 +1459,8 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
           console.log(`   ⏭️  Skipped: ${companyName} (${geo.location || geo.region}, not ${search.requireRegion})`);
           return;
         }
-        // Only target regions (USA, UAE, Europe, India, Kenya); unknown locations are kept.
-        if (geo.region === 'Other') {
+        // Only target regions (USA, UAE, Europe, Kenya); unknown locations are kept.
+        if (isOutsideRegion(geo.region)) {
           console.log(`   ⏭️  Skipped: ${companyName} (outside target regions: ${geo.location || 'location in text'})`);
           return;
         }

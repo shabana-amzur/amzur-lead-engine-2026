@@ -1,9 +1,10 @@
-// Work out which target region a lead is in: USA, UAE, Europe, India or Kenya.
+// Work out which region a lead is in. Target regions: USA, UAE, Europe and Kenya
+// (India was removed on 2026-12-01: still recognised, so Indian leads are excluded).
 // Returns 'USA' | 'UAE' | 'Europe' | 'India' | 'Kenya' | 'Other' (known
 // location outside these regions) | 'Unknown' (no location found).
 // CommonJS so scripts can require it too.
 
-const TARGET_REGIONS = ['USA', 'UAE', 'Europe', 'India', 'Kenya'];
+const TARGET_REGIONS = ['USA', 'UAE', 'Europe', 'Kenya'];
 
 // Regions where Amzur only wants some kinds of work. Kenya: ERP / NetSuite only.
 const ERP_TEXT =
@@ -111,6 +112,8 @@ function classifyGeography({ locations = [], text = '' } = {}) {
 }
 
 const isTargetRegion = (region) => TARGET_REGIONS.includes(region);
+// A known place outside the target regions ('Other', 'India'); 'Unknown' isn't.
+const isOutsideRegion = (region) => !!region && region !== 'Unknown' && !isTargetRegion(region);
 
 // ISO country codes (as LinkedIn uses them in profile addresses and in
 // country links like in.linkedin.com) -> target region. LinkedIn uses "uk" for
@@ -152,16 +155,19 @@ function linkedInGeography({ author, text = '', lob } = {}) {
   const authorPlace = (author && (author.locality || countryName(author.country))) || null;
   const profileRegion = (author && (regionOfCountryCode(author.country) || regionOf(author.locality))) || 'Unknown';
   const need = classifyGeography({ text });
+  // India named in a post is usually where the team should be ("a dedicated
+  // team in India"): Amzur delivers from India, so it doesn't rule a post out.
+  const needRegion = need.region === 'India' ? 'Unknown' : need.region;
   const known = profileRegion !== 'Unknown';
   const result = {
-    region: known ? profileRegion : need.region,
-    location: known ? authorPlace : need.location,
+    region: known ? profileRegion : needRegion,
+    location: known ? authorPlace : needRegion === 'Unknown' ? null : need.location,
     profileRegion,
-    needRegion: need.region,
+    needRegion,
   };
-  if (profileRegion === 'Other') return { ...result, ok: false, reason: `author based in ${authorPlace}, outside target regions` };
-  if (need.region === 'Other') return { ...result, ok: false, reason: 'post names a place outside target regions' };
-  for (const region of new Set([profileRegion, need.region])) {
+  if (isOutsideRegion(profileRegion)) return { ...result, ok: false, reason: `author based in ${authorPlace}, outside target regions` };
+  if (isOutsideRegion(needRegion)) return { ...result, ok: false, reason: 'post names a place outside target regions' };
+  for (const region of new Set([profileRegion, needRegion])) {
     const allowed = regionAllows(region, { lob, text });
     if (!allowed.ok) return { ...result, ok: false, reason: allowed.reason };
   }
@@ -197,4 +203,4 @@ function leadGeography({ requirement, profile, hq, text }) {
   });
 }
 
-module.exports = { classifyGeography, leadGeography, linkedInGeography, regionOfCountryCode, isTargetRegion, regionAllows, TARGET_REGIONS };
+module.exports = { classifyGeography, leadGeography, linkedInGeography, regionOfCountryCode, isTargetRegion, isOutsideRegion, regionAllows, TARGET_REGIONS };

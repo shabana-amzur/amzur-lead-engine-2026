@@ -122,3 +122,16 @@ test('IT Staffing: the role must be IT work, and the company not an IT services 
   assert.equal(isServicesFirm('Software Development'), false);
   assert.equal(isServicesFirm('Hospitals and Health Care'), false);
 });
+
+test('India is no longer a target region (removed 2026-12-01)', () => {
+  const { isTargetRegion, isOutsideRegion } = require('../src/lib/geography');
+  assert.equal(isTargetRegion('India'), false);
+  assert.equal(isOutsideRegion('India'), true);
+  assert.equal(isOutsideRegion('Unknown'), false);
+  // An author based in India is ruled out.
+  assert.equal(linkedInGeography({ author: { country: 'IN' }, text: 'Looking for a CRM partner' }).ok, false);
+  // A US buyer asking for a team in India is still a lead (Amzur delivers from India).
+  const usBuyer = linkedInGeography({ author: { country: 'US' }, text: 'Looking for a dedicated development team in India', lob: 'Offshore' });
+  assert.equal(usBuyer.ok, true);
+  assert.equal(usBuyer.region, 'USA');
+});

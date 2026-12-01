@@ -6,7 +6,7 @@ import { signedInUser } from '../lib/signedInUser';
 const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent, ageInDays } = require('../config/recency');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { checkIcp } = require('../lib/icp');
-const { regionAllows } = require('../lib/geography');
+const { regionAllows, isOutsideRegion } = require('../lib/geography');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { assessEnquiry } = require('../lib/inbound');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -54,7 +54,8 @@ const inTargetRegion = (lead: any) => {
   if (s.leadType === 'inbound_form') return true;
   // Posts someone added by hand (and confirmed with "Save anyway" if a check failed).
   if (s.addedManually) return true;
-  if (s.geography === 'Other') return false;
+  // Outside the target regions (USA, UAE, Europe, Kenya), e.g. India since 2026-12-01.
+  if (isOutsideRegion(s.geography)) return false;
   const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
     .filter(Boolean)
     .join(' ');
@@ -91,7 +92,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       const age = ageInDays(lead.signals?.postedAt);
       return age !== null && age > LEAD_MAX_AGE_DAYS && age <= LEAD_ARCHIVE_DAYS;
     };
-    // Only target regions (USA, UAE, Europe, India, Kenya) or unknown location, unless includeOtherRegions=true.
+    // Only target regions (USA, UAE, Europe, Kenya) or unknown location, unless includeOtherRegions=true.
     // Some regions only want some work (Kenya: ERP / NetSuite only).
     const includeOtherRegions = req.query.includeOtherRegions === 'true';
     // Leads clearly outside the ideal customer profile are hidden unless includeOutsideIcp=true.

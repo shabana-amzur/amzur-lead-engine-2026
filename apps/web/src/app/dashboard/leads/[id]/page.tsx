@@ -404,14 +404,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   {signals.vendorStatus === 'open' && (
                     <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-medium"><span className="inline-flex items-center gap-1"><Icon name="check" className="w-3 h-3" /> Open requirement</span></span>
                   )}
-                  {signals.jobOpen === true && (
-                    <span
-                      className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-medium"
-                      title={signals.jobCheckedAt ? `Checked ${new Date(signals.jobCheckedAt).toLocaleString()}` : undefined}
-                    >
-                      <span className="inline-flex items-center gap-1"><Icon name="check" className="w-3 h-3" /> Posting still open</span>
-                    </span>
-                  )}
                   {signals.jobOpen === false && (
                     <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-medium">
                       Posting closed{signals.jobClosedAt ? ` (${formatDate(signals.jobClosedAt)})` : ''}
