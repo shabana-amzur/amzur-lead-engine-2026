@@ -10,7 +10,7 @@
 //   Recency              up to 15  15 when posted today, 0 at 20 days
 //   Priority industry        5     priority industries in config/industries.json
 //                                  (Healthcare, Pharma, MedTech, Energy, Retail, F&B manufacturing)
-//   Target region            5     USA, UAE, Europe, India or Kenya confirmed
+//   Target region        up to 10  USA 10 (first priority); UAE, Europe, India or Kenya 5
 //   Contact found            5     a decision maker's email revealed
 // CommonJS so scripts can require it too.
 const { LEAD_MAX_AGE_DAYS } = require('../config/recency');
@@ -126,9 +126,14 @@ function scoreLead(lead, icp) {
   const priority = PRIORITY_INDUSTRIES.has(lead.industry);
   breakdown.push({ label: priority ? `${lead.industry}: priority industry` : 'Not a priority industry', points: priority ? 5 : 0, max: 5 });
 
+  // The USA is the first-priority region.
   const region = signals.geography;
   const inRegion = isTargetRegion(region);
-  breakdown.push({ label: inRegion ? `In a target region (${region})` : 'Region not confirmed', points: inRegion ? 5 : 0, max: 5 });
+  breakdown.push({
+    label: region === 'USA' ? 'In the USA (first-priority region)' : inRegion ? `In a target region (${region})` : 'Region not confirmed',
+    points: region === 'USA' ? 10 : inRegion ? 5 : 0,
+    max: 10,
+  });
 
   const contact = (signals.apollo?.contacts || []).some((c) => c.email);
   breakdown.push({ label: contact ? 'Decision maker’s email revealed' : 'No contact revealed yet', points: contact ? 5 : 0, max: 5 });

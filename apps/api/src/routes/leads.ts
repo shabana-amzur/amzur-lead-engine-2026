@@ -77,7 +77,16 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const recentDays = parseInt(req.query.recentDays as string) || LEAD_MAX_AGE_DAYS;
     // view=older: the "Older leads" tab, posted LEAD_MAX_AGE_DAYS-LEAD_ARCHIVE_DAYS days ago.
     const olderView = req.query.view === 'older';
+    // An RFP whose deadline hasn't passed stays in the current view however old
+    // the post (e.g. posted 26 days ago, proposals due tomorrow).
+    const openDeadline = (lead: any) => {
+      const deadline = lead.signals?.rfp?.deadline;
+      if (!deadline) return false;
+      const end = new Date(`${deadline}T23:59:59`).getTime();
+      return !Number.isNaN(end) && end >= Date.now();
+    };
     const inOlderWindow = (lead: any) => {
+      if (openDeadline(lead)) return false;
       const age = ageInDays(lead.signals?.postedAt);
       return age !== null && age > LEAD_MAX_AGE_DAYS && age <= LEAD_ARCHIVE_DAYS;
     };
@@ -119,7 +128,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       ? matching
       : olderView
         ? matching.filter(inOlderWindow)
-        : matching.filter((lead: any) => isRecent(lead.signals?.postedAt, recentDays));
+        : matching.filter((lead: any) => isRecent(lead.signals?.postedAt, recentDays) || openDeadline(lead));
     const inRegion = includeOtherRegions ? recent : recent.filter(inTargetRegion);
     // Not worth contacting: job postings found to be closed, and LinkedIn posts
     // that were deleted or whose full text shows they aren't a request
