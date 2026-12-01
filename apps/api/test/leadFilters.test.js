@@ -1,0 +1,99 @@
+// Lead filter tests: real posts the team reviewed, with the verdict each must
+// get. Run on every build (npm run build runs these before the deploy cleanup),
+// so a rule change that lets a bad lead through, or drops a genuine buyer,
+// stops the deploy before it touches the live leads.
+//   npm test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { classifyLinkedInPost, outOfScopeNeed } = require('../src/lib/linkedinFilters');
+const { linkedInGeography, classifyGeography, regionOfCountryCode } = require('../src/lib/geography');
+
+const POST_URL = 'https://www.linkedin.com/posts/someone_looking-for-activity-7531254676856553472-AAAA';
+
+// Genuine buyers: must be kept.
+const BUYERS = {
+  'software development company (Aziz Kasem Mozumder, UAE)':
+    'Looking for a Professional Software Development Company! I am looking to connect with a well-established and experienced software development company capable of developing a high-end, next-generation application with integrated AI-powered features. The project will require strong expertise in: Custom software and application development, AI/ML integration and intelligent automation, Modern UI/UX design. If you represent a software development company or have recommendations for a capable technology partner, please feel free to connect or share your company profile, portfolio, and relevant experience via DM. Serious and experienced companies only.',
+  'CRM / ERP for real estate (Mehul Patel)':
+    'Looking for recommendations for a reliable CRM / ERP solution for a real estate and construction business. We’re exploring software solutions that can streamline our sales, project operations, resource management and day-to-day business activities under one platform.',
+  'CRM for a real estate firm (Allwin M.)':
+    'Looking for recommendations for the best CRM for a Real Estate firm. We need a CRM that can manage lead distribution, follow-ups, team performance, site visits, Integration and sales tracking. Would love to hear your recommendations based on your experience.',
+  'SAP implementation partner (Namrata Kumari, Kenya)':
+    'Looking for an SAP Implementation Partner in Kenya! We are actively seeking a reliable and experienced SAP Implementation Partner based in Kenya for an upcoming SAP S/4HANA Public Cloud Implementation Project.',
+  'NetSuite partner':
+    'Can anyone recommend a NetSuite implementation partner? We are moving off QuickBooks this quarter.',
+  'web application with a portal':
+    'Looking for a development company to build a web application for our clinic, with a patient portal.',
+  'website plus customer portal':
+    'Can anyone recommend a web development company to build our website and customer portal?',
+  'company that already has a fractional CTO':
+    'Our fractional CTO is leading the roadmap and we are looking for a development partner to build our mobile app.',
+};
+
+// Not buyers or not Amzur work: must be skipped, for this reason.
+const NOT_LEADS = {
+  'fractional CTO/CIO role (Democracy Fund)': [
+    'Democracy Fund is looking for a technology partner. We are seeking a fractional CTO/CIO, firm, or combination of the two to serve as our interim technology lead through 2027. The work starts with an assessment of our financial systems.',
+    /fractional \/ interim executive/,
+  ],
+  'reseller who brings the clients (Muhammad Awais)': [
+    "Looking for a Development Partner. I'm looking to connect with a reliable web and software development team for a long-term partnership. I bring the clients and projects, and you handle the design, development and delivery.",
+    /reseller/,
+  ],
+  'white-label agency': ['Looking for a white-label development agency to build mobile apps for my clients.', /reseller/],
+  '5 informative websites in WordPress (Ankit Rathi)': [
+    'Looking for recommendations for a reliable website development agency or freelancer to build 5 informative websites for our businesses. Someone with strong web development fundamentals and experience in PHP or WordPress.',
+    /website development/,
+  ],
+  'WordPress website redesign': ['Can anyone recommend a WordPress developer for our company website redesign?', /website development/],
+  'landing pages': ['Looking for a web design agency to build landing pages for our campaign.', /website development/],
+  '"best companies" list (AI Model Rankings)': [
+    'Looking for the best AI application modernization companies in the USA in 2026? Modernizing legacy applications is about more than converting code. But choosing the right partner still requires care.',
+    /content marketing/,
+  ],
+  'guide to 7 companies (Kevin Greene)': [
+    'Looking for the right mobile app development company? Choosing a development partner is about more than cost. Our latest guide covers 7 mobile app development companies to consider, including what each one specializes in.',
+    /content marketing/,
+  ],
+  'vendor article (BrightLink Technologies)': [
+    'Custom Software Development in Kigali: Costs, Services, and What Businesses Should Know. Looking for custom software development in Kigali? Discover what influences software development costs in Rwanda. Read the full article: https://lnkd.in/dPYB3QuG',
+    /content marketing/,
+  ],
+};
+
+for (const [name, text] of Object.entries(BUYERS)) {
+  test(`LinkedIn: keeps ${name}`, () => {
+    const verdict = classifyLinkedInPost(POST_URL, text);
+    assert.equal(verdict.ok, true, `skipped as "${verdict.reason}"`);
+  });
+}
+
+for (const [name, [text, reason]] of Object.entries(NOT_LEADS)) {
+  test(`LinkedIn: skips ${name}`, () => {
+    const verdict = classifyLinkedInPost(POST_URL, text);
+    assert.equal(verdict.ok, false, 'was kept as a lead');
+    assert.match(verdict.reason, reason);
+  });
+}
+
+test('All leads: website-only work and fractional executives are out of scope', () => {
+  assert.match(outOfScopeNeed('Website Redesign Services RFP for the City of Springfield'), /website development/);
+  assert.match(outOfScopeNeed('WordPress Developer at Acme'), /website development/);
+  assert.match(outOfScopeNeed('Request for Proposals: Interim CIO Services'), /fractional \/ interim executive/);
+  assert.equal(outOfScopeNeed('RFP: Website and online permitting portal'), null);
+  assert.equal(outOfScopeNeed('Senior Software Engineer, Fullstack (App Experience)'), null);
+  assert.equal(outOfScopeNeed('NetSuite implementation partner RFP'), null);
+});
+
+test('Regions: author profile and places in the post must be in a target region', () => {
+  assert.equal(linkedInGeography({ author: { country: 'US', locality: 'Greater Phoenix Area' }, text: 'Looking for a CRM' }).ok, true);
+  assert.equal(linkedInGeography({ author: { country: 'AE' }, text: 'Looking for a software company' }).region, 'UAE');
+  assert.equal(linkedInGeography({ author: { country: 'KH', locality: 'Phnom Penh, Cambodia' }, text: 'Looking for a vendor' }).ok, false);
+  assert.equal(linkedInGeography({ author: { country: 'IL' }, text: 'Looking for a platform' }).ok, false);
+  assert.equal(linkedInGeography({ author: { country: 'UK' }, text: 'Need a dev agency for our Singapore team' }).ok, false);
+  // Kenya: ERP / NetSuite only.
+  assert.equal(linkedInGeography({ author: { country: 'IN' }, text: 'Looking for a mobile app developer in Nairobi', lob: 'Application Development' }).ok, false);
+  assert.equal(classifyGeography({ text: 'Custom software development in Kigali, Rwanda' }).region, 'Other');
+  assert.equal(regionOfCountryCode('uk'), 'Europe');
+  assert.equal(regionOfCountryCode('www'), null);
+});

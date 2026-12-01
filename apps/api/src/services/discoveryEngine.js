@@ -4,7 +4,7 @@ import nonBuyers from '../config/non-buyers.json';
 import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile } from '../lib/companyProfile';
-import { classifyLinkedInPost } from '../lib/linkedinFilters';
+import { classifyLinkedInPost, outOfScopeNeed } from '../lib/linkedinFilters';
 import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
@@ -211,9 +211,9 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Custom software / web application development
-    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations for" OR "looking for recommendations") ("custom software development" OR "web development company" OR "web application development" OR "application development partner" OR "software development company")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations for" OR "looking for recommendations") ("custom software development" OR "software development partner" OR "web application development" OR "application development partner" OR "software development company")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
-    intent: 'Asked on LinkedIn for custom software / web development',
+    intent: 'Asked on LinkedIn for custom software development',
   },
   {
     kind: 'linkedin',
@@ -1415,6 +1415,12 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
         const allowed = regionAllows(geo.region, { lob, text: `${sourceText} ${requirement?.headline || ''} ${requirement?.summary || ''}` });
         if (!allowed.ok) {
           console.log(`   ⏭️  Skipped: ${companyName} (${allowed.reason})`);
+          return;
+        }
+        // Work Amzur doesn't take on (website-only builds, fractional / interim executives).
+        const outOfScope = outOfScopeNeed(`${result.title || ''}. ${requirement?.headline || ''}`);
+        if (outOfScope) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${outOfScope})`);
           return;
         }
         await prisma.lead.create({

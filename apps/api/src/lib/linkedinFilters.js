@@ -11,7 +11,35 @@ const ASK =
 
 // The ask must be about something Amzur sells (checked in the text right after the ask).
 const AMZUR_SERVICE =
-  /\b(netsuite|erp|sap|s\/?4 ?hana|oracle|dynamics|crm|salesforce|cloud|aws|azure|gcp|google cloud|devops|kubernetes|software|app developers?|app development|mobile app|web app|web development|website development|android|ios app|flutter|react native|application|development (partner|company|team|agency|firm)|developers?|\.net|full[- ]stack|automation|hyper ?automation|rpa|uipath|modernization|modernisation|legacy|mainframe|migration|data (platform|engineering|warehouse|analytics)|ai|machine learning|offshore|nearshore|dedicated (team|developers)|implementation|integration|it (partner|services|consultant|support|provider)|technology (partner|consultant|provider)|tech partner|iot)\b/i;
+  /\b(netsuite|erp|sap|s\/?4 ?hana|oracle|dynamics|crm|salesforce|cloud|aws|azure|gcp|google cloud|devops|kubernetes|software|app developers?|app development|mobile app|web app|web development|android|ios app|flutter|react native|application|development (partner|company|team|agency|firm)|developers?|\.net|full[- ]stack|automation|hyper ?automation|rpa|uipath|modernization|modernisation|legacy|mainframe|migration|data (platform|engineering|warehouse|analytics)|ai|machine learning|offshore|nearshore|dedicated (team|developers)|implementation|integration|it (partner|services|consultant|support|provider)|technology (partner|consultant|provider)|tech partner|iot)\b/i;
+
+// Websites are not an Amzur service (application development is): an ask for
+// a website, WordPress / Wix / Webflow site, landing pages or web design is
+// skipped unless it also asks for application work (a web app, portal,
+// platform, software, ERP, integration ...).
+const WEBSITE_WORK =
+  /\b(websites?|web ?sites?|wordpress|wix|squarespace|webflow|landing pages?|web design(er|ers|ing)?|web development|web developers?|shopify (store|site|website))\b/i;
+const APPLICATION_WORK =
+  /\b(web app(lication)?s?|mobile apps?|app development|applications?|software|saas|platform|portal|erp|netsuite|crm|system|api|integration|automation|ai)\b/i;
+
+// A fractional / interim executive is a role filled by a person (even when the
+// headline says "technology partner"), not a delivery partner:
+// "We are seeking a fractional CTO/CIO ... to serve as our interim technology lead".
+const EXECUTIVE_ROLE =
+  /\b(seeking|looking for|need|hire|hiring|engage|recruit)\s+(a|an)\s+(fractional|interim|part[- ]time|outsourced|virtual)\s+(cto|cio|cfo|coo|cmo|ciso|cpo|cdo|chief [a-z]+ officer|head of [a-z]+|vp (of )?[a-z]+|technology lead|tech lead|it director)\b/i;
+// In a title or headline: "Interim CIO services", "Fractional CTO needed".
+const EXECUTIVE_TITLE = /\b(fractional|interim|virtual)\s+(cto|cio|cfo|coo|ciso|cdo|chief [a-z]+ officer)\b/i;
+
+// Resellers / middlemen: they bring the clients and want an agency to deliver
+// ("I bring the clients and projects, and you handle the development").
+const RESELLER =
+  /\b((i|we)( will)? bring (in )?(the )?(clients|projects|leads|deals|customers|business)|you (handle|do|take care of|manage) (the )?(design|development|delivery|execution|technical)|white[- ]label (partner|development|agency|services)|revenue[- ]shar(e|ing)|referral partner(ship)?|on (a )?commission basis)\b/i;
+
+// Articles, guides and "best companies" lists that open with a question to the
+// reader ("Looking for the right mobile app development company? Our latest
+// guide covers 7 ...") are content marketing, not requests.
+const CONTENT_MARKETING =
+  /\b(our (latest |new )?(guide|article|blog|list|report)|read the full (article|guide|post|blog|story)|here['’]?s what you['’]?ll learn|discover (what|how|the|why)|companies to consider|(top|best) [\w\s/-]{0,50}compan(y|ies) (in|for) \w+|in this (guide|article|post|blog)|check out (our|the) (guide|article|list|blog))\b/i;
 
 // Rhetorical or second-hand phrasing around the ask.
 const NOT_A_REAL_ASK =
@@ -94,6 +122,9 @@ function classifyLinkedInPost(url, text) {
   if (HIRING_URL.test(url || '')) return { ok: false, reason: 'job ad (hiring in post URL)' };
   if (HIRING.test(text || '')) return { ok: false, reason: 'job ad / recruiting' };
   if (JOB_SEEKER.test(cleanPostText(text))) return { ok: false, reason: 'job seeker' };
+  if (EXECUTIVE_ROLE.test(cleanPostText(text))) return { ok: false, reason: 'looking for a fractional / interim executive (a role, not a delivery partner)' };
+  if (RESELLER.test(cleanPostText(text))) return { ok: false, reason: 'reseller looking for a delivery partner (not a buyer)' };
+  if (CONTENT_MARKETING.test(cleanPostText(text))) return { ok: false, reason: 'article / list of companies (content marketing)' };
   const ask = findAsk(text);
   if (!ask) return { ok: false, reason: SELF_PROMOTION.test(text || '') ? 'self-promotion' : 'not asking for a provider' };
   // Only the author's own text up to the ask: replies from vendors come after it.
@@ -104,8 +135,25 @@ function classifyLinkedInPost(url, text) {
   // A question to the reader followed by a sales pitch is an advert.
   if (READER_QUESTION.test(ask.fromAsk) && SALES_COPY.test(cleanPostText(text))) return { ok: false, reason: 'self-promotion' };
   // The service being asked for must be in the ask itself, not elsewhere on the page.
+  if (WEBSITE_WORK.test(ask.askOnly) && !APPLICATION_WORK.test(ask.askOnly)) {
+    return { ok: false, reason: 'website development (not an Amzur service)' };
+  }
   if (!AMZUR_SERVICE.test(ask.askOnly)) return { ok: false, reason: 'not asking for an Amzur service' };
   return { ok: true, ask: ask.text };
 }
 
-module.exports = { classifyLinkedInPost, findAsk, cleanPostText };
+/**
+ * Needs Amzur doesn't take on, for any kind of lead (job post, RFP, tender,
+ * news), judged on its title / headline: website-only work and fractional /
+ * interim executive roles. LinkedIn posts get these and more checks in
+ * classifyLinkedInPost.
+ * @returns {string|null} the reason, or null when the need is in scope
+ */
+function outOfScopeNeed(text) {
+  const value = String(text || '');
+  if (WEBSITE_WORK.test(value) && !APPLICATION_WORK.test(value)) return 'website development (not an Amzur service)';
+  if (EXECUTIVE_TITLE.test(value) || EXECUTIVE_ROLE.test(value)) return 'a fractional / interim executive role, not a delivery partner';
+  return null;
+}
+
+module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText };

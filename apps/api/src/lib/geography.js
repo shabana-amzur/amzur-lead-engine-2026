@@ -59,6 +59,8 @@ const OTHER_PLACES = [
   'japan', 'tokyo', 'south korea', 'korea', 'taiwan', 'pakistan', 'bangladesh', 'sri lanka', 'nepal',
   'saudi arabia', 'riyadh', 'qatar', 'doha', 'kuwait', 'bahrain', 'oman', 'israel', 'tel aviv', 'turkey', 'istanbul',
   'egypt', 'nigeria', 'south africa', 'angola', 'luanda', 'morocco', 'ghana', 'russia',
+  'rwanda', 'kigali', 'uganda', 'kampala', 'tanzania', 'dar es salaam', 'ethiopia', 'addis ababa', 'lagos', 'abuja',
+  'accra', 'cairo', 'johannesburg', 'cape town',
 ];
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

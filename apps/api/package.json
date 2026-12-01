@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "node scripts/deploy-migrations.js && tsc",
+    "build": "node --test test/*.test.js && node scripts/deploy-migrations.js && tsc",
     "start": "node dist/index.js",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@amzur/db": "*",
