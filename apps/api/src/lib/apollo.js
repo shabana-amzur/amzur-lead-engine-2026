@@ -42,21 +42,42 @@ async function apollo(path, body, method = 'post') {
 
 // ICP decision makers (Amzur research), most relevant first per line of business.
 const ICP_TITLES = {
-  Cloud: ['CTO', 'Chief Technology Officer', 'VP of Technology', 'VP Engineering', 'CIO', 'Head of Infrastructure'],
-  ERP: ['CIO', 'Chief Information Officer', 'COO', 'Chief Operating Officer', 'Head of Digital Transformation', 'VP of IT', 'Director of Business Systems'],
-  Solution: ['CTO', 'Chief Technology Officer', 'VP of Technology', 'VP Engineering', 'CIO'],
-  'Application Development': ['CTO', 'Chief Technology Officer', 'VP of Technology', 'VP Engineering', 'Head of Digital Transformation'],
-  'Legacy Modernization': ['CIO', 'Chief Information Officer', 'CTO', 'Head of Digital Transformation', 'VP of IT'],
+  // Cloud & Managed Services: IT operations / infrastructure / QA leaders, CTO, CEO / COO at smaller firms.
+  Cloud: ['CIO', 'IT Director', 'Head of IT', 'VP IT Operations', 'VP Infrastructure', 'Head of Infrastructure', 'CTO', 'Head of Engineering', 'Head of QA', 'COO'],
+  // NetSuite ERP buyers are finance leaders (ICP sheet), with the CEO / MD approving.
+  ERP: ['CFO', 'Chief Financial Officer', 'VP Finance', 'Finance Director', 'Controller', 'CEO', 'Managing Director', 'COO', 'NetSuite Administrator', 'IT Manager'],
+  // Solutions / Software (ICP sheet): technology, engineering and product leaders; CEO / Founder at smaller companies.
+  Solution: ['CTO', 'Chief Technology Officer', 'CIO', 'VP Engineering', 'Director of Engineering', 'VP of IT', 'Head of Product', 'CEO', 'Founder'],
+  'Application Development': ['CTO', 'Chief Technology Officer', 'VP Engineering', 'Director of Engineering', 'Head of Product', 'VP Product', 'CIO', 'CEO', 'Founder'],
+  'Legacy Modernization': ['CTO', 'CIO', 'Chief Information Officer', 'VP Engineering', 'Head of Engineering', 'IT Director', 'Head of Product', 'CEO', 'Founder'],
   'Process Automation': ['COO', 'Chief Operating Officer', 'Head of Digital Transformation', 'CIO', 'VP Operations'],
-  Offshore: ['CTO', 'Chief Technology Officer', 'VP of Technology', 'VP Engineering', 'COO'],
+  // Extended Teams: technology / engineering / product leaders, Talent Acquisition, CEO / Founder at small companies.
+  Offshore: ['CTO', 'Chief Technology Officer', 'VP Engineering', 'Director of Engineering', 'Head of Engineering', 'VP Product', 'Engineering Manager', 'Head of Talent Acquisition', 'CEO', 'Founder', 'COO'],
+  // USA IT Staffing: IT leaders and the Talent Acquisition / Recruiting leaders who own technical hiring.
+  Staffing: ['VP of IT', 'Director of IT', 'IT Director', 'VP Engineering', 'Director of Engineering', 'Head of Talent Acquisition', 'Director of Talent Acquisition', 'Recruiting Manager', 'CTO', 'CIO'],
 };
 const ALL_ICP_TITLES = ['CTO', 'Chief Technology Officer', 'COO', 'Chief Operating Officer', 'CIO', 'Chief Information Officer', 'VP of Technology', 'Head of Digital Transformation'];
 
-// How well a title fits the ICP roles: higher is better.
-function icpRank(title) {
+// How well a title fits the ICP roles for the lead's service: higher is better.
+function icpRank(title, lob) {
   const t = (title || '').toLowerCase();
   // Not a current decision maker there.
   if (/\b(former|ex-|retired|independent|freelance|advisor|adviser|consultant|board member|investor)\b/.test(t)) return 0;
+  // IT Staffing: Talent Acquisition / Recruiting leaders own technical hiring.
+  if ((lob === 'Staffing' || lob === 'Offshore') && /\b(talent acquisition|recruiting|recruitment|technical recruit)/.test(t)) {
+    return /\b(head|director|vp|vice president|chief)\b/.test(t) ? 3 : 2;
+  }
+  // Solutions / Software: product leaders are buyers too.
+  if (['Solution', 'Application Development', 'Legacy Modernization'].includes(lob) && /\b(chief product officer|cpo)\b/.test(t)) return 4;
+  if (['Solution', 'Application Development', 'Legacy Modernization', 'Offshore'].includes(lob) && /\b(vp|vice president|head|director)\b,?\s*(of\s+)?product\b/.test(t)) return 3;
+  // Cloud & Managed Services: IT operations, infrastructure and QA heads are buyers.
+  if (lob === 'Cloud' && /\b(vp|vice president|head|director)\b,?\s*(of\s+)?(it operations|infrastructure|qa|quality)\b|\b(qa director|it director)\b/.test(t)) return 3;
+  // NetSuite ERP: finance leaders are the buyers (CEO / MD approves).
+  if (lob === 'ERP') {
+    if (/\b(cfo|chief financial officer)\b/.test(t)) return 4;
+    if (/\b(vp|vice president|svp|evp|head|director)\b,?\s*(of\s+)?finance\b|\bfinance director\b/.test(t)) return 3;
+    if (/\b(financial controller|controller|netsuite (admin|administrator))\b/.test(t)) return 2;
+  }
   // Marketing, sales, HR, finance and legal leaders aren't technology / operations buyers.
   if (/\b(marketing|sales|revenue|brand|communications|talent|people|hr|human resources|finance|legal|policy|regulatory|counsel)\b/.test(t)) return /\b(ceo|founder)\b|(?<!vice )\bpresident\b/.test(t) ? 1 : 0;
   if (/\b(cto|cio|coo|chief (technology|technical|information|operating|operations|digital|transformation) officer)\b/.test(t)) return 4;
@@ -150,7 +171,7 @@ async function resolveDomain(companyName, statedDomains = []) {
   return null;
 }
 
-const candidateFrom = (person) => ({
+const candidateFrom = (person, lob) => ({
   id: person.id,
   firstName: person.first_name || null,
   lastName: person.last_name || person.last_name_obfuscated || null,
@@ -159,7 +180,7 @@ const candidateFrom = (person) => ({
   hasEmail: !!person.has_email,
   hasPhone: person.has_direct_phone === 'Yes' || person.has_direct_phone === true,
   organization: person.organization?.name || null,
-  icpRank: icpRank(person.title),
+  icpRank: icpRank(person.title, lob),
 });
 
 /**
@@ -198,7 +219,7 @@ async function findDecisionMakers({ website, companyName, lob, statedText = '' }
   }
   if (!domain) domain = await resolveDomain(name, domainsStatedIn(statedText));
 
-  const ranked = people.map(candidateFrom).sort((a, b) => b.icpRank - a.icpRank);
+  const ranked = people.map((person) => candidateFrom(person, lob)).sort((a, b) => b.icpRank - a.icpRank);
   // Leave out marketing / HR / finance titles when there are enough real decision makers.
   const relevant = ranked.filter((c) => c.icpRank > 0);
   const candidates = (relevant.length >= 3 ? relevant : ranked).slice(0, 10);

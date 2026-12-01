@@ -55,8 +55,8 @@ const AMZUR_CAPABILITIES: Theme[] = [
     short: 'cloud infrastructure',
     label: 'Cloud infrastructure / migration',
     pattern: /\b(aws|azure|gcp|google cloud|cloud (migration|infrastructure|platform|services|native|engineer)|landing zone|data cent(er|re)|hosting|lift and shift|re-?platform)\b/i,
-    capability: 'Cloud readiness assessment, migration (rehost / re-platform / refactor), landing zones and managed cloud operations with FinOps.',
-    service: 'Cloud Migration Services',
+    capability: 'Cloud & Managed Services: cloud readiness, migration (rehost / re-platform / refactor) and landing zones, then managed infrastructure for on-prem and AWS / Azure environments (24x7 monitoring, optimization, FinOps). Message: reliability, security, predictable service agreements, focus on your core business.',
+    service: 'Cloud & Managed Services',
     question: 'Which workloads are in scope first, and what is driving the timeline (data-centre exit, cost, scale)?',
   },
   {
@@ -117,8 +117,8 @@ const AMZUR_CAPABILITIES: Theme[] = [
     id: 'legacy',
     short: 'legacy modernization',
     label: 'Legacy modernization',
-    pattern: /\b(legacy|mainframe|cobol|as\/?400|rpg|modernis\w*|moderniz\w*|system replacement|replace (its|their|the) (system|platform)|core (system|platform|banking)|end[- ]of[- ]life|technical debt)\b/i,
-    capability: 'Incremental modernization: portfolio assessment, API enablement, re-platforming and phased migration that keeps the business running.',
+    pattern: /\b(legacy|mainframe|cobol|as\/?400|rpg|vb6|visual basic|vb\.net|ruby on rails|oracle forms|on-?prem(ise)? monolith|modernis\w*|moderniz\w*|system replacement|replace (its|their|the) (system|platform)|core (system|platform|banking)|end[- ]of[- ]life|technical debt)\b/i,
+    capability: 'Legacy modernization: assessment, API enablement, re-platforming and phased migration of VB6, Ruby on Rails, Oracle Forms or on-prem monoliths to modern, cloud-based architecture, keeping the business running. Message: tailored software, faster time-to-market, modernized legacy systems.',
     service: 'Legacy Modernization',
     question: 'Which legacy systems carry the most risk (skills, support end dates, cost), and what must stay running during the move?',
   },
@@ -154,27 +154,27 @@ const AMZUR_CAPABILITIES: Theme[] = [
     short: 'managed IT support',
     label: 'Managed IT services / service desk',
     pattern: /\b(managed services?|service desk|help ?desk|it support|it operations|itsm|servicenow|application support|l1|l2|l3)\b/i,
-    capability: 'Managed application and IT support with defined SLAs, run from Amzur delivery teams.',
-    service: 'Solution Engineering',
+    capability: 'Managed Services: managed application support for business-critical apps, managed infrastructure and managed testing (release test coverage), with defined SLAs and predictable service agreements, run from Amzur delivery teams.',
+    service: 'Cloud & Managed Services',
     question: 'What are the current SLAs, ticket volumes and support hours required?',
   },
   {
     id: 'offshore',
-    short: 'offshore teams',
+    short: 'extended teams',
     label: 'Extended team (offshore)',
-    pattern: /\b(offshore|dedicated (team|developers)|extended team|global capability cent(er|re)|gcc|team in india|nearshore|staff augmentation)\b/i,
-    capability: 'India-based dedicated teams that work as an extension of the in-house team, with overlap hours and a single delivery lead.',
-    service: 'India Dedicated Teams',
-    question: 'Which skills and how many people are needed, and how many hours of overlap does the team need?',
+    pattern: /\b(offshore|dedicated (team|developers)|extended team|global capability cent(er|re)|gcc|team in india|nearshore|staff augmentation|team augmentation|\d+ open it roles)\b/i,
+    capability: 'Extended Teams: a dedicated pod that works on your project as part of your team (throughput over headcount), with time-zone overlap and one accountable delivery lead. Fits lean IT teams hiring several roles at once, roles open for a long time, and hard-to-staff skills (legacy VB, Ruby on Rails, Oracle Forms, AI).',
+    service: 'Extended Team (Offshore)',
+    question: 'Which open roles or projects would a dedicated pod take on first, and how many hours of overlap does the team need?',
   },
   {
     id: 'staffing',
     short: 'IT staffing',
     label: 'IT staffing (contract / contract-to-hire)',
     pattern: /\b(contract(-to-hire)? (role|position|developers?|engineers?|resources)|\(contract\)|contractors?|c2h|it staffing|staffing (partner|vendor|agency)|temporary (it )?staff)\b/i,
-    capability: 'IT Staffing: vetted contract and contract-to-hire IT professionals (developers, QA, data, cloud, ERP, BA / PM), placed quickly and managed by Amzur.',
+    capability: 'IT Staffing (USA): vetted IT professionals for permanent, contract or contract-to-hire roles (developers, QA, data, cloud, ERP, BA / PM), submitted quickly against the open requirement. Say which of their open roles Amzur can fill, why Amzur (speed, pre-vetted candidates, one accountable partner) and why now (the role is open today).',
     service: 'IT Staffing',
-    question: 'Which roles, how many people, for how long, and is it contract or contract-to-hire?',
+    question: 'Which open roles can Amzur fill first, how many people, and is it permanent, contract or contract-to-hire?',
   },
 ];
 
@@ -223,6 +223,7 @@ const REGION_NOTES: Record<string, string> = {
   USA: 'US buyer: offer US-hours coverage with India-based delivery for cost efficiency.',
   UAE: 'UAE buyer: India delivery is only 1.5 hours ahead, so the team can work a nearly full shared day.',
   Europe: 'European buyer: India time gives a good working-day overlap. Address GDPR and data residency up front.',
+  Africa: 'African buyer (South Africa, Nigeria, Kenya, Egypt; Morocco, Ghana, Mauritius, Cote d\'Ivoire): India is 1.5–3.5 hours ahead, so most of the working day overlaps. Lead with NetSuite / ERP experience and local tax and currency compliance (e.g. KRA eTIMS in Kenya, SARS VAT in South Africa).',
   Kenya: 'Kenyan buyer: India is only 2.5 hours ahead of Nairobi, so most of the working day overlaps. Lead with NetSuite / ERP experience and local-currency (KES) and KRA eTIMS tax compliance.',
   India: 'India-based buyer: teams can be on-site and meet in person, which helps for public-sector and enterprise buyers.',
 };
@@ -315,15 +316,32 @@ const CIO = { role: 'CIO', why: 'Owns business systems, IT budget and vendor dec
 const COO = { role: 'COO', why: 'Owns the operations the change has to improve.' };
 const VP_TECH = { role: 'VP of Technology', why: 'Runs delivery day to day and feels the capacity gap.' };
 const HEAD_DT = { role: 'Head of Digital Transformation', why: 'Accountable for delivering the change programme.' };
+// NetSuite ERP buyers (ICP sheet): finance leaders, with the CEO / MD approving.
+const CFO = { role: 'CFO / VP Finance', why: 'Owns the finance systems and the ERP decision.' };
+const FIN_DIR = { role: 'Finance Director / Controller', why: 'Runs month-end close and feels the pain of the current system.' };
+const CEO_MD = { role: 'CEO / MD', why: 'Approves the ERP investment.' };
+// USA IT Staffing buyers (ICP): IT leaders who own the open roles, and Talent Acquisition.
+const IT_HIRING = { role: 'VP / Director of IT or Engineering', why: 'Owns the open IT roles and feels the delivery gap.' };
+const TALENT = { role: 'Head of Talent Acquisition / Recruiting', why: 'Owns filling the requisitions and the vendor list.' };
+// Extended Teams buyers (ICP): engineering / product leaders; CEO / Founder at smaller companies.
+const ENG_LEADER = { role: 'CTO / VP or Head of Engineering', why: 'Owns delivery and the capacity gap a dedicated pod fills.' };
+const FOUNDER = { role: 'CEO / Founder', why: 'Decides at smaller companies, often with a lean IT team.' };
+// Solutions / Software buyers (ICP): engineering / product leaders, the CIO for modernization.
+const PRODUCT_HEAD = { role: 'Head of Product', why: 'Owns the roadmap and time-to-market for new builds.' };
+const CIO_CTO = { role: 'CTO / CIO', why: 'Owns the legacy estate and the modernization decision.' };
+// Cloud & Managed Services buyers (ICP): IT operations / infrastructure and QA leaders.
+const IT_OPS = { role: 'CIO / IT Director / Head of IT', why: 'Owns uptime, run costs and the service agreements.' };
+const INFRA = { role: 'VP IT Operations / Infrastructure', why: 'Runs the environments a managed team would take over.' };
+const QA_HEAD = { role: 'Head of QA / QA Director', why: 'Owns release quality and test coverage (managed testing).' };
 const ICP_CONTACTS: Record<string, { role: string; why: string }[]> = {
-  Cloud: [CTO, VP_TECH, CIO],
-  ERP: [CIO, COO, HEAD_DT],
-  Solution: [CTO, VP_TECH, CIO],
-  'Application Development': [CTO, VP_TECH, HEAD_DT],
-  'Legacy Modernization': [CIO, CTO, HEAD_DT],
+  Cloud: [IT_OPS, INFRA, QA_HEAD],
+  ERP: [CFO, FIN_DIR, CEO_MD],
+  Solution: [ENG_LEADER, CIO, PRODUCT_HEAD],
+  'Application Development': [ENG_LEADER, PRODUCT_HEAD, FOUNDER],
+  'Legacy Modernization': [CIO_CTO, ENG_LEADER, PRODUCT_HEAD],
   'Process Automation': [COO, HEAD_DT, CIO],
-  Offshore: [CTO, VP_TECH, COO],
-  Staffing: [VP_TECH, CTO, CIO],
+  Offshore: [ENG_LEADER, TALENT, FOUNDER],
+  Staffing: [IT_HIRING, TALENT, CTO],
   AI: [CTO, CIO, HEAD_DT],
 };
 const ALL_ICP_CONTACTS = [CTO, CIO, COO, VP_TECH, HEAD_DT];

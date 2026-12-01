@@ -1,16 +1,30 @@
-// Work out which region a lead is in. Target regions: USA, UAE, Europe and Kenya
+// Work out which region a lead is in. Target regions: USA, UAE, Europe and Africa
+// (Africa: NetSuite / ERP only; was Kenya only until 2026-12-01)
 // (India was removed on 2026-12-01: still recognised, so Indian leads are excluded).
-// Returns 'USA' | 'UAE' | 'Europe' | 'India' | 'Kenya' | 'Other' (known
+// Returns 'USA' | 'UAE' | 'Europe' | 'India' | 'Africa' | 'Other' (known
 // location outside these regions) | 'Unknown' (no location found).
 // CommonJS so scripts can require it too.
 
-const TARGET_REGIONS = ['USA', 'UAE', 'Europe', 'Kenya'];
+const TARGET_REGIONS = ['USA', 'UAE', 'Europe', 'Africa'];
+// Leads saved before Africa replaced Kenya.
+const normalizeRegion = (region) => (region === 'Kenya' ? 'Africa' : region);
 
-// Regions where Amzur only wants some kinds of work. Kenya: ERP / NetSuite only.
+// Regions where Amzur only wants some kinds of work. Africa: ERP / NetSuite only.
 const ERP_TEXT =
   /\b(erp|netsuite|net suite|enterprise resource planning|business central|dynamics 365|dynamics nav|sap|s\/4 ?hana|odoo|sage (x3|intacct|200|300|evolution)|oracle (fusion|cloud erp|e-business))\b/i;
+// Services sold only in some regions: IT Staffing is USA only (ICP sheet).
+// A lead in another known region is ruled out; an unknown location is kept.
+const SERVICE_REGIONS = {
+  Staffing: ['USA'],
+  Offshore: ['USA', 'Europe'],
+  // Solutions / Software and Cloud & Managed Services: USA primary, UAE secondary (ICP sheet).
+  Cloud: ['USA', 'UAE'],
+  Solution: ['USA', 'UAE'],
+  'Application Development': ['USA', 'UAE'],
+  'Legacy Modernization': ['USA', 'UAE'],
+};
 const REGION_RULES = {
-  Kenya: { label: 'ERP / NetSuite only', allows: ({ lob, text }) => lob === 'ERP' && ERP_TEXT.test(text || '') },
+  Africa: { label: 'ERP / NetSuite only', allows: ({ lob, text }) => lob === 'ERP' && ERP_TEXT.test(text || '') },
 };
 
 const US_STATES = [
@@ -30,7 +44,21 @@ const US_CITIES = [
   'irvine', 'san mateo', 'emeryville', 'calgary',
 ].filter((city) => city !== 'calgary');
 
-const KENYA_PLACES = ['kenya', 'kenyan', 'nairobi', 'mombasa', 'kisumu', 'nakuru', 'eldoret', 'thika', 'westlands, nairobi'];
+// NetSuite ERP in Africa (ICP sheet). Tier 1: South Africa (Johannesburg /
+// Gauteng), Nigeria (Lagos), Kenya (Nairobi), Egypt. Tier 2: Morocco, Ghana,
+// Mauritius, Cote d'Ivoire (scores lower).
+const AFRICA_TIER1_PLACES = [
+  'south africa', 'johannesburg', 'gauteng', 'sandton', 'pretoria', 'cape town', 'durban',
+  'nigeria', 'nigerian', 'lagos', 'abuja',
+  'kenya', 'kenyan', 'nairobi', 'mombasa', 'kisumu', 'nakuru', 'eldoret', 'thika', 'westlands, nairobi',
+  'egypt', 'egyptian', 'cairo', 'alexandria', 'giza',
+];
+const AFRICA_TIER2_PLACES = [
+  'morocco', 'moroccan', 'casablanca', 'rabat', 'marrakech', 'tangier',
+  'ghana', 'ghanaian', 'accra', 'kumasi',
+  'mauritius', 'port louis', 'ebene',
+  "cote d'ivoire", "côte d'ivoire", 'ivory coast', 'abidjan',
+];
 
 const UAE_PLACES = ['united arab emirates', 'uae', 'u.a.e', 'dubai', 'abu dhabi', 'sharjah', 'ajman', 'ras al khaimah', 'fujairah'];
 
@@ -59,9 +87,8 @@ const OTHER_PLACES = [
   'melbourne', 'singapore', 'malaysia', 'indonesia', 'philippines', 'vietnam', 'thailand', 'china', 'hong kong',
   'japan', 'tokyo', 'south korea', 'korea', 'taiwan', 'pakistan', 'bangladesh', 'sri lanka', 'nepal',
   'saudi arabia', 'riyadh', 'qatar', 'doha', 'kuwait', 'bahrain', 'oman', 'israel', 'tel aviv', 'turkey', 'istanbul',
-  'egypt', 'nigeria', 'south africa', 'angola', 'luanda', 'morocco', 'ghana', 'russia',
-  'rwanda', 'kigali', 'uganda', 'kampala', 'tanzania', 'dar es salaam', 'ethiopia', 'addis ababa', 'lagos', 'abuja',
-  'accra', 'cairo', 'johannesburg', 'cape town',
+  'angola', 'luanda', 'russia',
+  'rwanda', 'kigali', 'uganda', 'kampala', 'tanzania', 'dar es salaam', 'ethiopia', 'addis ababa',
 ];
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -69,7 +96,7 @@ const wordList = (places) => new RegExp(`(^|[^a-z])(${places.map(escape).join('|
 
 const MATCHERS = [
   ['UAE', wordList(UAE_PLACES)],
-  ['Kenya', wordList(KENYA_PLACES)],
+  ['Africa', wordList([...AFRICA_TIER1_PLACES, ...AFRICA_TIER2_PLACES])],
   ['India', wordList(INDIA_PLACES)],
   ['USA', wordList(['united states', 'united states of america', 'usa', 'u.s.', 'u.s.a.', 'us-based', ...US_STATES, ...US_CITIES])],
   ['USA', new RegExp(`,\\s*(${US_STATE_CODES})(\\b|$)`)], // "Austin, TX"
@@ -111,7 +138,7 @@ function classifyGeography({ locations = [], text = '' } = {}) {
   return best ? { region: best[0], location: null } : { region: 'Unknown', location: null };
 }
 
-const isTargetRegion = (region) => TARGET_REGIONS.includes(region);
+const isTargetRegion = (region) => TARGET_REGIONS.includes(normalizeRegion(region));
 // A known place outside the target regions ('Other', 'India'); 'Unknown' isn't.
 const isOutsideRegion = (region) => !!region && region !== 'Unknown' && !isTargetRegion(region);
 
@@ -122,7 +149,8 @@ const EUROPE_CODES = [
   'GB', 'UK', 'IE', 'DE', 'FR', 'ES', 'PT', 'IT', 'NL', 'BE', 'LU', 'CH', 'AT', 'DK', 'SE', 'NO', 'FI', 'IS', 'PL',
   'CZ', 'SK', 'HU', 'RO', 'BG', 'GR', 'HR', 'SI', 'RS', 'EE', 'LV', 'LT', 'MT', 'CY', 'UA',
 ];
-const COUNTRY_REGIONS = { US: 'USA', AE: 'UAE', IN: 'India', KE: 'Kenya', ...Object.fromEntries(EUROPE_CODES.map((code) => [code, 'Europe'])) };
+const AFRICA_CODES = ['ZA', 'NG', 'KE', 'EG', 'MA', 'GH', 'MU', 'CI'];
+const COUNTRY_REGIONS = { US: 'USA', AE: 'UAE', IN: 'India', ...Object.fromEntries(AFRICA_CODES.map((code) => [code, 'Africa'])), ...Object.fromEntries(EUROPE_CODES.map((code) => [code, 'Europe'])) };
 
 /** Region of a two-letter country code, or null when it isn't one. */
 function regionOfCountryCode(code) {
@@ -135,7 +163,7 @@ function regionOfCountryCode(code) {
  * - where the author is based (their LinkedIn profile location), and
  * - where the work is needed (places named in the post).
  * Either one known to be outside the target regions rules the post out, as do
- * region rules (Kenya: ERP only) for either. Unknown places don't rule it out.
+ * region rules (Africa: ERP only) for either. Unknown places don't rule it out.
  * The lead's region is the author's when known, else the post's.
  * @param {{ author?: { country?: string|null, locality?: string|null }|null, text?: string, lob?: string }} input
  * @returns {{ ok: boolean, reason?: string, region: string, location: string|null, profileRegion: string, needRegion: string }}
@@ -176,16 +204,20 @@ function linkedInGeography({ author, text = '', lob } = {}) {
 
 /**
  * Whether a lead in this region is the kind of work Amzur wants there.
- * Kenya: only ERP / NetSuite (ERP line of business and ERP named in the text).
+ * Africa: only ERP / NetSuite (ERP line of business and ERP named in the text).
  * Other regions: everything.
  * @param {string} region
  * @param {{ lob?: string, text?: string }} lead
  * @returns {{ ok: boolean, reason?: string }}
  */
 function regionAllows(region, lead = {}) {
-  const rule = REGION_RULES[region];
+  const r = normalizeRegion(region);
+  const onlyIn = SERVICE_REGIONS[lead.lob];
+  const serviceName = { Staffing: 'IT Staffing', Offshore: 'Extended Teams', Solution: 'Solution Engineering', Cloud: 'Cloud & Managed Services' }[lead.lob] || lead.lob;
+  if (onlyIn && r && r !== 'Unknown' && !onlyIn.includes(r)) return { ok: false, reason: `${serviceName}: ${onlyIn.join(' / ')} only` };
+  const rule = REGION_RULES[r];
   if (!rule || rule.allows(lead)) return { ok: true };
-  return { ok: false, reason: `${region}: ${rule.label}` };
+  return { ok: false, reason: `${r}: ${rule.label}` };
 }
 
 /**
@@ -203,4 +235,16 @@ function leadGeography({ requirement, profile, hq, text }) {
   });
 }
 
-module.exports = { classifyGeography, leadGeography, linkedInGeography, regionOfCountryCode, isTargetRegion, isOutsideRegion, regionAllows, TARGET_REGIONS };
+// Africa tier 2 (Morocco, Ghana, Mauritius, Cote d'Ivoire) scores lower than tier 1.
+const AFRICA_TIER2 = wordList(AFRICA_TIER2_PLACES);
+const isAfricaTier2 = (location) => AFRICA_TIER2.test(String(location || '')) || /^(MA|GH|MU|CI)$/i.test(String(location || '').trim());
+
+// Extended Teams in Europe: UK, Nordics and Benelux first, Iceland for energy (ICP sheet).
+const ET_PRIORITY_EUROPE = wordList([
+  'united kingdom', 'uk', 'england', 'scotland', 'wales', 'london', 'manchester', 'edinburgh', 'gb',
+  'denmark', 'sweden', 'norway', 'finland', 'iceland', 'copenhagen', 'stockholm', 'oslo', 'helsinki', 'reykjavik',
+  'netherlands', 'the netherlands', 'belgium', 'luxembourg', 'amsterdam', 'rotterdam', 'brussels',
+]);
+const isExtendedTeamsPriorityEurope = (location) => ET_PRIORITY_EUROPE.test(String(location || ''));
+
+module.exports = { normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope, classifyGeography, leadGeography, linkedInGeography, regionOfCountryCode, isTargetRegion, isOutsideRegion, regionAllows, TARGET_REGIONS };

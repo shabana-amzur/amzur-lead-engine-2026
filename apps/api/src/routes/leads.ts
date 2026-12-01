@@ -49,14 +49,14 @@ const { classifyLinkedInPost } = require('../lib/linkedinFilters');
 const router = Router();
 
 // In a target region (or location unknown), and the kind of work wanted there
-// (Kenya: ERP / NetSuite only).
+// (Africa: ERP / NetSuite only).
 const inTargetRegion = (lead: any) => {
   const s = lead.signals || {};
   // Someone who contacted Amzur is always shown, wherever they are.
   if (s.leadType === 'inbound_form') return true;
   // Posts someone added by hand (and confirmed with "Save anyway" if a check failed).
   if (s.addedManually) return true;
-  // Outside the target regions (USA, UAE, Europe, Kenya), e.g. India since 2026-12-01.
+  // Outside the target regions (USA, UAE, Europe, Africa), e.g. India since 2026-12-01.
   if (isOutsideRegion(s.geography)) return false;
   // Public-sector buyers are not Amzur leads (since 2026-12-01).
   if (leadPublicSectorReason(lead)) return false;
@@ -96,8 +96,8 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       const age = ageInDays(lead.signals?.postedAt);
       return age !== null && age > LEAD_MAX_AGE_DAYS && age <= LEAD_ARCHIVE_DAYS;
     };
-    // Only target regions (USA, UAE, Europe, Kenya) or unknown location, unless includeOtherRegions=true.
-    // Some regions only want some work (Kenya: ERP / NetSuite only).
+    // Only target regions (USA, UAE, Europe, Africa) or unknown location, unless includeOtherRegions=true.
+    // Some regions only want some work (Africa: ERP / NetSuite only).
     const includeOtherRegions = req.query.includeOtherRegions === 'true';
     // Leads clearly outside the ideal customer profile are hidden unless includeOutsideIcp=true.
     const includeOutsideIcp = req.query.includeOutsideIcp === 'true';

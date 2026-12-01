@@ -3,11 +3,15 @@ export const REGION_OPTIONS = [
   { value: 'USA', label: 'USA', flag: '🇺🇸' },
   { value: 'UAE', label: 'UAE', flag: '🇦🇪' },
   { value: 'Europe', label: 'Europe', flag: '🇪🇺' },
-  { value: 'Kenya', label: 'Kenya (ERP / NetSuite)', flag: '🇰🇪' },
+  { value: 'Africa', label: 'Africa (ERP / NetSuite)', flag: '🌍' },
   { value: 'Unknown', label: 'Location unknown', flag: '' },
 ];
 
-export const leadRegion = (lead: any): string => lead?.signals?.geography || 'Unknown';
+// Leads saved before Africa replaced Kenya (2026-12-01) count as Africa.
+export const leadRegion = (lead: any): string => {
+  const region = lead?.signals?.geography || 'Unknown';
+  return region === 'Kenya' ? 'Africa' : region;
+};
 
 export const regionLabel = (region: string) => {
   const option = REGION_OPTIONS.find((o) => o.value === region);

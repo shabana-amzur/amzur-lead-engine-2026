@@ -1,7 +1,8 @@
 // Lines of business. `value` is what the API stores on each lead (lead.lob);
 // keep in sync with SEARCHES in apps/api/src/services/discoveryEngine.js.
 export const LOB_OPTIONS = [
-  { value: 'Cloud', label: 'Cloud', icon: '☁️', badge: 'bg-blue-100 text-blue-800' },
+  // Cloud & Managed Services (ICP "Managed Services" tab): stored value stays 'Cloud'.
+  { value: 'Cloud', label: 'Cloud & Managed Services', icon: '☁️', badge: 'bg-blue-100 text-blue-800' },
   { value: 'ERP', label: 'ERP', icon: '📊', badge: 'bg-purple-100 text-purple-800' },
   { value: 'Solution', label: 'Solution Engineering', icon: '💡', badge: 'bg-orange-100 text-orange-800' },
   { value: 'Application Development', label: 'Application Development', icon: '🧩', badge: 'bg-teal-100 text-teal-800' },

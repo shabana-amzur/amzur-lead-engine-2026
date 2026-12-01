@@ -12,7 +12,9 @@ const LOB_KEYWORDS = [
   // Process Automation: RPA / workflow automation (AI work is AI Services).
   ['Process Automation', /\b(rpa|uipath|automation anywhere|process automation|workflow automation|power automate|automation engineer|hyper ?automation)\b/gi],
   ['Solution', /\b(devops|sre|site reliability|platform engineer|kubernetes|terraform|ci\/cd)\b/gi],
-  ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|migration)\b/gi],
+  // Cloud & Managed Services: cloud plus running it (managed infrastructure,
+  // application support, managed testing, service desk).
+  ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|migration|managed (it )?services?|msp|managed service provider|service desk|help ?desk|application support|managed testing|testing services|24 ?x ?7 (support|monitoring)|noc)\b/gi],
   ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation)\b/gi],
   // IT Staffing: contract / contract-to-hire IT people.
   ['Staffing', /\b(it staffing|contract staffing|staffing (partner|vendor|agency|firm)|contract[- ]to[- ]hire|c2h|contract (developers?|engineers?|resources|roles?|positions?))\b/gi],

@@ -10,11 +10,11 @@
 //   Recency              up to 15  15 when posted today, 0 at 20 days
 //   Priority industry        5     priority industries in config/industries.json
 //                                  (Healthcare, Pharma, MedTech, Energy, Retail, F&B manufacturing)
-//   Target region        up to 10  USA 10 (first priority); UAE, Europe or Kenya 5
+//   Target region        up to 10  USA 10 (first priority); UAE, Europe or Africa tier 1 5; Africa tier 2 3
 //   Contact found            5     a decision maker's email revealed
 // CommonJS so scripts can require it too.
 const { LEAD_MAX_AGE_DAYS } = require('../config/recency');
-const { isTargetRegion } = require('./geography');
+const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
 const industryConfig = require('../config/industries.json');
 
@@ -55,6 +55,9 @@ function jobOutsideHelp(lead, signals) {
   ]
     .filter(Boolean)
     .join(' ');
+  // Several IT roles open at once (job board count): more than one hire can cover.
+  const itRoles = signals.openItRoles && signals.openItRoles.itRoles;
+  if (itRoles >= 3) return `${itRoles} open IT roles`;
   const found = JOB_OUTSIDE_HELP.find(([pattern]) => pattern.test(text));
   return found ? found[1] : null;
 }
@@ -131,11 +134,27 @@ function scoreLead(lead, icp) {
   breakdown.push({ label: priority ? `${lead.industry}: priority industry` : 'Not a priority industry', points: priority ? 5 : 0, max: 5 });
 
   // The USA is the first-priority region.
-  const region = signals.geography;
+  const region = normalizeRegion(signals.geography);
   const inRegion = isTargetRegion(region);
+  const africaTier2 = region === 'Africa' && isAfricaTier2(signals.location);
+  // Extended Teams: UK, Nordics, Benelux (and Iceland) come first in Europe.
+  const etPriorityEurope = lead.lob === 'Offshore' && region === 'Europe' && isExtendedTeamsPriorityEurope(`${signals.location || ''} ${lead.hq || ''}`);
+  // Solutions / Software: UAE is a secondary region.
+  const uaeSecondary = region === 'UAE' && ['Solution', 'Application Development', 'Legacy Modernization', 'Cloud'].includes(lead.lob);
   breakdown.push({
-    label: region === 'USA' ? 'In the USA (first-priority region)' : inRegion ? `In a target region (${region})` : 'Region not confirmed',
-    points: region === 'USA' ? 10 : inRegion ? 5 : 0,
+    label:
+      region === 'USA'
+        ? 'In the USA (first-priority region)'
+        : africaTier2
+          ? 'In Africa, tier 2 (NetSuite ERP)'
+          : etPriorityEurope
+            ? 'In UK / Nordics / Benelux (Extended Teams priority)'
+            : uaeSecondary
+              ? 'In the UAE (secondary region for this service)'
+              : inRegion
+              ? `In a target region (${region})`
+              : 'Region not confirmed',
+    points: region === 'USA' ? 10 : africaTier2 || uaeSecondary ? 3 : etPriorityEurope ? 8 : inRegion ? 5 : 0,
     max: 10,
   });
 

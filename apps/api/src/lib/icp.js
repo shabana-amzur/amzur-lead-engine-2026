@@ -30,12 +30,125 @@ const ICP = {
 
 const ROLES_TEXT = 'CTO, COO, CIO, VP of Technology, Head of Digital Transformation or a senior operational leader';
 
+
 // Senior leaders who own technology or operational change.
 const ICP_ROLE =
   /\b(cto|coo|cio|cdo|ceo|chief (technology|technical|operating|operations|information|digital|executive|transformation|data|product) officer|vp,? (of )?(technology|engineering|it|information technology|operations|digital|product|transformation)|vice president,? (of )?(technology|engineering|it|information technology|operations|digital|transformation)|svp|evp|head of (digital( transformation)?|technology|it|engineering|operations|transformation|innovation)|director of (it|technology|operations|digital|engineering|information technology|business systems)|it director|managing director|founder|co-founder|business owner|company owner|president|general manager)\b/i;
 
+// Per-service ICPs (Amzur Marketing "Key Data Points by Service Line" sheet).
+// Services not listed use ICP / ICP_ROLE above.
+// NetSuite ERP (decided 2026-12-01): 50-1,000 employees (up to 2,000 allowed;
+// under 50 or over 2,000 ruled out), $10M-$100M revenue; buyers are finance
+// leaders (CFO / VP Finance / Finance Director / Controller) with the CEO / MD
+// as approver, plus COO, NetSuite admin and CTO / IT manager.
+const FINANCE_ROLE =
+  /\b(cfo|chief financial officer|vp,? (of )?finance|vice president,? (of )?finance|finance director|director of finance|head of finance|financial controller|controller|netsuite (admin|administrator))\b/i;
+// Talent Acquisition / Recruiting / HR leaders involved in technical hiring.
+const TALENT_ROLE =
+  /\b((head|director|vp|vice president|manager|lead)(,? of)? (talent( acquisition)?|recruiting|recruitment|people|hr|human resources)|talent acquisition|technical recruit(er|ing)|recruiting manager|chief people officer|chief human resources officer|chro)\b/i;
+const IT_LEADER_ROLE =
+  /\b((vp|vice president|head|director)(,? of)? (it|information technology|engineering|application development|applications|infrastructure|software)|it director|engineering manager|it manager)\b/i;
+
+const PRODUCT_LEADER_ROLE = /\b((vp|vice president|head|director)(,? of)? product|chief product officer|cpo)\b/i;
+
+// Solutions / Software (ICP sheet, 2026-12-01): Solution Engineering,
+// Application Development and Legacy Modernization. 50-1,000 employees,
+// $10M-$500M, small IT team that can't absorb a new build or modernization;
+// buyers are technology / engineering / product leaders and the CIO, the
+// CEO / Founder at smaller companies; funded startups fit (MVP work).
+const SOLUTIONS_ICP = {
+  label: 'Solutions / Software',
+  minRevenue: 10e6,
+  maxRevenue: 500e6,
+  minEmployees: 50,
+  maxEmployees: 1000,
+  tooFewEmployees: 50,
+  tooManyEmployees: 2000,
+  allowFundedStartups: true,
+  role: new RegExp(`${IT_LEADER_ROLE.source}|${PRODUCT_LEADER_ROLE.source}|${ICP_ROLE.source}`, 'i'),
+  rolesText: 'CTO / CIO, VP / Head / Director of Engineering, Product, Software or IT, Head of Product, or the CEO / Founder at smaller companies',
+};
+
+// Cloud & Managed Services (ICP sheet "Managed Services", 2026-12-01):
+// 100-2,000 employees, $10M-$500M, a small IT team (under ~10) stretched by
+// run work; buyers are IT operations / infrastructure / QA leaders, the CTO /
+// Head of Engineering, and the CEO / COO at smaller firms.
+const OPS_LEADER_ROLE =
+  /\b((vp|vice president|head|director)(,? of)? (it operations|it ops|infrastructure|operations|qa|quality assurance|quality engineering|cloud|devops|platform)|qa director|head of qa|it director|engineering manager|ciso|head of security)\b/i;
+
+const SERVICE_ICP = {
+  Cloud: {
+    label: 'Cloud & Managed Services',
+    minRevenue: 10e6,
+    maxRevenue: 500e6,
+    minEmployees: 100,
+    maxEmployees: 2000,
+    tooFewEmployees: 100,
+    tooManyEmployees: 2000,
+    role: new RegExp(`${OPS_LEADER_ROLE.source}|${IT_LEADER_ROLE.source}|${ICP_ROLE.source}`, 'i'),
+    rolesText: 'CIO / IT Director / Head of IT / VP IT Operations or Infrastructure, CTO / Head of Engineering, Head of QA, or the CEO / COO at smaller firms',
+  },
+  Solution: SOLUTIONS_ICP,
+  'Application Development': SOLUTIONS_ICP,
+  'Legacy Modernization': SOLUTIONS_ICP,
+  // Extended Teams (stored as lob 'Offshore'; ICP sheet, 2026-12-01): growing
+  // companies of 50-1,000 employees and $10M-$500M with a lean IT team;
+  // buyers are technology / engineering / product leaders, Talent Acquisition
+  // and, at small companies, the CEO / Founder or COO.
+  Offshore: {
+    label: 'Extended Teams',
+    allowFundedStartups: true,
+    minRevenue: 10e6,
+    maxRevenue: 500e6,
+    minEmployees: 50,
+    maxEmployees: 1000,
+    tooFewEmployees: 50,
+    tooManyEmployees: 2000,
+    role: new RegExp(`${IT_LEADER_ROLE.source}|${PRODUCT_LEADER_ROLE.source}|${TALENT_ROLE.source}|${ICP_ROLE.source}`, 'i'),
+    rolesText: 'CTO / CIO, VP / Head / Director of Engineering, Product, Software or IT, Engineering Manager, Talent Acquisition, or the CEO / Founder / COO at smaller companies',
+  },
+  // USA IT Staffing (ICP sheet + discussion, 2026-12-01): end-client US
+  // companies with live IT hiring; small / mid-sized first (50-3,000
+  // employees, $10M-$100M); large enterprises are secondary, not excluded;
+  // buyers are IT leaders and Talent Acquisition / Recruiting / HR leaders.
+  Staffing: {
+    label: 'IT Staffing',
+    minRevenue: 10e6,
+    maxRevenue: 100e6,
+    minEmployees: 50,
+    maxEmployees: 3000,
+    tooFewEmployees: 50,
+    tooManyEmployees: 10000,
+    largeIsSecondary: true,
+    role: new RegExp(`${TALENT_ROLE.source}|${IT_LEADER_ROLE.source}|${ICP_ROLE.source}`, 'i'),
+    rolesText: 'CTO / CIO, VP / Head / Director of IT, Engineering or Application Development, or a Talent Acquisition / Recruiting / HR leader',
+  },
+  ERP: {
+    label: 'NetSuite ERP',
+    minRevenue: 10e6,
+    maxRevenue: 100e6,
+    minEmployees: 50,
+    maxEmployees: 1000,
+    allowEmployeesUpTo: 2000,
+    tooFewEmployees: 50,
+    tooManyEmployees: 2000,
+    role: new RegExp(`${FINANCE_ROLE.source}|${ICP_ROLE.source}`, 'i'),
+    rolesText: 'CFO, VP Finance, Finance Director or Controller (CEO / MD approves), COO, NetSuite admin or CTO / IT manager',
+  },
+};
+
+/** The ICP rules for a lead's service (lob), falling back to the general ICP. */
+function icpRules(lob) {
+  const service = SERVICE_ICP[lob] || {};
+  return { ...ICP, role: ICP_ROLE, rolesText: ROLES_TEXT, label: null, allowEmployeesUpTo: null, largeIsSecondary: false, allowFundedStartups: false, ...service };
+}
+
 const STARTUP =
   /\b(stealth|pre-seed|seed (round|stage|funding)|series a\b|early[- ]stage|startup|start-up|founded (in )?(this|last) year|just launched|newly (formed|founded|launched))\b/i;
+// Too early for any service even where funded startups fit.
+const TOO_EARLY = /\b(stealth|pre-seed|seed (round|stage|funding)|founded (in )?(this|last) year|just launched|newly (formed|founded|launched))\b/i;
+// Funded: Series A or later, or a named funding round.
+const FUNDED = /\b(series [a-e]\b|raised \$?\d|funding round|venture[- ]backed|backed by)\b/i;
 
 // Signs of existing systems / operational complexity worth modernizing.
 const EXISTING_SYSTEMS =
@@ -66,32 +179,49 @@ function checkIcp(lead) {
   const publicSector = lead.industry === 'Public Sector' || PUBLIC_BODY.test(name) || LARGE_PUBLIC_BODY.test(name);
 
   // ---- size ----
+  // The lead's service decides the band (NetSuite ERP: $10M–$100M, 50–1,000
+  // employees up to 2,000); other services use the general ICP.
+  const rules = icpRules(lead.lob);
+  const band = `${money(rules.minRevenue)}–${money(rules.maxRevenue)}`;
+  const forService = rules.label ? ` for ${rules.label}` : '';
   let size;
   const tooLarge = largeEnterpriseReason(name);
-  if (tooLarge) size = { status: 'outside', reason: 'Large enterprise, well above $200M revenue' };
+  if (tooLarge) size = { status: 'outside', reason: `Large enterprise, well above ${money(rules.maxRevenue)} revenue` };
   else if (LARGE_PUBLIC_BODY.test(name)) size = { status: 'outside', reason: 'National / federal public body, far larger than the ICP' };
   else if (typeof revenue === 'number' && revenue > 0) {
-    if (revenue < ICP.minRevenue) size = { status: 'outside', reason: `Revenue ${money(revenue)} is below $10M` };
-    else if (revenue > ICP.maxRevenue) size = { status: 'outside', reason: `Revenue ${money(revenue)} is above $200M` };
-    else size = { status: 'match', reason: `Revenue ${money(revenue)} is within $10M–$200M` };
+    if (revenue < rules.minRevenue) size = { status: 'outside', reason: `Revenue ${money(revenue)} is below ${money(rules.minRevenue)}${forService}` };
+    else if (revenue > rules.maxRevenue)
+      size = rules.largeIsSecondary
+        ? { status: 'unknown', reason: `Revenue ${money(revenue)}: a larger company, secondary${forService} (approved-vendor lists slow entry)` }
+        : { status: 'outside', reason: `Revenue ${money(revenue)} is above ${money(rules.maxRevenue)}${forService}` };
+    else size = { status: 'match', reason: `Revenue ${money(revenue)} is within ${band}${forService}` };
   } else if (typeof employees === 'number' && employees > 0) {
     const count = employees.toLocaleString('en-US');
-    if (employees < ICP.tooFewEmployees) size = { status: 'outside', reason: `${count} employees: likely under $10M revenue` };
-    else if (employees > ICP.tooManyEmployees) size = { status: 'outside', reason: `${count} employees: likely over $200M revenue` };
-    else if (employees >= ICP.minEmployees && employees <= ICP.maxEmployees)
-      size = { status: 'match', reason: `${count} employees: consistent with $10M–$200M revenue (revenue not confirmed)` };
-    else size = { status: 'unknown', reason: `${count} employees: borderline for $10M–$200M, so confirm revenue` };
+    const people = `${rules.minEmployees.toLocaleString('en-US')}–${rules.maxEmployees.toLocaleString('en-US')} employees`;
+    if (employees < rules.tooFewEmployees) size = { status: 'outside', reason: `${count} employees: too small${forService || ` (likely under ${money(rules.minRevenue)} revenue)`}` };
+    else if (employees > rules.tooManyEmployees) size = { status: 'outside', reason: `${count} employees: too large${forService || ` (likely over ${money(rules.maxRevenue)} revenue)`}` };
+    else if (employees >= rules.minEmployees && employees <= rules.maxEmployees)
+      size = { status: 'match', reason: `${count} employees: within ${people}${forService} (revenue not confirmed)` };
+    else if (rules.largeIsSecondary && employees > rules.maxEmployees)
+      size = { status: 'unknown', reason: `${count} employees: a larger company, secondary${forService} (approved-vendor lists slow entry)` };
+    else if (rules.allowEmployeesUpTo && employees > rules.maxEmployees && employees <= rules.allowEmployeesUpTo)
+      size = { status: 'match', reason: `${count} employees: above the ${people} core band but within ${rules.allowEmployeesUpTo.toLocaleString('en-US')}${forService}` };
+    else size = { status: 'unknown', reason: `${count} employees: borderline for ${band}, so confirm revenue` };
   } else if (linkedIn) size = { status: 'unknown', reason: 'Company not identified yet, so size is unknown' };
   else if (signals.leadType === 'inbound_form' && !signals.inbound?.businessEmail && !signals.inbound?.company)
     size = { status: 'unknown', reason: 'Used a personal email address, so the company isn’t known yet' };
   else if (publicSector) size = { status: 'unknown', reason: 'Public body: revenue doesn’t apply, so check budget and contract size' };
-  else size = { status: 'unknown', reason: 'Revenue and headcount not found, so confirm $10M–$200M revenue' };
+  else size = { status: 'unknown', reason: `Revenue and headcount not found, so confirm ${band} revenue${forService}` };
 
   // ---- maturity ----
   let maturity;
   const year = new Date().getFullYear();
   const founded = parseInt(profile.founded, 10);
-  if (STARTUP.test(profileText) || STARTUP.test(sourceText)) maturity = { status: 'outside', reason: 'Early-stage startup, not an established business' };
+  const startupText = STARTUP.test(profileText) || STARTUP.test(sourceText);
+  const fundedStartup =
+    startupText && rules.allowFundedStartups && !TOO_EARLY.test(`${profileText} ${sourceText}`) && FUNDED.test(`${profileText} ${sourceText}`);
+  if (fundedStartup) maturity = { status: 'match', reason: `Funded startup: fits ${rules.label === 'Extended Teams' ? 'a dedicated pod' : 'MVP / product build work'}` };
+  else if (startupText) maturity = { status: 'outside', reason: 'Early-stage startup, not an established business' };
   else if (founded && year - founded < ICP.minYearsInBusiness)
     maturity = { status: 'outside', reason: `Founded ${founded}: under ${ICP.minYearsInBusiness} years in business` };
   else if (founded) {
@@ -112,19 +242,19 @@ function checkIcp(lead) {
     const head = (signals.searchContext || '').split(/\b(looking for|seeking|can anyone|could anyone|any recommendations|does anyone|i'?m|we'?re|hi|hello)\b/i)[0].slice(0, 160);
     // Title from Apollo once the author is revealed, else the snippet's headline area.
     const author = `${signals.apollo?.author?.title || ''} ${signals.authorTitle || ''} ${head}`;
-    const title = author.match(ICP_ROLE);
+    const title = author.match(rules.role);
     role = title
       ? { status: 'match', reason: `Author appears to be ${title[0]}` }
-      : { status: 'unknown', reason: `Author’s role not confirmed. ICP contacts are a ${ROLES_TEXT}` };
+      : { status: 'unknown', reason: `Author’s role not confirmed. ICP contacts are a ${rules.rolesText}` };
   } else if (signals.leadType === 'inbound_form') {
     // The person who filled in the form: their title, if they gave one or Apollo found it.
     const given = `${signals.inbound?.jobTitle || ''} ${(signals.apollo?.contacts || []).find((c) => c.email && c.email === signals.inbound?.email)?.title || ''}`;
-    const title = given.match(ICP_ROLE);
+    const title = given.match(rules.role);
     role = title
       ? { status: 'match', reason: `Contact is ${title[0]}` }
-      : { status: 'unknown', reason: `Contact’s role not confirmed. ICP contacts are a ${ROLES_TEXT}` };
+      : { status: 'unknown', reason: `Contact’s role not confirmed. ICP contacts are a ${rules.rolesText}` };
   } else {
-    role = { status: 'match', reason: `Engage the ${ROLES_TEXT}` };
+    role = { status: 'match', reason: `Engage the ${rules.rolesText}` };
   }
 
   const checks = { size, maturity, role };
@@ -143,4 +273,4 @@ function checkIcp(lead) {
   return { status, checks, summary };
 }
 
-module.exports = { checkIcp, ICP, ICP_ROLE, ROLES_TEXT, PUBLIC_BODY, LARGE_PUBLIC_BODY };
+module.exports = { checkIcp, icpRules, ICP, ICP_ROLE, ROLES_TEXT, PUBLIC_BODY, LARGE_PUBLIC_BODY };

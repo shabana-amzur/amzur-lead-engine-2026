@@ -1,0 +1,41 @@
+// Extended Teams ICP (stored as lob 'Offshore'; ICP sheet, decided 2026-12-01):
+// 50-1,000 employees, $10M-$500M, USA + Europe only (UK, Nordics, Benelux,
+// Iceland first), 3+ open IT roles as the main trigger.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { checkIcp } = require('../src/lib/icp');
+const { regionAllows } = require('../src/lib/geography');
+const { scoreLead, jobOutsideHelp } = require('../src/lib/leadScore');
+const { countItRoles, jobBoardOf } = require('../src/lib/jobBoard');
+
+const size = (employees, revenue) => checkIcp({ companyName: 'Acme Health', lob: 'Offshore', employees, revenue, signals: {} }).checks.size.status;
+
+test('Extended Teams: 50-1,000 employees, $10M-$500M', () => {
+  assert.equal(size(30), 'outside');
+  assert.equal(size(400), 'match');
+  assert.equal(size(null, 300e6), 'match');
+  assert.equal(size(null, 700e6), 'outside');
+});
+
+test('Extended Teams: USA and Europe only', () => {
+  assert.equal(regionAllows('USA', { lob: 'Offshore' }).ok, true);
+  assert.equal(regionAllows('Europe', { lob: 'Offshore' }).ok, true);
+  assert.equal(regionAllows('UAE', { lob: 'Offshore' }).ok, false);
+  assert.equal(regionAllows('Africa', { lob: 'Offshore' }).ok, false);
+});
+
+test('Extended Teams: UK / Nordics / Benelux score above the rest of Europe', () => {
+  const points = (location) =>
+    scoreLead({ companyName: 'A', lob: 'Offshore', signals: { geography: 'Europe', location } }, { status: 'unverified' }).breakdown.find((b) => b.max === 10).points;
+  assert.equal(points('London, United Kingdom'), 8);
+  assert.equal(points('Stockholm, Sweden'), 8);
+  assert.equal(points('Madrid, Spain'), 5);
+});
+
+test('3+ open IT roles is a hiring signal; the counter skips non-IT roles and internships', () => {
+  assert.equal(jobOutsideHelp({}, { openItRoles: { itRoles: 12, totalRoles: 55 } }), '12 open IT roles');
+  assert.equal(jobOutsideHelp({}, { openItRoles: { itRoles: 2, totalRoles: 20 } }), null);
+  assert.equal(countItRoles(['Senior Software Engineer', 'Data Engineer', 'Account Executive', 'Software Engineer Intern', 'QA Engineer']), 3);
+  assert.deepEqual(jobBoardOf('https://job-boards.greenhouse.io/garnerhealth/jobs/123'), { kind: 'greenhouse', slug: 'garnerhealth' });
+  assert.deepEqual(jobBoardOf('https://jobs.lever.co/zoox/abc-123'), { kind: 'lever', slug: 'zoox' });
+});

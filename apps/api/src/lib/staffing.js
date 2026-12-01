@@ -24,7 +24,11 @@ const IT_TITLE =
 const IT_CONTEXT =
   /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 
+// Internships and student / new-grad roles aren't staffing opportunities.
+const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|apprentice(ship)?|co-op)\b/i;
+
 function isItRole(title, jobText = '') {
+  if (NOT_STAFFABLE.test(String(title || ''))) return false;
   if (IT_TITLE.test(String(title || ''))) return true;
   return IT_CONTEXT.test(`${title || ''} ${jobText || ''}`);
 }

@@ -118,7 +118,7 @@ function regionOfCountry(code) {
   if (c === 'US') return 'USA';
   if (c === 'AE') return 'UAE';
   if (c === 'IN') return 'India';
-  if (c === 'KE') return 'Kenya';
+  if (['ZA', 'NG', 'KE', 'EG', 'MA', 'GH', 'MU', 'CI'].includes(c)) return 'Africa';
   if (EUROPE.has(c)) return 'Europe';
   return 'Other';
 }

@@ -15,6 +15,7 @@ import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOu
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
+import { openItRoles } from '../lib/jobBoard';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
@@ -58,7 +59,7 @@ const SEARCHES = [
   {
     query: 'site:greenhouse.io OR site:lever.co "Cloud Engineer" OR "AWS Engineer" OR "Azure Engineer"',
     lob: 'Cloud',
-    service: 'Cloud Migration Services',
+    service: 'Cloud & Managed Services',
     intent: 'Hiring cloud engineers',
   },
   {
@@ -85,6 +86,32 @@ const SEARCHES = [
     service: 'Process Automation',
     intent: 'Hiring for process automation',
   },
+  // Extended Teams (ICP sheet): companies in its focus industries hiring
+  // several IT roles at once (3+ open on their job board: the main trigger),
+  // and postings for hard-to-staff legacy skills.
+  {
+    query: 'site:greenhouse.io OR site:lever.co (healthcare OR "health tech" OR insurance OR insurtech) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    lob: 'Offshore',
+    service: 'Extended Team (Offshore)',
+    intent: 'Healthcare / insurance company hiring several IT roles',
+    requireOpenItRoles: 3,
+    prefer: 'serper',
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co (energy OR cleantech OR climate OR solar OR utility) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    lob: 'Offshore',
+    service: 'Extended Team (Offshore)',
+    intent: 'Energy / cleantech company hiring several IT roles',
+    requireOpenItRoles: 3,
+    prefer: 'serper',
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("Visual Basic" OR "VB.NET" OR VB6 OR "Ruby on Rails" OR "Oracle Forms")',
+    lob: 'Offshore',
+    service: 'Extended Team (Offshore)',
+    intent: 'Hiring for hard-to-staff legacy skills',
+    prefer: 'serper',
+  },
   // AI Services: companies building AI need AI implementation / integration help.
   {
     query: 'site:greenhouse.io OR site:lever.co "AI Engineer" OR "Machine Learning Engineer" OR "GenAI Engineer" OR "LLM Engineer" OR "AI Solutions Architect"',
@@ -101,12 +128,36 @@ const SEARCHES = [
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
   // contractor" or "permanent contract" elsewhere in the ad doesn't count.
+  // USA IT Staffing (ICP): live IT hiring at US end-client companies, permanent
+  // or contract ("we can offer IT Staffing for permanent roles too").
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("United States" OR "Remote US" OR "New York" OR Austin OR Chicago) ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "QA Engineer" OR "Data Engineer")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring IT roles in the USA',
+    requireRegion: 'USA',
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("United States" OR "Remote US" OR "New York" OR Austin OR Chicago) ("DevOps Engineer" OR "Cloud Engineer" OR "Salesforce Developer" OR "Business Analyst" OR "IT Project Manager")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring IT roles in the USA (cloud, CRM, BA / PM)',
+    requireRegion: 'USA',
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
   {
     query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "Data Engineer" OR "QA Engineer" OR "Salesforce Developer")',
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring IT contractors',
     requireContractRole: true,
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
     prefer: 'serper', // Tavily treats the quotes / ORs loosely and misses contract roles
   },
   {
@@ -115,6 +166,8 @@ const SEARCHES = [
     service: 'IT Staffing',
     intent: 'Hiring IT contractors (cloud, ERP, BA / PM)',
     requireContractRole: true,
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
     prefer: 'serper',
   },
   // Priority industries: Healthcare and Energy. These span every service, so
@@ -153,7 +206,7 @@ const SEARCHES = [
   {
     query: '"request for proposals" OR RFP OR RFQ "cloud migration" OR "cloud services" OR "managed services" OR AWS OR Azure 2026 proposals due -awarded',
     lob: 'Cloud',
-    service: 'Cloud Migration Services',
+    service: 'Cloud & Managed Services',
     intent: 'Open RFP for cloud services',
   },
   {
@@ -196,13 +249,23 @@ const SEARCHES = [
     lob: 'ERP',
     intent: 'Choosing an ERP and asking on LinkedIn',
   },
+  // Africa (NetSuite ERP only; tier 1 countries). Few such posts are indexed,
+  // so these run once a day with the full scan, not every 3 hours (dailyOnly).
   {
     kind: 'linkedin',
     depth: 'basic',
-    // Kenya: ERP / NetSuite only
-    query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Mombasa) ("can anyone recommend" OR "looking for recommendations" OR "seeking recommendations" OR "looking for an ERP" OR "implementation partner" OR "any recommendations") (NetSuite OR ERP OR "Business Central" OR SAP OR Odoo)' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("South Africa" OR Johannesburg OR Nigeria OR Lagos) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP OR Sage OR Odoo)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
-    intent: 'Asked on LinkedIn for an ERP / NetSuite partner in Kenya',
+    intent: 'Asked on LinkedIn for an ERP / NetSuite partner in South Africa / Nigeria',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Egypt OR Cairo) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP OR Sage OR Odoo)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    intent: 'Asked on LinkedIn for an ERP / NetSuite partner in Kenya / Egypt',
+    dailyOnly: true,
   },
   {
     kind: 'linkedin',
@@ -450,13 +513,13 @@ const SEARCHES = [
 
 // Amzur service recommended for each line of business.
 const LOB_SERVICES = {
-  Cloud: 'Cloud Migration Services',
+  Cloud: 'Cloud & Managed Services',
   ERP: 'NetSuite & ERP Services',
   Solution: 'Solution Engineering',
   'Application Development': 'Application Development',
   'Legacy Modernization': 'Legacy Modernization',
   'Process Automation': 'Process Automation',
-  Offshore: 'India Dedicated Teams',
+  Offshore: 'Extended Team (Offshore)',
   Staffing: 'IT Staffing',
   AI: 'AI Services',
 };
@@ -1235,7 +1298,8 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
   const activeSearches = only
     ? SEARCHES.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
     : mode === 'linkedin'
-      ? SEARCHES.filter((s) => s.kind === 'linkedin')
+      ? // The 3-hourly LinkedIn refresh skips searches that only need a daily run.
+        SEARCHES.filter((s) => s.kind === 'linkedin' && !s.dailyOnly)
       : SEARCHES;
   console.log(`🔍 Starting lead discovery (${mode === 'linkedin' ? 'LinkedIn only' : 'full scan'})...`);
 
@@ -1336,6 +1400,14 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
         const role = result.title.match(ROLE_PATTERN);
         if (role) intentSignal = `Hiring ${role[0].trim()}`;
       }
+      // How many IT roles the company has open on its job board (free). 3+ is
+      // the main Extended Teams trigger; searches can require a minimum.
+      const itOpen = isJobBoard(domain) ? await openItRoles(result.url) : null;
+      if (search.requireOpenItRoles && (!itOpen || itOpen.itRoles < search.requireOpenItRoles)) {
+        console.log(`   ⏭️  Skipped: ${companyName} (${itOpen ? itOpen.itRoles : 'unknown'} open IT roles, need ${search.requireOpenItRoles}+)`);
+        continue;
+      }
+      if (itOpen && itOpen.itRoles >= 3) intentSignal = `${intentSignal} · ${itOpen.itRoles} open IT roles`;
 
       const sourceText = `${companyName} ${result.title || ''} ${result.content || ''}`;
       const classified = classifyIndustry(sourceText, companyName);
@@ -1448,10 +1520,11 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
             return;
           }
         }
-        // Ideal customer profile: $10M–$200M revenue, established business.
+        // Ideal customer profile for the lead's service (lib/icp.js), established business.
         const icp = checkIcp({
           companyName,
           industry,
+          lob,
           revenue: profile?.revenue ?? null,
           employees: profile?.employees ?? null,
           signals: { company: profile, sourceTitle: result.title, searchContext: result.content },
@@ -1470,12 +1543,12 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
           console.log(`   ⏭️  Skipped: ${companyName} (${geo.location || geo.region}, not ${search.requireRegion})`);
           return;
         }
-        // Only target regions (USA, UAE, Europe, Kenya); unknown locations are kept.
+        // Only target regions (USA, UAE, Europe, Africa); unknown locations are kept.
         if (isOutsideRegion(geo.region)) {
           console.log(`   ⏭️  Skipped: ${companyName} (outside target regions: ${geo.location || 'location in text'})`);
           return;
         }
-        // Some regions only want some work (Kenya: ERP / NetSuite only).
+        // Some regions only want some work (Africa: ERP / NetSuite only).
         const allowed = regionAllows(geo.region, { lob, text: `${sourceText} ${requirement?.headline || ''} ${requirement?.summary || ''}` });
         if (!allowed.ok) {
           console.log(`   ⏭️  Skipped: ${companyName} (${allowed.reason})`);
@@ -1522,6 +1595,7 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
               // Official tenders: the deadline feeds the lead page's RFP panel.
               ...(fromTender ? { rfp: { deadline: result.deadline ? String(result.deadline).slice(0, 10) : null }, tender: { feed: result.provider, value: result.value, country: result.country } } : {}),
               tavilyUrl: result.url,
+              ...(itOpen ? { openItRoles: { ...itOpen, checkedAt: new Date().toISOString() } } : {}),
               postedAt: published ? published.date : null,
               postedAtSource: published ? published.method : null,
               postedAtChecked: true,

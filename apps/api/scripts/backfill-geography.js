@@ -14,8 +14,15 @@ async function main() {
   let changed = 0;
   for (const lead of leads) {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
-    // Inbound leads keep the visitor's own country.
-    if (signals.leadType === 'inbound_form' && signals.geography && signals.geography !== 'Unknown') continue;
+    // Inbound leads keep the visitor's own country (Kenya became Africa on 2026-12-01).
+    if (signals.leadType === 'inbound_form' && signals.geography && signals.geography !== 'Unknown') {
+      if (signals.geography === 'Kenya') {
+        counts.Africa = (counts.Africa || 0) + 1;
+        changed++;
+        if (!dryRun) await prisma.lead.update({ where: { id: lead.id }, data: { signals: { ...signals, geography: 'Africa' } } });
+      }
+      continue;
+    }
     // LinkedIn posts: the author's profile location when known, else the post.
     const geo = signals.leadType === 'linkedin_post' && signals.authorLocation
       ? linkedInGeography({ author: signals.authorLocation, text: `${signals.sourceTitle || ''} ${signals.searchContext || ''}` })
