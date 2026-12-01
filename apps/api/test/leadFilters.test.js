@@ -156,3 +156,12 @@ test('Public sector: government tender headlines are caught even when the name i
   // A company RFP is kept.
   assert.equal(publicSectorReason({ name: 'Acme Foods', title: 'Acme Foods issues RFP for ERP implementation' }), null);
 });
+
+test('Public sector: state airports are public bodies; IT services firms hiring are competitors', () => {
+  const { publicSectorReason } = require('../src/lib/publicSector');
+  assert.ok(publicSectorReason({ name: 'Henri Coandă Airport', title: 'Henri Coandă Airport Launches Tender for Baggage Handling System Modernization' }));
+  const { isServicesFirm } = require('../src/lib/staffing');
+  assert.equal(isServicesFirm('Information Technology & Services'), true);
+  assert.equal(isServicesFirm('IT Services and IT Consulting'), true);
+  assert.equal(isServicesFirm('Software Development'), false);
+});

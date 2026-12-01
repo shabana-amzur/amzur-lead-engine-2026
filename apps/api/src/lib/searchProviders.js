@@ -11,6 +11,30 @@ const COOLDOWN_MS = 30 * 60 * 1000; // skip a failing provider for 30 minutes
 // provider name -> { until: timestamp, error } (per server instance)
 const disabled = new Map();
 
+// Serper allows 5 requests per second. A scan starts ~45 searches at once, so
+// calls are spaced at least SERPER_GAP_MS apart, and a rate-limited call (429)
+// is retried after a pause instead of switching to the next provider.
+const SERPER_GAP_MS = 250;
+let serperNextSlot = 0;
+async function serperSlot() {
+  const now = Date.now();
+  const wait = Math.max(0, serperNextSlot - now);
+  serperNextSlot = Math.max(now, serperNextSlot) + SERPER_GAP_MS;
+  if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+}
+async function withSerperRetry(call) {
+  for (let attempt = 0; ; attempt++) {
+    await serperSlot();
+    try {
+      return await call();
+    } catch (error) {
+      const status = error.response && error.response.status;
+      if (status !== 429 || attempt >= 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+  }
+}
+
 // Serper sometimes returns Google redirect links (google.com/goto?url=...)
 // instead of the real page. Follow them to get the actual URL.
 async function resolveGoogleRedirect(url) {
@@ -110,7 +134,7 @@ const PROVIDERS = [
     name: 'serper',
     key: () => process.env.SERPER_API_KEY,
     async search(query, { maxResults = 10, recentDays } = {}) {
-      const { data } = await axios.post(
+      const { data } = await withSerperRetry(() => axios.post(
         'https://google.serper.dev/search',
         {
           q: query,
@@ -121,7 +145,7 @@ const PROVIDERS = [
           ...(recentDays ? { tbs: recentDays <= 1 ? 'qdr:d' : recentDays <= 7 ? 'qdr:w' : 'qdr:m' } : {}),
         },
         { headers: { 'X-API-KEY': process.env.SERPER_API_KEY, 'Content-Type': 'application/json' }, timeout: TIMEOUT_MS }
-      );
+      ));
       const results = (data.organic || []).map((r) => ({
         title: r.title,
         url: r.link,

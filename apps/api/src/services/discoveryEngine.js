@@ -1507,13 +1507,14 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector)`);
           return;
         }
-        // IT Staffing: the buyer must need IT people, and not be an IT services /
-        // staffing firm hiring contractors for its own clients (a competitor).
+        // An IT services / consulting / staffing firm hiring is staffing its own
+        // client work: a competitor, not a buyer (Trace3, Ensono, CreateFuture).
+        if ((search.lob === 'Staffing' || isJobBoard(domain)) && isServicesFirm(profile?.linkedinIndustry)) {
+          console.log(`   ⏭️  Skipped: ${companyName} (IT services / staffing firm: a competitor, not a buyer)`);
+          return;
+        }
+        // IT Staffing: the buyer must need IT people.
         if (search.lob === 'Staffing') {
-          if (isServicesFirm(profile?.linkedinIndustry)) {
-            console.log(`   ⏭️  Skipped: ${companyName} (IT services / staffing firm: a competitor, not a buyer)`);
-            return;
-          }
           const jobText = [requirement?.summary, ...((requirement?.sections || []).flatMap((s) => s.bullets || [])), result.content].filter(Boolean).join(' ');
           if (!isItRole(result.title, jobText)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);

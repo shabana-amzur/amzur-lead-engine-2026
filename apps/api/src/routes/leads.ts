@@ -10,6 +10,10 @@ const { regionAllows, isOutsideRegion } = require('../lib/geography');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { leadPublicSectorReason } = require('../lib/publicSector');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { isServicesFirm } = require('../lib/staffing');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { jobBoardOf } = require('../lib/jobBoard');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { assessEnquiry } = require('../lib/inbound');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const apollo = require('../lib/apollo');
@@ -60,6 +64,8 @@ const inTargetRegion = (lead: any) => {
   if (isOutsideRegion(s.geography)) return false;
   // Public-sector buyers are not Amzur leads (since 2026-12-01).
   if (leadPublicSectorReason(lead)) return false;
+  // A job posting from an IT services / consulting / staffing firm is a competitor hiring.
+  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
   const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
     .filter(Boolean)
     .join(' ');
