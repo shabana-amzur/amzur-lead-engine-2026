@@ -95,7 +95,9 @@ function shorten(text) {
 
 // Industry words to tell apart companies with the same name (e.g. "Eko").
 const INDUSTRY_HINTS = {
-  Healthcare: /health|medical|hospital|pharma|biotech|clinical|life science/i,
+  Healthcare: /health|medical|hospital|clinic|patient/i,
+  'Pharma & Life Sciences': /pharma|biotech|therapeutic|life science|clinical|drug|biolog/i,
+  'Medical Devices & Diagnostics': /medical|medtech|device|diagnostic|surgical|imaging/i,
   Energy: /energy|oil|gas|utilit|power|nuclear|renewable|solar|electric/i,
   'Financial Services': /bank|financ|insurance|credit|payment|capital/i,
   Manufacturing: /manufactur|industrial|aerospace|automotive/i,

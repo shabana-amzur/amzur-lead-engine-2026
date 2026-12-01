@@ -176,6 +176,14 @@ const INDUSTRY_NOTES: Record<string, { angle: string; watch: string }> = {
     angle: 'Healthcare buyers weigh patient-data handling and clinical integrations above speed. Lead with HIPAA-aware delivery and EHR / HL7 / FHIR integration experience.',
     watch: 'Expect security and compliance questionnaires (HIPAA, BAAs) before any engagement.',
   },
+  'Pharma & Life Sciences': {
+    angle: 'Pharma and biotech buyers live under GxP and FDA / EMA scrutiny. Lead with validated delivery (21 CFR Part 11, CSV / CSA), audit-ready documentation, and experience with clinical, quality and regulatory data.',
+    watch: 'Expect computer-system validation, quality-agreement and data-integrity (ALCOA+) questions; quality and regulatory teams sign off, not only IT.',
+  },
+  'Medical Devices & Diagnostics': {
+    angle: 'MedTech and diagnostics buyers care about design controls, traceability and device / lab data. Frame the work around ISO 13485 / FDA QMSR-ready processes, UDI traceability and connected-device or LIS integrations.',
+    watch: 'Changes that touch a regulated product or QMS need validation and change control, which lengthens timelines.',
+  },
   Energy: {
     angle: 'Energy and utility buyers care about uptime, field operations and OT / IT boundaries. Frame the work around reliability and asset data.',
     watch: 'Regulated utilities often buy through formal procurement and approved-vendor lists.',

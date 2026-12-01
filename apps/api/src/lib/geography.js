@@ -110,6 +110,62 @@ function classifyGeography({ locations = [], text = '' } = {}) {
 
 const isTargetRegion = (region) => TARGET_REGIONS.includes(region);
 
+// ISO country codes (as LinkedIn uses them in profile addresses and in
+// country links like in.linkedin.com) -> target region. LinkedIn uses "uk" for
+// the United Kingdom. Any other country code is 'Other'.
+const EUROPE_CODES = [
+  'GB', 'UK', 'IE', 'DE', 'FR', 'ES', 'PT', 'IT', 'NL', 'BE', 'LU', 'CH', 'AT', 'DK', 'SE', 'NO', 'FI', 'IS', 'PL',
+  'CZ', 'SK', 'HU', 'RO', 'BG', 'GR', 'HR', 'SI', 'RS', 'EE', 'LV', 'LT', 'MT', 'CY', 'UA',
+];
+const COUNTRY_REGIONS = { US: 'USA', AE: 'UAE', IN: 'India', KE: 'Kenya', ...Object.fromEntries(EUROPE_CODES.map((code) => [code, 'Europe'])) };
+
+/** Region of a two-letter country code, or null when it isn't one. */
+function regionOfCountryCode(code) {
+  if (!/^[a-z]{2}$/i.test(code || '')) return null;
+  return COUNTRY_REGIONS[code.toUpperCase()] || 'Other';
+}
+
+/**
+ * Region check for a LinkedIn post. Two places are checked:
+ * - where the author is based (their LinkedIn profile location), and
+ * - where the work is needed (places named in the post).
+ * Either one known to be outside the target regions rules the post out, as do
+ * region rules (Kenya: ERP only) for either. Unknown places don't rule it out.
+ * The lead's region is the author's when known, else the post's.
+ * @param {{ author?: { country?: string|null, locality?: string|null }|null, text?: string, lob?: string }} input
+ * @returns {{ ok: boolean, reason?: string, region: string, location: string|null, profileRegion: string, needRegion: string }}
+ */
+// "IN" -> "India"; LinkedIn's "UK" is ISO "GB".
+function countryName(code) {
+  if (!/^[a-z]{2}$/i.test(code || '')) return code || null;
+  const iso = code.toUpperCase() === 'UK' ? 'GB' : code.toUpperCase();
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(iso) || iso;
+  } catch {
+    return iso;
+  }
+}
+
+function linkedInGeography({ author, text = '', lob } = {}) {
+  const authorPlace = (author && (author.locality || countryName(author.country))) || null;
+  const profileRegion = (author && (regionOfCountryCode(author.country) || regionOf(author.locality))) || 'Unknown';
+  const need = classifyGeography({ text });
+  const known = profileRegion !== 'Unknown';
+  const result = {
+    region: known ? profileRegion : need.region,
+    location: known ? authorPlace : need.location,
+    profileRegion,
+    needRegion: need.region,
+  };
+  if (profileRegion === 'Other') return { ...result, ok: false, reason: `author based in ${authorPlace}, outside target regions` };
+  if (need.region === 'Other') return { ...result, ok: false, reason: 'post names a place outside target regions' };
+  for (const region of new Set([profileRegion, need.region])) {
+    const allowed = regionAllows(region, { lob, text });
+    if (!allowed.ok) return { ...result, ok: false, reason: allowed.reason };
+  }
+  return { ...result, ok: true };
+}
+
 /**
  * Whether a lead in this region is the kind of work Amzur wants there.
  * Kenya: only ERP / NetSuite (ERP line of business and ERP named in the text).
@@ -139,4 +195,4 @@ function leadGeography({ requirement, profile, hq, text }) {
   });
 }
 
-module.exports = { classifyGeography, leadGeography, isTargetRegion, regionAllows, TARGET_REGIONS };
+module.exports = { classifyGeography, leadGeography, linkedInGeography, regionOfCountryCode, isTargetRegion, regionAllows, TARGET_REGIONS };

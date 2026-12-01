@@ -1,14 +1,19 @@
 // Re-check saved LinkedIn-post leads with the current rules
 // (src/lib/linkedinFilters.js) and delete those that are job ads, recruiting
 // or self-promotion (e.g. a freelancer or agency advertising) rather than
-// someone asking to buy a service, or whose post has since been deleted. Each post is judged on its full public
-// text when it can be read (free), else on the search snippet.
+// someone asking to buy a service, whose post has since been deleted, or whose
+// author is based (LinkedIn profile location) or needs the work outside the
+// target regions. Each post is judged on its full public text when it can be
+// read (free), else on the search snippet. The author's location is looked up
+// once and stored (see src/lib/linkedinAuthor.js; at most one search credit).
 // Safe to run repeatedly. DRY_RUN=1 lists what would be deleted.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
 const { classifyLinkedInPost } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinFilters.js'));
 const { findRequirementDetails } = require(path.join(__dirname, '..', 'src', 'lib', 'requirementDetails.js'));
 const { readLinkedInPost, requirementFromPost } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinPost.js'));
+const { findAuthorLocation } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinAuthor.js'));
+const { linkedInGeography } = require(path.join(__dirname, '..', 'src', 'lib', 'geography.js'));
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -22,7 +27,7 @@ const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
+  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, signals: true } });
   const linkedInLeads = leads.filter((lead) => lead.signals && lead.signals.leadType === 'linkedin_post');
 
   const invalid = [];
@@ -37,18 +42,29 @@ async function main() {
       continue;
     }
     const verdict = classifyLinkedInPost(lead.signals.tavilyUrl, post ? post.body : lead.signals.searchContext || '');
-    if (!verdict.ok) invalid.push({ ...lead, reason: `${verdict.reason}${post ? '' : ' (from the snippet)'}` });
-    else valid.push({ ...lead, post });
+    if (!verdict.ok) {
+      invalid.push({ ...lead, reason: `${verdict.reason}${post ? '' : ' (from the snippet)'}` });
+      continue;
+    }
+    // Where the author is based and where the work is needed.
+    const authorUrl = (post && post.authorUrl) || lead.signals.authorProfileUrl;
+    const authorLocation = lead.signals.authorLocation || (await findAuthorLocation(authorUrl));
+    const text = `${lead.signals.sourceTitle || ''} ${post ? post.body : lead.signals.searchContext || ''}`;
+    const geo = linkedInGeography({ author: authorLocation, text, lob: lead.lob });
+    if (!geo.ok) invalid.push({ ...lead, reason: geo.reason });
+    else valid.push({ ...lead, post, authorLocation, geo });
   }
 
   // Refresh the requirement (the actual request, in full where readable) and
   // author name of the ones we keep.
   if (!dryRun) {
     for (const lead of valid) {
-      const { post } = lead;
+      const { post, authorLocation, geo } = lead;
+      // Post unreadable right now (or a lead added by hand without a post link):
+      // keep the requirement already saved rather than rebuilding it from a snippet.
       const requirement = post
         ? requirementFromPost(post)
-        : await findRequirementDetails(lead.signals.tavilyUrl, { text: lead.signals.searchContext });
+        : lead.signals.requirement || (await findRequirementDetails(lead.signals.tavilyUrl, { text: lead.signals.searchContext }));
       const author = (post && post.author) || authorFromText(lead.signals.searchContext);
       await prisma.lead.update({
         where: { id: lead.id },
@@ -59,6 +75,10 @@ async function main() {
             requirement,
             requirementChecked: true,
             ...(author ? { author } : {}),
+            ...(authorLocation ? { authorLocation } : {}),
+            geography: geo.region,
+            location: geo.location,
+            requirementRegion: geo.needRegion,
             ...(post
               ? {
                   linkedinPost: {
@@ -94,7 +114,7 @@ async function main() {
   }
 
   const { count } = await prisma.lead.deleteMany({ where: { id: { in: invalid.map((lead) => lead.id) } } });
-  console.log(`LinkedIn lead check: removed ${count} leads that were not requests to buy.`);
+  console.log(`LinkedIn lead check: removed ${count} leads (not requests to buy, deleted, or outside target regions).`);
 }
 
 main()

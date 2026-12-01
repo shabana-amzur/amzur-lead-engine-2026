@@ -1,8 +1,9 @@
 // Classify the industry of leads saved before industry detection existed
 // (they all defaulted to "Technology"). Priority industries (Healthcare,
 // Energy) get the same score boost new leads get, so they sort to the top.
-// Only touches leads whose industry is missing or "Technology", so it is safe
-// to run on every deploy. DRY_RUN=1 lists changes without saving.
+// Reclassifies leads whose industry is missing or "Technology"; leads in an
+// industry a newer one was split from (SPLIT_FROM) only move to that newer
+// industry. Safe to run on every deploy. DRY_RUN=1 lists changes without saving.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
 
@@ -33,11 +34,21 @@ function classifyIndustry(text, companyName = '') {
   return best;
 }
 
+// Industries split out of an existing one: leads filed under the key may move
+// only to one of the listed industries.
+const HEALTH_SPLITS = ['Pharma & Life Sciences', 'Medical Devices & Diagnostics'];
+const SPLIT_FROM = {
+  Manufacturing: ['Food & Beverage Manufacturing'],
+  'Retail & Consumer': ['Food & Beverage Manufacturing'],
+  Other: ['Food & Beverage Manufacturing', ...HEALTH_SPLITS],
+  Healthcare: HEALTH_SPLITS,
+};
+
 async function main() {
   const leads = await prisma.lead.findMany({
-    // Also re-check leads filed under industries that F&B manufacturing was split
-    // from (or none): only a move to F&B is applied for those.
-    where: { OR: [{ industry: null }, { industry: 'Technology' }, { industry: 'Manufacturing' }, { industry: 'Retail & Consumer' }, { industry: 'Other' }] },
+    // Also re-check leads filed under industries a newer industry was split from:
+    // only a move to that newer industry is applied for those (see SPLIT_FROM).
+    where: { OR: [{ industry: null }, { industry: 'Technology' }, ...Object.keys(SPLIT_FROM).map((industry) => ({ industry }))] },
     select: { id: true, companyName: true, industry: true, leadScore: true, signals: true },
   });
 
@@ -48,8 +59,9 @@ async function main() {
     const industry = classifyIndustry(`${lead.companyName} ${title} ${context}`, lead.companyName);
     if (industry === lead.industry) continue;
     const reclassifyAny = lead.industry == null || lead.industry === 'Technology';
-    if (!reclassifyAny && industry !== 'Food & Beverage Manufacturing') continue;
-    const boost = priorityIndustries.has(industry) ? industryConfig.priorityBoost : 0;
+    if (!reclassifyAny && !(SPLIT_FROM[lead.industry] || []).includes(industry)) continue;
+    // Leads already in a priority industry (e.g. Healthcare -> Pharma) already got the boost.
+    const boost = priorityIndustries.has(industry) && !priorityIndustries.has(lead.industry) ? industryConfig.priorityBoost : 0;
     const leadScore = lead.leadScore == null ? lead.leadScore : Math.min(99, lead.leadScore + boost);
     changes.push({ id: lead.id, companyName: lead.companyName, industry, leadScore });
   }
