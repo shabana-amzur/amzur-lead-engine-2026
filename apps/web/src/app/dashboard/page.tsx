@@ -154,7 +154,7 @@ function FilterSelect({
         <Chevron />
       </button>
       {open && (
-        <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[14rem] max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+        <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[14rem] max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg">
           <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-gray-500 border-b border-gray-100">
             <span>{hint}</span>
             {active && (
@@ -280,7 +280,7 @@ function DateRangeFilter({
         <Chevron />
       </button>
       {open && (
-        <div role="dialog" aria-label="Date found" className="absolute left-0 top-full z-30 mt-1 w-64 rounded-md border border-gray-200 bg-white p-3 shadow-lg">
+        <div role="dialog" aria-label="Date found" className="absolute left-0 top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-gray-200 bg-white p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between text-[11px] text-gray-500">
             <span>Date the lead was found · last {DATE_RANGE_DAYS} days only</span>
             {active && (
@@ -364,6 +364,9 @@ function timeAgoShort(iso: string) {
 export default function DashboardPage() {
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  // Phones / tablets: the sidebar is a drawer, and the filters fold away.
+  const [navOpen, setNavOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // Sidebar sections the user collapsed (Services, Priority industries), remembered in this browser.
   const [closedSections, setClosedSections] = useState<string[]>([]);
   useEffect(() => {
@@ -621,6 +624,17 @@ export default function DashboardPage() {
     }
   };
 
+  // Open a lead's page, remembering the dashboard view to come back to.
+  const openLead = (lead: any) => {
+    saveView();
+    try {
+      sessionStorage.setItem(CAME_FROM_DASHBOARD_KEY, '1');
+    } catch {
+      // storage unavailable: Back still opens the dashboard
+    }
+    router.push(`/dashboard/leads/${lead.id}`);
+  };
+
   const searchTerms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matchesSearch = (lead: any) => {
     if (!searchTerms.length) return true;
@@ -665,9 +679,15 @@ export default function DashboardPage() {
   const scanHistory = historyData?.scans || [];
 
   return (
-    <div className="flex h-screen min-h-[700px] bg-gray-50">
+    <div className="flex h-dvh bg-gray-50 lg:min-h-[700px]">
+      {/* Phones / tablets: dim the page behind the open sidebar; tap to close. */}
+      {navOpen && <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setNavOpen(false)} aria-hidden />}
       {/* Sidebar */}
-      <aside className="w-[248px] min-w-[248px] bg-white border-r border-gray-200 flex flex-col">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] min-w-[248px] flex-col border-r border-gray-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+          navOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+        }`}
+      >
         <div className="px-5 pt-5 pb-4" style={{ backgroundColor: '#2f0a4d' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/amzur-logo-white.png" alt="Amzur Technologies" width={140} height={46} className="w-[140px] h-auto" />
@@ -683,7 +703,10 @@ export default function DashboardPage() {
               <button
                 key={id}
                 type="button"
-                onClick={onClick}
+                onClick={() => {
+                  onClick();
+                  setNavOpen(false);
+                }}
                 title={title || label}
                 aria-current={active ? 'page' : undefined}
                 className={`group relative mb-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] transition-colors ${
@@ -819,8 +842,19 @@ export default function DashboardPage() {
       </aside>
 
       {/* Main Content */}
-      <div id="dashboard-main" className="flex-1 overflow-y-auto">
-        <div className="p-6">
+      <div id="dashboard-main" className="min-w-0 flex-1 overflow-y-auto">
+        {/* Phones / tablets: top bar with the menu button. */}
+        <div className="sticky top-0 z-20 flex items-center gap-3 px-4 py-3 text-white lg:hidden" style={{ backgroundColor: '#2f0a4d' }}>
+          <button type="button" onClick={() => setNavOpen(true)} aria-label="Open menu" className="-ml-1 rounded-md p-1.5 hover:bg-white/10">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/amzur-logo-white.png" alt="Amzur Technologies" width={96} height={31} className="h-auto w-[96px]" />
+          <span className="truncate text-sm font-medium text-white/90">Lead Discovery</span>
+        </div>
+        <div className="p-4 sm:p-6">
           {/* Header */}
           <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
             <div>
@@ -836,8 +870,8 @@ export default function DashboardPage() {
                       : ''}
               </p>
             </div>
-            <div className="flex flex-col items-end gap-1.5">
-              <div className="flex items-center gap-3">
+            <div className="flex w-full flex-col items-start gap-1.5 sm:w-auto sm:items-end">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {latestScan && (
                   <span
                     className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600"
@@ -927,8 +961,8 @@ export default function DashboardPage() {
                   : 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
               }`;
             return (
-              <div className="grid grid-cols-6 gap-3 mb-5">
-                <div className={`col-span-2 ${tileClass('total')}`} onClick={() => showCard('total')} role="button" tabIndex={0}
+              <div className="grid grid-cols-2 gap-3 mb-5 lg:grid-cols-4 xl:grid-cols-6">
+                <div className={`col-span-2 lg:col-span-4 xl:col-span-2 ${tileClass('total')}`} onClick={() => showCard('total')} role="button" tabIndex={0}
                   onKeyDown={(event) => { if (event.key === 'Enter') showCard('total'); }}
                   title="Show all current opportunities in the table">
                   <div className="flex items-start justify-between gap-3">
@@ -977,12 +1011,12 @@ export default function DashboardPage() {
                 {tiles.map(({ card, label, icon, value, delta, deltaLabel, signed }) => (
                   <button key={card} type="button" onClick={() => showCard(card as any)} title={`Show ${label.toLowerCase()} in the table`} className={tileClass(card)}>
                     <div className="flex items-start justify-between gap-2">
-                      <div className="text-sm text-gray-500">{label}</div>
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500 group-hover:bg-gray-200">
+                      <div className="text-xs text-gray-500 sm:text-sm">{label}</div>
+                      <span className="hidden h-8 w-8 shrink-0 sm:flex items-center justify-center rounded-lg bg-gray-100 text-gray-500 group-hover:bg-gray-200">
                         <SidebarIcon name={icon} className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className={`mt-1 text-3xl font-semibold tabular-nums ${value > 0 ? 'text-gray-900' : 'text-gray-300'}`}>{value}</div>
+                    <div className={`mt-1 text-2xl font-semibold tabular-nums sm:text-3xl ${value > 0 ? 'text-gray-900' : 'text-gray-300'}`}>{value}</div>
                     <div className={`mt-1 text-xs ${signed && delta > 0 ? 'font-medium text-green-700' : 'text-gray-500'}`}>
                       {signed && delta > 0 ? `↑ ${delta}` : delta} {deltaLabel}
                     </div>
@@ -1057,12 +1091,22 @@ export default function DashboardPage() {
             return (
               <div className="mb-4 rounded-lg border border-gray-200 bg-white">
                 <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-                  <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">
+                  <button
+                    type="button"
+                    onClick={() => setFiltersOpen(!filtersOpen)}
+                    aria-expanded={filtersOpen}
+                    className="mr-1 inline-flex items-center gap-1.5 rounded-md text-xs font-medium uppercase tracking-wide text-gray-500 md:pointer-events-none"
+                  >
                     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="M3 5h18l-7 8v6l-4 2v-8z" />
                     </svg>
                     Filters
-                  </span>
+                    {chips.length > 0 && <span className="rounded-full bg-blue-100 px-1.5 text-[10px] text-blue-800 md:hidden">{chips.length}</span>}
+                    <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition-transform md:hidden ${filtersOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                  <div className={`${filtersOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-2 md:contents`}>
                   <DateRangeFilter
                     from={filters.dateFrom}
                     to={filters.dateTo}
@@ -1078,6 +1122,7 @@ export default function DashboardPage() {
                       options={def.options}
                     />
                   ))}
+                  </div>
                   <div className="ml-auto text-right">
                     <div className="text-sm text-gray-900">
                       <span className="text-lg font-semibold">{filteredLeads.length}</span>{' '}
@@ -1165,7 +1210,7 @@ export default function DashboardPage() {
 
           {/* Table */}
           <div id="opportunities" className="bg-white border border-gray-200 rounded-lg overflow-hidden scroll-mt-4">
-            <div className="flex justify-between items-center px-4 py-3 border-b border-gray-200">
+            <div className="flex flex-col gap-2 px-4 py-3 border-b border-gray-200 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-sm font-medium text-gray-900">Opportunities</span>
               <label className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-md text-sm bg-gray-50 focus-within:bg-white focus-within:border-purple-400 focus-within:ring-1 focus-within:ring-purple-200">
                 <SidebarIcon name="search" className="w-4 h-4 text-gray-400" />
@@ -1175,7 +1220,7 @@ export default function DashboardPage() {
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search companies..."
                   aria-label="Search companies"
-                  className="w-56 bg-transparent text-gray-900 placeholder:text-gray-500 outline-none"
+                  className="w-full min-w-0 bg-transparent text-gray-900 placeholder:text-gray-500 outline-none sm:w-56"
                 />
                 {search && (
                   <button type="button" onClick={() => setSearch('')} className="text-gray-400 hover:text-gray-600" aria-label="Clear search">
@@ -1192,21 +1237,81 @@ export default function DashboardPage() {
             ) : filteredLeads.length === 0 ? (
               <div className="p-8 text-center text-gray-500">{search.trim() ? `No leads match "${search.trim()}"` : 'No leads found'}</div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Phones and tablets: one card per lead (the table needs a laptop-width screen). */}
+              <ul className="divide-y divide-gray-200 xl:hidden">
+                {filteredLeads.map((lead: any) => {
+                  const source = leadSource(lead);
+                  return (
+                    <li
+                      key={lead.id}
+                      onClick={() => openLead(lead)}
+                      className={`cursor-pointer px-4 py-3 ${lead.signals?.workflow?.verified ? 'bg-green-50/60' : 'active:bg-gray-50'}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-gray-900">{lead.companyName}</div>
+                          <div className="mt-0.5 truncate text-[11px] text-gray-400">
+                            {leadRegion(lead) !== 'Unknown' ? `${regionLabel(leadRegion(lead))}${lead.signals?.location ? ` · ${lead.signals.location}` : ''}` : 'Location unknown'}
+                          </div>
+                        </div>
+                        <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono text-xs font-medium ${getScoreClass(lead.leadScore)}`}>
+                          {lead.leadScore}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm text-gray-700">{lead.intentSignal || 'N/A'}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${getLobBadge(lead.lob)}`}>{lobLabel(lead.lob)}</span>
+                        <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
+                          {lead.industry || 'Other'}
+                          {isPriorityIndustry(lead.industry) && <SidebarIcon name="star" className="ml-1 h-3 w-3 fill-current" />}
+                        </span>
+                        {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                          <span className="text-[11px] text-purple-700">{lead.websiteService.name}</span>
+                        )}
+                        {vendorStatus(lead) === 'review' && (
+                          <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Review required</span>
+                        )}
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-gray-500">
+                        <span>
+                          {source.type} · {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </span>
+                        <span className="flex items-center gap-3" onClick={(event) => event.stopPropagation()}>
+                          <span className="flex items-center gap-1">
+                            <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} /> Verified
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <NotRelevantCheckbox
+                              lead={lead}
+                              onChange={async (moved, toNotRelevant) => {
+                                setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
+                                await refreshLeads();
+                              }}
+                            />{' '}
+                            Not relevant
+                          </span>
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50">
-                      <th className="pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '44px'}} title="Verified by marketing">
+                      <th className="pl-3 2xl:pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '44px'}} title="Verified by marketing">
                         Verified
                       </th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '160px'}}>Company</th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '90px'}}>Industry</th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>LOB</th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '110px'}}>Intent Signal</th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '120px'}}>Recommended Service</th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '46px'}}>Score</th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Source</th>
-                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Discovered</th>
+                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '160px'}}>Company</th>
+                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '90px'}}>Industry</th>
+                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>LOB</th>
+                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '110px'}}>Intent Signal</th>
+                      <th className="hidden 2xl:table-cell px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '120px'}}>Recommended Service</th>
+                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '46px'}}>Score</th>
+                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Source</th>
+                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Discovered</th>
                       <th className="px-2 py-2.5 text-center text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{ width: '56px' }} title="Not relevant: moves the lead to the Not relevant group">
                         Not relevant
                       </th>
@@ -1216,21 +1321,13 @@ export default function DashboardPage() {
                     {filteredLeads.map((lead: any) => (
                       <tr 
                         key={lead.id}
-                        onClick={() => {
-                          saveView();
-                          try {
-                            sessionStorage.setItem(CAME_FROM_DASHBOARD_KEY, '1');
-                          } catch {
-                            // storage unavailable: Back still opens the dashboard
-                          }
-                          router.push(`/dashboard/leads/${lead.id}`);
-                        }}
+                        onClick={() => openLead(lead)}
                         className={`border-b border-gray-200 cursor-pointer transition-colors ${lead.signals?.workflow?.verified ? 'bg-green-50/60 hover:bg-green-50' : 'hover:bg-gray-50'}`}
                       >
-                        <td className="pl-4 pr-1 py-3 align-top">
+                        <td className="pl-3 2xl:pl-4 pr-1 py-3 align-top">
                           <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
                         </td>
-                        <td className="px-4 py-3 text-sm">
+                        <td className="px-2.5 2xl:px-4 py-3 text-sm">
                           <div className="font-medium text-gray-900">
                             {lead.companyName}
                             {isInternalTest(lead) && (
@@ -1253,24 +1350,31 @@ export default function DashboardPage() {
                           {isLinkedInLead(lead) && (
                             <div className="text-[10px] text-blue-700 mt-0.5">in LinkedIn post · company unknown</div>
                           )}
-                          <div className="text-[10px] text-gray-400 mt-0.5">
+                          <div
+                            className="text-[10px] text-gray-400 mt-0.5 line-clamp-2"
+                            title={lead.signals?.location || undefined}
+                          >
                             {leadRegion(lead) !== 'Unknown'
                               ? `${regionLabel(leadRegion(lead))}${lead.signals?.location ? ` · ${lead.signals.location}` : ''}`
                               : 'Location unknown'}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-2.5 2xl:px-4 py-3">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
                             {lead.industry || 'Other'}
                             {isPriorityIndustry(lead.industry) && <SidebarIcon name="star" className="w-3 h-3 ml-1 fill-current" />}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-2.5 2xl:px-4 py-3">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${getLobBadge(lead.lob)}`}>
                             {lobLabel(lead.lob)}
                           </span>
+                          {/* Laptops: the service column is folded in here. */}
+                          {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                            <div className="mt-1 text-[11px] text-purple-700 2xl:hidden">{lead.websiteService.name}</div>
+                          )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-2.5 2xl:px-4 py-3">
                           <span className="inline-flex items-center gap-1 text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-lg border border-gray-200">
                             <SidebarIcon name="energy" className="w-3 h-3 text-amber-500" /> {lead.intentSignal || 'N/A'}
                           </span>
@@ -1283,7 +1387,7 @@ export default function DashboardPage() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-600">
+                        <td className="hidden 2xl:table-cell px-2.5 2xl:px-4 py-3 text-xs text-gray-600">
                           {lead.recommendedService || '-'}
                           {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
                             <div className="mt-0.5 text-[11px] text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
@@ -1291,12 +1395,12 @@ export default function DashboardPage() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-2.5 2xl:px-4 py-3">
                           <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full text-xs font-medium font-mono ${getScoreClass(lead.leadScore)}`}>
                             {lead.leadScore}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-500">
+                        <td className="px-2.5 2xl:px-4 py-3 text-xs text-gray-500">
                           {(() => {
                             const source = leadSource(lead);
                             return (
@@ -1309,7 +1413,7 @@ export default function DashboardPage() {
                             );
                           })()}
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-500">
+                        <td className="px-2.5 2xl:px-4 py-3 text-xs text-gray-500">
                           {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                         </td>
                         <td className="px-2 py-3 text-center align-top" onClick={(e) => e.stopPropagation()}>
@@ -1326,19 +1430,20 @@ export default function DashboardPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </div>
 
         {/* Recent Scans Section */}
-        <div className="px-6 pb-6">
+        <div className="px-4 pb-6 sm:px-6">
           <h3 className="text-sm font-medium text-gray-900 mb-3">Recent Scans</h3>
           <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-200">
             {scanHistory.length === 0 ? (
               <div className="px-4 py-3 text-center text-sm text-gray-500">No scans yet</div>
             ) : (
               scanHistory.map((scan: any) => (
-                <div key={scan.id} className="px-4 py-3 flex justify-between items-center text-sm">
+                <div key={scan.id} className="px-4 py-3 flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-sm">
                   <div>
                     <span className="text-gray-900 font-medium">{scan.newLeadsFound} new leads</span>
                     <span className="text-gray-500 ml-2">• {scan.companiesScanned} companies scanned</span>

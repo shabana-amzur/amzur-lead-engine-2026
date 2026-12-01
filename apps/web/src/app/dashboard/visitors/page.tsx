@@ -47,13 +47,28 @@ const countryName = (code: string) => {
 const pageName = (title: string | null, path: string) => (title ? title.replace(/\s*[|–-]\s*Amzur.*$/i, '') : path) || path;
 
 // A ranked list with one thin bar per row (single series: one hue, value labelled).
-function BarList({ rows, unit }: { rows: { key: string; label: string; value: number; hint?: string }[]; unit: string }) {
+function BarList({
+  rows,
+  unit,
+  onSelect,
+  selected,
+}: {
+  rows: { key: string; label: string; value: number; hint?: string }[];
+  unit: string;
+  onSelect?: (key: string) => void;
+  selected?: string;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   if (!rows.length) return <p className="text-sm text-gray-500">No visits in this period yet.</p>;
   return (
     <ul className="space-y-2.5">
       {rows.map((row) => (
-        <li key={row.key} title={`${row.label}: ${row.value.toLocaleString('en-US')} ${unit}${row.hint ? ` (${row.hint})` : ''}`}>
+        <li
+          key={row.key}
+          title={`${row.label}: ${row.value.toLocaleString('en-US')} ${unit}${row.hint ? ` (${row.hint})` : ''}${onSelect ? ' · click to show only these visitors' : ''}`}
+          onClick={onSelect ? () => onSelect(row.key) : undefined}
+          className={`${onSelect ? 'cursor-pointer rounded -mx-1.5 px-1.5 py-0.5 hover:bg-gray-50' : ''} ${selected === row.key ? 'bg-blue-50' : ''}`}
+        >
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="text-gray-800 truncate">{row.label}</span>
             <span className="text-gray-600 font-mono text-xs shrink-0">{row.value.toLocaleString('en-US')}</span>
@@ -71,10 +86,19 @@ export default function VisitorsPage() {
   const [days, setDays] = useState(30);
   const [includeAutomated, setIncludeAutomated] = useState(false);
   const [country, setCountry] = useState('');
+  // "Came from": a channel ("medium:paid") or one source ("label:Google (paid ad)").
+  const [from, setFrom] = useState('');
   const [page, setPage] = useState(1);
-  const { data, error } = useSWR(`/api/inbound/visitors?days=${days}&automated=${includeAutomated}&country=${country}`, () =>
-    inboundAPI.visitors(days, { includeAutomated, country })
+  const { data, error } = useSWR(`/api/inbound/visitors?days=${days}&automated=${includeAutomated}&country=${country}&from=${from}`, () =>
+    inboundAPI.visitors(days, { includeAutomated, country, from })
   );
+  const channels: { value: string; label: string; visitors: number }[] = data?.channels || [];
+  const sources: { value: string; label: string; visitors: number }[] = data?.sources || [];
+  const fromLabel = from ? [...channels, ...sources].find((o) => o.value === from)?.label || from.replace(/^(medium|label):/, '') : '';
+  const pickFrom = (value: string) => {
+    setFrom(value);
+    setPage(1);
+  };
   const countries: { code: string; visitors: number }[] = data?.countries || [];
   const totals = data?.totals;
   const visitors: any[] = data?.visitors || [];
@@ -85,7 +109,7 @@ export default function VisitorsPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <main className="max-w-6xl mx-auto px-6 py-6">
+      <main className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
         <Link href="/dashboard" className="text-sm text-gray-600 hover:text-gray-900">
           ← Back to Dashboard
         </Link>
@@ -98,6 +122,36 @@ export default function VisitorsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <label className="text-sm">
+              <span className="sr-only">Came from</span>
+              <select
+                value={from}
+                onChange={(e) => pickFrom(e.target.value)}
+                className={`max-w-[16rem] rounded-md border px-3 py-1.5 text-sm ${from ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}
+              >
+                <option value="">Came from: anywhere</option>
+                {/* Keep the chosen option listed even if a new date range has none. */}
+                {from && ![...channels, ...sources].some((o) => o.value === from) && <option value={from}>{fromLabel} (0)</option>}
+                {channels.length > 0 && (
+                  <optgroup label="Channel">
+                    {channels.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label} ({c.visitors.toLocaleString('en-US')})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {sources.length > 0 && (
+                  <optgroup label="Source">
+                    {sources.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label} ({c.visitors.toLocaleString('en-US')})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
             <label className="text-sm">
               <span className="sr-only">Country</span>
               <select
@@ -136,6 +190,18 @@ export default function VisitorsPage() {
           </div>
         </div>
 
+        {from && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-gray-600">
+            Showing visitors who came from
+            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-blue-800">
+              {fromLabel}
+              <button type="button" onClick={() => pickFrom('')} aria-label="Show visitors from anywhere" className="flex h-4 w-4 items-center justify-center rounded-full text-blue-500 hover:bg-blue-100">
+                ×
+              </button>
+            </span>
+          </div>
+        )}
+
         {error && (
           <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             Website visitors couldn’t be loaded right now.
@@ -144,7 +210,7 @@ export default function VisitorsPage() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
           {[
-            { label: 'Visitors', value: totals?.visitors, note: `in the last ${days} days${country ? ` · ${countryName(country)}` : ''}` },
+            { label: 'Visitors', value: totals?.visitors, note: `in the last ${days} days${country ? ` · ${countryName(country)}` : ''}${from ? ` · ${fromLabel}` : ''}` },
             { label: 'Returning visitors', value: totals?.returning, note: 'came back more than once' },
             { label: 'Pages read', value: totals?.pageViews, note: 'page views' },
             { label: 'Contacted Amzur', value: totals?.formFills, note: 'filled in the form' },
@@ -161,7 +227,12 @@ export default function VisitorsPage() {
           <section className="bg-white border border-gray-200 rounded-lg p-5">
             <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Where visitors came from</h2>
             {data ? (
-              <BarList unit="visitors" rows={(data.sources || []).map((s: any) => ({ key: s.label, label: s.label, value: s.visitors }))} />
+              <BarList
+                unit="visitors"
+                rows={sources.slice(0, 10).map((s) => ({ key: s.value, label: s.label, value: s.visitors }))}
+                onSelect={(key) => pickFrom(from === key ? '' : key)}
+                selected={from}
+              />
             ) : (
               <p className="text-sm text-gray-500">Loading…</p>
             )}

@@ -180,11 +180,12 @@ export const scanAPI = {
 
 // Inbound (amzur.com visitors and form fills)
 export const inboundAPI = {
-  visitors: async (days = 30, { includeAutomated = false, country = '' } = {}) =>
+  // from: "medium:paid" (a channel) or "label:Google (paid ad)" (one source).
+  visitors: async (days = 30, { includeAutomated = false, country = '', from = '' } = {}) =>
     fetchAPI(
       `/api/inbound/visitors?days=${days}${includeAutomated ? '&includeAutomated=true' : ''}${
         country ? `&country=${encodeURIComponent(country)}` : ''
-      }`
+      }${from ? `&from=${encodeURIComponent(from)}` : ''}`
     ),
   journey: async (leadId) => fetchAPI(`/api/inbound/leads/${leadId}/journey`),
 };

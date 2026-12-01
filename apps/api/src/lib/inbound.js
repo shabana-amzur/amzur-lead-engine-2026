@@ -101,8 +101,26 @@ const MEDIUM_LABELS = {
 };
 
 /** "Google search", "LinkedIn (social)", "Direct". */
-function sourceLabel({ source, medium } = {}) {
+// Tidy a stored source / medium for people to read, also for visits already
+// recorded: Google Ads tagged utm_source=adwords, ChatGPT links tagged
+// utm_source=chatgpt.com (an AI assistant, not a plain link), and email
+// security scanners (EdgePilot, Outlook Safe Links) opening links in emails.
+const EMAIL_LINK_SCANNERS = /(^|\.)(edgepilot\.com|safelinks\.protection\.outlook\.com|urldefense\.(com|proofpoint\.com)|mimecast\.com)$/i;
+function normalizeSource({ source, medium } = {}) {
+  const name = String(source || '').trim();
+  if (medium === 'paid' && /^(adwords|google|google[ _-]?ads|gads)$/i.test(name)) return { source: 'Google Ads', medium };
+  if (medium === 'paid' && /^linkedin/i.test(name)) return { source: 'LinkedIn Ads', medium };
+  const ai = AI_ASSISTANTS.find(([pattern, label]) => pattern.test(name.toLowerCase()) || label.toLowerCase() === name.toLowerCase());
+  if (ai && medium !== 'paid') return { source: ai[1], medium: 'ai' };
+  if (EMAIL_LINK_SCANNERS.test(name)) return { source: 'Email link', medium: 'email' };
+  return { source, medium };
+}
+
+function sourceLabel(visit = {}) {
+  const { source, medium } = normalizeSource(visit);
   if (!source) return 'Unknown';
+  if (medium === 'paid' && /\bAds$/.test(source)) return source;
+  if (source === 'Email link') return 'Link in an email';
   if (medium === 'direct') return 'Direct (typed the address or a bookmark)';
   if (medium === 'organic') return `${source} search`;
   if (medium === 'paid') return `${source} (paid ad)`;
@@ -299,6 +317,7 @@ module.exports = {
   isAllowedPage,
   classifySource,
   sourceLabel,
+  normalizeSource,
   regionOfCountry,
   emailDomain,
   isBusinessEmail,

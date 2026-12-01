@@ -253,7 +253,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   if (fromWebsite && !showFullInbound) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <main className="max-w-6xl mx-auto px-6 py-6">
+        <main className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
           <div className="mb-4">{backButton}</div>
           <InboundSummary lead={lead} reply={brief.message} onShowFull={openFullInbound} onChange={() => mutate()} />
         </main>
@@ -263,14 +263,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <main className="max-w-6xl mx-auto px-6 py-6">
+      <main className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
         <div className="mb-4">{backButton}</div>
 
         {/* Header */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6 mb-4">
+        <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-semibold text-gray-900">{company}</h1>
+              <h1 className="text-xl font-semibold text-gray-900 break-words sm:text-2xl">{company}</h1>
               {fromWebsite && (
                 <p className="text-sm text-gray-600 mt-1">
                   Contacted Amzur through amzur.com{postedAt ? ` on ${formatDate(postedAt)}` : ''}, after arriving from{' '}

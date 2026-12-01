@@ -320,6 +320,17 @@ router.post('/form', async (req: Request, res: Response) => {
 });
 
 // ---- dashboard: recent visitors ----
+// Channel names for the "Came from" filter (medium from lib/inbound.js classifySource).
+const CHANNEL_LABELS: Record<string, string> = {
+  paid: 'Paid ads (Google Ads, LinkedIn Ads…)',
+  organic: 'Search (organic)',
+  ai: 'AI assistants (ChatGPT, Perplexity…)',
+  social: 'Social media',
+  email: 'Email',
+  referral: 'Other websites',
+  direct: 'Direct (typed the address or a bookmark)',
+};
+
 router.get('/visitors', async (req: Request, res: Response) => {
   try {
     const days = Math.min(Math.max(parseInt(String(req.query.days), 10) || 30, 1), 90);
@@ -350,13 +361,40 @@ router.get('/visitors', async (req: Request, res: Response) => {
     }
     const country = String(req.query.country || '').trim();
     const countryFilter = country ? (country.toLowerCase() === 'unknown' ? 'unknown' : country.toUpperCase()) : null;
-    const visits = countryFilter
+    const countryVisits = countryFilter
       ? humanVisits.filter((v) => (countryOf.get(v.visitorId) || 'unknown') === countryFilter)
       : humanVisits;
 
+    // "Came from" filter: a visitor's source is that of their first visit.
+    // from=medium:paid (a whole channel, e.g. every paid ad) or
+    // from=label:Google (paid ad) (one source). The channel / source counts
+    // (and the "Where visitors came from" chart) ignore this filter itself.
+    const firstSource = new Map<string, { medium: string; label: string }>();
+    for (const v of countryVisits) {
+      if (!firstSource.has(v.visitorId)) {
+        const tidy = inbound.normalizeSource({ source: v.source, medium: v.medium });
+        firstSource.set(v.visitorId, { medium: tidy.medium || 'direct', label: inbound.sourceLabel({ source: v.source, medium: v.medium }) });
+      }
+    }
+    const channelCounts = new Map<string, number>();
+    const sourceCounts = new Map<string, Set<string>>();
+    for (const [id, first] of firstSource) {
+      channelCounts.set(first.medium, (channelCounts.get(first.medium) || 0) + 1);
+      if (!sourceCounts.has(first.label)) sourceCounts.set(first.label, new Set());
+      sourceCounts.get(first.label)!.add(id);
+    }
+    const from = String(req.query.from || '').trim();
+    const [fromKind, ...fromRest] = from.split(':');
+    const fromValue = fromRest.join(':');
+    const fromMatches = (id: string) => {
+      const first = firstSource.get(id);
+      if (!from || !first) return !from;
+      return fromKind === 'medium' ? first.medium === fromValue : fromKind === 'label' ? first.label === fromValue : true;
+    };
+    const visits = from ? countryVisits.filter((v) => fromMatches(v.visitorId)) : countryVisits;
+
     const byVisitor = new Map<string, any>();
     const pageCounts = new Map<string, { path: string; title: string | null; views: number; visitors: Set<string> }>();
-    const sourceCounts = new Map<string, Set<string>>();
     for (const v of visits) {
       let visitor = byVisitor.get(v.visitorId);
       if (!visitor) {
@@ -392,11 +430,6 @@ router.get('/visitors', async (req: Request, res: Response) => {
       page.visitors.add(v.visitorId);
       if (!page.title && v.title) page.title = v.title;
       pageCounts.set(v.path, page);
-    }
-    for (const visitor of byVisitor.values()) {
-      const label = inbound.sourceLabel({ source: visitor.source, medium: visitor.medium });
-      if (!sourceCounts.has(label)) sourceCounts.set(label, new Set());
-      sourceCounts.get(label)!.add(visitor.visitorId);
     }
 
     const leadIds = [...new Set([...byVisitor.values()].map((v) => v.leadId).filter(Boolean))] as string[];
@@ -451,10 +484,14 @@ router.get('/visitors', async (req: Request, res: Response) => {
         pageViews: visits.length,
         formFills: visitors.filter((v) => v.leadId && !/\(internal test enquiry\)$/.test(v.leadName || '')).length,
       },
+      from: from || null,
+      // Options for the "Came from" filter (counts ignore that filter).
+      channels: [...channelCounts.entries()]
+        .map(([medium, visitors]) => ({ value: `medium:${medium}`, medium, label: CHANNEL_LABELS[medium] || medium, visitors }))
+        .sort((a, b) => b.visitors - a.visitors),
       sources: [...sourceCounts.entries()]
-        .map(([label, ids]) => ({ label, visitors: ids.size }))
-        .sort((a, b) => b.visitors - a.visitors)
-        .slice(0, 10),
+        .map(([label, ids]) => ({ value: `label:${label}`, label, visitors: ids.size }))
+        .sort((a, b) => b.visitors - a.visitors),
       topPages: [...pageCounts.values()]
         .map((p) => ({ path: p.path, title: p.title, views: p.views, visitors: p.visitors.size }))
         .sort((a, b) => b.visitors - a.visitors)
