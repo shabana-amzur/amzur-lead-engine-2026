@@ -85,6 +85,17 @@ function matchesFilters(lead: any, filters: Filters) {
   );
 }
 
+// Filter bar buttons: "Label: value ▾", blue when active.
+const pillClass = (active: boolean) =>
+  `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-blue-200 ${
+    active ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+  }`;
+const Chevron = () => (
+  <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-gray-400" aria-hidden>
+    <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 // A labelled dropdown with checkboxes: pick one or several values.
 function FilterSelect({
   label,
@@ -129,22 +140,18 @@ function FilterSelect({
       : `${selected.length} selected`;
 
   return (
-    <div ref={boxRef} className="relative flex items-center gap-1.5 text-xs text-gray-600">
-      <span>{label}</span>
+    <div ref={boxRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`flex items-center gap-1 rounded-md border px-2 py-1.5 bg-white text-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-200 ${
-          active ? 'border-blue-400 text-blue-700 font-medium' : 'border-gray-300 text-gray-700'
-        }`}
+        className={pillClass(active)}
         title={active ? selected.map((v) => options.find((o) => o.value === v)?.label || v).join(', ') : `All ${label.toLowerCase()}`}
       >
-        <span className="max-w-[11rem] truncate">{summary}</span>
-        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-gray-400" fill="currentColor" aria-hidden>
-          <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <span className={active ? 'text-blue-600' : 'text-gray-500'}>{label}</span>
+        <span className="max-w-[10rem] truncate font-medium">{summary}</span>
+        <Chevron />
       </button>
       {open && (
         <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[14rem] max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg">
@@ -182,6 +189,33 @@ function FilterSelect({
   );
 }
 
+// Quick picks for the date range, and how a range reads ("Last 7 days", "1 Dec – 7 Dec").
+function datePresets(): { label: string; from: string; to: string }[] {
+  const daysAgo = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return localDay(d);
+  };
+  const today = localDay(new Date());
+  const now = new Date();
+  const monthStart = localDay(new Date(now.getFullYear(), now.getMonth(), 1));
+  return [
+    { label: 'Today', from: today, to: today },
+    { label: 'Yesterday', from: daysAgo(1), to: daysAgo(1) },
+    { label: 'Last 7 days', from: daysAgo(6), to: today },
+    { label: 'Last 30 days', from: daysAgo(29), to: today },
+    { label: 'This month', from: monthStart, to: today },
+  ];
+}
+function dateRangeLabel(from: string, to: string) {
+  if (from === 'all' && to === 'all') return 'Any time';
+  const preset = datePresets().find((p) => p.from === from && p.to === to);
+  if (preset) return preset.label;
+  const short = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+  if (from !== 'all' && to !== 'all') return from === to ? short(from) : `${short(from)} – ${short(to)}`;
+  return from !== 'all' ? `From ${short(from)}` : `Until ${short(to)}`;
+}
+
 // Date range on the date a lead was found ("Discovered"): quick picks or a custom range.
 function DateRangeFilter({
   from,
@@ -210,55 +244,28 @@ function DateRangeFilter({
     };
   }, [open]);
 
-  const daysAgo = (n: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() - n);
-    return localDay(d);
-  };
   const today = localDay(new Date());
-  const monthStart = (() => {
-    const d = new Date();
-    return localDay(new Date(d.getFullYear(), d.getMonth(), 1));
-  })();
-  const presets: { label: string; from: string; to: string }[] = [
-    { label: 'Today', from: today, to: today },
-    { label: 'Yesterday', from: daysAgo(1), to: daysAgo(1) },
-    { label: 'Last 7 days', from: daysAgo(6), to: today },
-    { label: 'Last 30 days', from: daysAgo(29), to: today },
-    { label: 'This month', from: monthStart, to: today },
-  ];
-  const short = (day: string) =>
-    new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+  const presets = datePresets();
   const preset = presets.find((p) => p.from === from && p.to === to);
-  const summary = !active
-    ? 'Any time'
-    : preset
-      ? preset.label
-      : from !== 'all' && to !== 'all'
-        ? from === to
-          ? short(from)
-          : `${short(from)} – ${short(to)}`
-        : from !== 'all'
-          ? `From ${short(from)}`
-          : `Until ${short(to)}`;
+  const summary = dateRangeLabel(from, to);
 
   return (
-    <div ref={boxRef} className="relative flex items-center gap-1.5 text-xs text-gray-600">
-      <span>Found</span>
+    <div ref={boxRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`flex items-center gap-1 rounded-md border px-2 py-1.5 bg-white text-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-200 ${
-          active ? 'border-blue-400 text-blue-700 font-medium' : 'border-gray-300 text-gray-700'
-        }`}
+        className={pillClass(active)}
         title="Filter by the date the lead was found (Discovered)"
       >
-        <span>{summary}</span>
-        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-gray-400" aria-hidden>
-          <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 ${active ? 'text-blue-600' : 'text-gray-400'}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
+        <span className={active ? 'text-blue-600' : 'text-gray-500'}>Found</span>
+        <span className="font-medium">{summary}</span>
+        <Chevron />
       </button>
       {open && (
         <div role="dialog" aria-label="Date found" className="absolute left-0 top-full z-30 mt-1 w-64 rounded-md border border-gray-200 bg-white p-3 shadow-lg">
@@ -459,7 +466,7 @@ export default function DashboardPage() {
       } else if (result.status === 'skipped') {
         const last = new Date(result.lastScanAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         setRefreshMessage(
-          `Leads were refreshed today at ${last}. New leads are searched once a day, with a LinkedIn-only refresh later in the day.`
+          `Leads were last refreshed at ${last}. All sources are searched once a day; LinkedIn is re-checked every 3 hours.`
         );
       } else if (result.status === 'search_unavailable') {
         setRefreshMessage(
@@ -698,7 +705,7 @@ export default function DashboardPage() {
             </div>
           )}
           <div className="text-[10px] text-gray-400 ml-5">
-            Daily search + LinkedIn refresh
+            Daily search · LinkedIn every 3 hours
           </div>
         </div>
       </div>
@@ -840,98 +847,139 @@ export default function DashboardPage() {
           )}
 
           {/* Filters */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 bg-white border border-gray-200 rounded-lg px-4 py-3">
-            <DateRangeFilter
-              from={filters.dateFrom}
-              to={filters.dateTo}
-              onChange={(dateFrom, dateTo) => setFilters((current) => ({ ...current, dateFrom, dateTo }))}
-            />
-            <FilterSelect
-              label="ICP"
-              value={filters.icp}
-              onChange={(value) => setFilter('icp', value)}
-              options={ICP_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('icp', value) }))}
-            />
-            <FilterSelect
-              label="Region"
-              value={filters.region}
-              onChange={(value) => setFilter('region', value)}
-              options={REGION_OPTIONS.map(({ value }) => ({ value, label: regionLabel(value), count: countWith('region', value) }))}
-            />
-            <FilterSelect
-              label="Source"
-              value={filters.source}
-              onChange={(value) => setFilter('source', value)}
-              options={SOURCE_TYPES.map((type) => ({ value: type, label: type, count: countWith('source', type) }))}
-            />
-            <FilterSelect
-              label="Signal type"
-              value={filters.signal}
-              onChange={(value) => setFilter('signal', value)}
-              options={SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: countWith('signal', value) }))}
-            />
-            <FilterSelect
-              label="Status"
-              value={filters.status}
-              onChange={(value) => setFilter('status', value)}
-              options={VENDOR_STATUS_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('status', value) }))}
-            />
-            <FilterSelect
-              label="Service"
-              value={filters.service}
-              onChange={(value) => setFilter('service', value)}
-              options={LOB_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('service', value) }))}
-            />
-            <FilterSelect
-              label="Industry"
-              value={filters.industry}
-              onChange={(value) => setFilter('industry', value)}
-              options={INDUSTRY_OPTIONS.map(({ value, label, priority }) => ({
-                value,
-                label: priority ? `${label} ★` : label,
-                count: countWith('industry', value),
-              }))}
-            />
-            <FilterSelect
-              label="Revenue"
-              hint="Actual revenue, or estimated from headcount"
-              value={filters.revenue}
-              onChange={(value) => setFilter('revenue', value)}
-              options={REVENUE_BANDS.map(({ value, label }) => ({ value, label, count: countWith('revenue', value) }))}
-            />
-            {filters.quick !== 'all' && (
-              <span className="inline-flex items-center gap-1 text-xs rounded-md border border-blue-300 bg-blue-50 text-blue-700 px-2 py-1">
-                {QUICK_LABELS[filters.quick] || filters.quick}
-                <button type="button" onClick={() => setFilter('quick', 'all')} className="hover:text-blue-900" aria-label="Remove this filter">
-                  ×
-                </button>
-              </span>
-            )}
-            {hasFilters && (
-              <button
-                type="button"
-                onClick={() => setFilters(NO_FILTERS)}
-                className="text-xs text-blue-600 hover:text-blue-800"
-              >
-                Clear filters
-              </button>
-            )}
-            <span className="ml-auto text-xs text-gray-500 text-right">
-              Showing {filteredLeads.length} of {totalLeads}
-              {leadsData?.recentDays ? (
-                <span className="block text-[10px] text-gray-400">
-                  {olderView
-                    ? `Posted ${leadsData.olderWindow?.from ?? 20}–${leadsData.olderWindow?.to ?? 30} days ago`
-                    : `Posted in the last ${leadsData.recentDays} days`}
-                  {!olderView && olderCount ? ` · ${olderCount} in Older leads` : ''}
-                  {leadsData.hiddenOtherRegions ? ` · ${leadsData.hiddenOtherRegions} outside USA/UAE/Europe/India/Kenya (ERP) hidden` : ''}
-                  {leadsData.hiddenClosed ? ` · ${leadsData.hiddenClosed} closed job postings hidden` : ''}
-                  {leadsData.hiddenOutsideIcp ? ` · ${leadsData.hiddenOutsideIcp} outside ICP hidden` : ''}
-                  {leadsData.hiddenNotRelevant ? ` · ${leadsData.hiddenNotRelevant} marked not relevant hidden` : ''}
-                </span>
-              ) : null}
-            </span>
-          </div>
+          {(() => {
+            const filterDefs: { key: keyof Filters; label: string; hint?: string; options: { value: string; label: string; count: number }[] }[] = [
+              { key: 'icp', label: 'ICP', options: ICP_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('icp', value) })) },
+              { key: 'region', label: 'Region', options: REGION_OPTIONS.map(({ value }) => ({ value, label: regionLabel(value), count: countWith('region', value) })) },
+              { key: 'source', label: 'Source', options: SOURCE_TYPES.map((type) => ({ value: type, label: type, count: countWith('source', type) })) },
+              { key: 'signal', label: 'Signal', options: SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: countWith('signal', value) })) },
+              { key: 'status', label: 'Status', options: VENDOR_STATUS_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('status', value) })) },
+              { key: 'service', label: 'Service', options: LOB_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('service', value) })) },
+              {
+                key: 'industry',
+                label: 'Industry',
+                options: INDUSTRY_OPTIONS.map(({ value, label, priority }) => ({ value, label: priority ? `${label} ★` : label, count: countWith('industry', value) })),
+              },
+              {
+                key: 'revenue',
+                label: 'Revenue',
+                hint: 'Actual revenue, or estimated from headcount',
+                options: REVENUE_BANDS.map(({ value, label }) => ({ value, label, count: countWith('revenue', value) })),
+              },
+            ];
+            const chips: { id: string; text: string; remove: () => void }[] = [];
+            if (filters.dateFrom !== 'all' || filters.dateTo !== 'all') {
+              chips.push({
+                id: 'date',
+                text: `Found: ${dateRangeLabel(filters.dateFrom, filters.dateTo)}`,
+                remove: () => setFilters((current) => ({ ...current, dateFrom: 'all', dateTo: 'all' })),
+              });
+            }
+            if (filters.quick !== 'all') {
+              chips.push({ id: 'quick', text: QUICK_LABELS[filters.quick] || filters.quick, remove: () => setFilter('quick', 'all') });
+            }
+            for (const def of filterDefs) {
+              for (const value of picked(filters[def.key])) {
+                const label = def.options.find((o) => o.value === value)?.label || value;
+                chips.push({
+                  id: `${def.key}:${value}`,
+                  text: `${def.label}: ${label}`,
+                  remove: () =>
+                    setFilters((current) => {
+                      const rest = picked(current[def.key]).filter((v) => v !== value);
+                      return { ...current, [def.key]: rest.length ? rest.join(SEP) : 'all' };
+                    }),
+                });
+              }
+            }
+            const hidden: { text: string; onClick?: () => void }[] = [];
+            if (!olderView && !notRelevantView) {
+              if (olderCount) hidden.push({ text: `${olderCount} older`, onClick: () => selectView('older') });
+              if (leadsData?.hiddenNotRelevant) hidden.push({ text: `${leadsData.hiddenNotRelevant} not relevant`, onClick: () => selectView('not-relevant') });
+            }
+            if (leadsData?.hiddenOtherRegions) hidden.push({ text: `${leadsData.hiddenOtherRegions} outside our regions` });
+            if (leadsData?.hiddenPublicSector) hidden.push({ text: `${leadsData.hiddenPublicSector} public sector` });
+            if (leadsData?.hiddenOutsideIcp) hidden.push({ text: `${leadsData.hiddenOutsideIcp} outside ICP` });
+            if (leadsData?.hiddenClosed) hidden.push({ text: `${leadsData.hiddenClosed} closed job postings` });
+            return (
+              <div className="mb-4 rounded-lg border border-gray-200 bg-white">
+                <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+                  <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M3 5h18l-7 8v6l-4 2v-8z" />
+                    </svg>
+                    Filters
+                  </span>
+                  <DateRangeFilter
+                    from={filters.dateFrom}
+                    to={filters.dateTo}
+                    onChange={(dateFrom, dateTo) => setFilters((current) => ({ ...current, dateFrom, dateTo }))}
+                  />
+                  {filterDefs.map((def) => (
+                    <FilterSelect
+                      key={def.key}
+                      label={def.label}
+                      hint={def.hint}
+                      value={filters[def.key]}
+                      onChange={(value) => setFilter(def.key, value)}
+                      options={def.options}
+                    />
+                  ))}
+                  <div className="ml-auto text-right">
+                    <div className="text-sm text-gray-900">
+                      <span className="text-lg font-semibold">{filteredLeads.length}</span>{' '}
+                      <span className="text-gray-500">{filteredLeads.length === totalLeads ? (filteredLeads.length === 1 ? 'lead' : 'leads') : `of ${totalLeads} leads`}</span>
+                    </div>
+                  </div>
+                </div>
+                {chips.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-gray-100 px-4 py-2">
+                    {chips.map((chip) => (
+                      <span key={chip.id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-0.5 pl-2.5 pr-1 text-xs text-blue-800">
+                        {chip.text}
+                        <button
+                          type="button"
+                          onClick={chip.remove}
+                          className="flex h-4 w-4 items-center justify-center rounded-full text-blue-500 hover:bg-blue-100 hover:text-blue-800"
+                          aria-label={`Remove ${chip.text}`}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    <button type="button" onClick={() => setFilters(NO_FILTERS)} className="ml-1 text-xs font-medium text-blue-600 hover:text-blue-800">
+                      Clear all
+                    </button>
+                  </div>
+                )}
+                {leadsData?.recentDays || notRelevantView ? (
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-b-lg border-t border-gray-100 bg-gray-50 px-4 py-2 text-[11px] text-gray-500">
+                    <span>
+                      {notRelevantView
+                        ? 'Leads marked not relevant, most recent first'
+                        : olderView
+                          ? `Showing leads posted ${leadsData.olderWindow?.from ?? 20}–${leadsData.olderWindow?.to ?? 30} days ago`
+                          : `Showing leads posted in the last ${leadsData.recentDays} days`}
+                    </span>
+                    {hidden.length > 0 && <span className="text-gray-300">·</span>}
+                    {hidden.length > 0 && <span>Hidden:</span>}
+                    {hidden.map((h, index) => (
+                      <span key={h.text} className="inline-flex items-center gap-1.5">
+                        {h.onClick ? (
+                          <button type="button" onClick={h.onClick} className="text-blue-600 hover:text-blue-800 hover:underline">
+                            {h.text}
+                          </button>
+                        ) : (
+                          <span>{h.text}</span>
+                        )}
+                        {index < hidden.length - 1 && <span className="text-gray-300">·</span>}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })()}
 
           {lastMoved && (
             <div className="mb-3 flex items-center gap-3 rounded-md border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">

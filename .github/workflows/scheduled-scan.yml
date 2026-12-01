@@ -1,0 +1,33 @@
+# Lead scans on a timer, so they don't depend on someone opening the dashboard.
+# Every 3 hours the API runs whatever is due (see apps/api/src/routes/discovery.ts):
+# the day's full scan of every source on the first run of the day, then a
+# LinkedIn-only refresh (19 Google searches) when 3 hours have passed.
+# Needs the repository secret CRON_SECRET, the same value as CRON_SECRET in
+# the API project's Vercel environment variables.
+name: Scheduled lead scan
+
+on:
+  schedule:
+    - cron: '20 */3 * * *' # every 3 hours (UTC); GitHub may start it a few minutes late
+  workflow_dispatch: {}
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run the scan that is due
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          API_URL: https://amzur-lead-engine-api.vercel.app
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::The CRON_SECRET repository secret is not set."
+            exit 1
+          fi
+          code=$(curl -sS -o response.json -w '%{http_code}' --max-time 330 \
+            -X POST "$API_URL/api/scan/scheduled" \
+            -H "Authorization: Bearer $CRON_SECRET")
+          echo "HTTP $code"
+          cat response.json; echo
+          test "$code" = "200"

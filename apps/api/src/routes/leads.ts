@@ -208,7 +208,9 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
           (checkIcp(lead).status !== 'outside' || lead.signals?.leadType === 'inbound_form')
       ).length,
       hiddenOlder: matching.length - recent.length,
-      hiddenOtherRegions: recent.length - inRegion.length,
+      // Public-sector buyers are hidden by the same step as other regions: counted apart.
+      hiddenPublicSector: includeOtherRegions ? 0 : recent.filter((lead: any) => lead.signals?.leadType !== 'inbound_form' && !isOutsideRegion(lead.signals?.geography) && leadPublicSectorReason(lead)).length,
+      hiddenOtherRegions: includeOtherRegions ? 0 : recent.filter((lead: any) => lead.signals?.leadType !== 'inbound_form' && isOutsideRegion(lead.signals?.geography)).length,
       hiddenClosed: inRegion.length - open.length,
       hiddenOutsideIcp: checked.length - inIcp.length,
       hiddenNotRelevant: inIcp.length - visible.length,

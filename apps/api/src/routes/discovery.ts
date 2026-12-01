@@ -6,15 +6,16 @@ import { Response } from 'express';
 const router = Router();
 
 // Lead scans spend paid web-search credits (Tavily / Serper / You.com), so
-// per calendar day there is ONE full scan (the first dashboard visit of the
-// day) and ONE LinkedIn-only refresh, at least LINKEDIN_REFRESH_HOURS
-// (default 12) after the full scan, so fresh LinkedIn posts are caught the
-// same day. Any other visit, Refresh Results or /run just reloads the saved
-// leads. The day follows SCAN_TIMEZONE (default Asia/Kolkata). Set
+// per calendar day there is ONE full scan of every source, and LinkedIn-only
+// refreshes (19 Google searches each) whenever LINKEDIN_REFRESH_HOURS (default
+// 3) have passed since the last scan: at most 8 a day. Scans are started by the
+// scheduled job (POST /scheduled, every 3 hours from GitHub Actions) or by a
+// dashboard visit, whichever comes first; anything else just reloads the
+// saved leads. The day follows SCAN_TIMEZONE (default Asia/Kolkata). Set
 // ALLOW_EXTRA_SCANS=true to lift the limit.
 const SCAN_TIMEZONE = process.env.SCAN_TIMEZONE || 'Asia/Kolkata';
 const ALLOW_EXTRA_SCANS = process.env.ALLOW_EXTRA_SCANS === 'true';
-const LINKEDIN_REFRESH_HOURS = Math.max(1, parseInt(process.env.LINKEDIN_REFRESH_HOURS || '12', 10) || 12);
+const LINKEDIN_REFRESH_HOURS = Math.max(1, parseInt(process.env.LINKEDIN_REFRESH_HOURS || '3', 10) || 3);
 // A scan that started this recently and hasn't completed is assumed to still be running.
 const IN_PROGRESS_WINDOW_MINUTES = 5;
 
@@ -48,9 +49,9 @@ async function dailyScanGate(): Promise<
   const fullToday = todays.find((scan) => modeOf(scan) === 'full');
   if (!fullToday) return { allowed: true, mode: 'full' };
 
-  const linkedinToday = todays.some((scan) => modeOf(scan) === 'linkedin');
+  // LinkedIn-only refresh once LINKEDIN_REFRESH_HOURS have passed since the last scan.
   const hoursSinceLast = (Date.now() - new Date(todays[0].startedAt).getTime()) / 3600000;
-  if (!linkedinToday && hoursSinceLast >= LINKEDIN_REFRESH_HOURS) return { allowed: true, mode: 'linkedin' };
+  if (hoursSinceLast >= LINKEDIN_REFRESH_HOURS) return { allowed: true, mode: 'linkedin' };
 
   return { allowed: false, status: 'skipped', lastScanAt: todays[0].startedAt };
 }
@@ -94,7 +95,7 @@ router.post('/refresh', async (req, res: Response) => {
     const gate = await dailyScanGate();
     if (!gate.allowed) return res.json(skippedResponse(gate));
 
-    console.log(`🔄 Lead discovery (${gate.mode === 'linkedin' ? 'afternoon LinkedIn refresh' : 'daily scan'})`);
+    console.log(`🔄 Lead discovery (${gate.mode === 'linkedin' ? 'LinkedIn refresh' : 'daily scan'})`);
     const { discoverLeads } = await import('../services/discoveryEngine.js');
     const summary = await discoverLeads({ mode: gate.mode });
     if (summary.searchUnavailable) {
@@ -113,6 +114,31 @@ router.post('/refresh', async (req, res: Response) => {
       error: 'Failed to check for new leads',
       code: (error as any)?.code ?? (error as any)?.errorCode ?? (error as any)?.name,
     });
+  }
+});
+
+// Scheduled scans (GitHub Actions, every 3 hours): runs whatever is due, the
+// day's full scan or a LinkedIn refresh, else does nothing. Needs the
+// CRON_SECRET as "Authorization: Bearer <secret>".
+router.post('/scheduled', async (req, res: Response) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return res.status(503).json({ error: 'Scheduled scans are not set up (CRON_SECRET missing).' });
+  if (req.headers['authorization'] !== `Bearer ${secret}`) return res.status(401).json({ error: 'Not authorised' });
+  try {
+    const gate = await dailyScanGate();
+    if (!gate.allowed) return res.json(skippedResponse(gate));
+    console.log(`⏰ Scheduled lead discovery (${gate.mode === 'linkedin' ? 'LinkedIn refresh' : 'daily full scan'})`);
+    const { discoverLeads } = await import('../services/discoveryEngine.js');
+    const summary = await discoverLeads({ mode: gate.mode });
+    res.json({
+      status: summary.searchUnavailable ? 'search_unavailable' : 'completed',
+      mode: gate.mode,
+      newLeadsFound: summary.newLeadsFound,
+      webSearchUnavailable: summary.webSearchUnavailable || null,
+    });
+  } catch (error) {
+    console.error('Scheduled discovery failed:', error);
+    res.status(500).json({ error: 'Scheduled scan failed' });
   }
 });
 
