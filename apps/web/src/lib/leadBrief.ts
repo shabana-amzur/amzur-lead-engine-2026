@@ -205,13 +205,9 @@ const INDUSTRY_NOTES: Record<string, { angle: string; watch: string }> = {
     angle: 'Financial-services buyers prioritise risk, auditability and data security. Show controlled delivery, access management and audit trails.',
     watch: 'Vendor risk assessments (SOC 2, data residency) are usually required.',
   },
-  'Food & Beverage Manufacturing': {
-    angle: 'F&B manufacturers care about lot traceability, food safety (HACCP / FSMA), shelf life, recipe and BOM control, and plant-floor visibility. Lead with ERP / WMS and production-line integration that makes recalls and audits fast.',
-    watch: 'Plant shutdown windows, seasonal peaks and food-safety audits drive timing; involve quality and operations, not only IT.',
-  },
   Manufacturing: {
-    angle: 'Manufacturers respond to plant-floor and supply-chain outcomes: inventory accuracy, production visibility, ERP-to-shop-floor integration.',
-    watch: 'Projects are often tied to plant or fiscal-year schedules.',
+    angle: 'Manufacturers (food & beverage, chemicals, packaging, metals, machinery, electronics, automotive and other plants) respond to plant-floor and supply-chain outcomes: inventory accuracy, production visibility, lot traceability and quality. Lead with ERP / MES and ERP-to-shop-floor integration that makes audits, recalls and month-end fast.',
+    watch: 'Plant shutdown windows, fiscal-year budgets, seasonal peaks and quality / food-safety audits drive timing; involve operations and quality, not only IT.',
   },
   'Retail & Consumer': {
     angle: 'Retail buyers think in seasons and customer experience. Tie the work to peak-season readiness and omnichannel data.',

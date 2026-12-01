@@ -38,15 +38,24 @@ function classifyIndustry(text, companyName = '') {
 // only to one of the listed industries.
 const HEALTH_SPLITS = ['Pharma & Life Sciences', 'Medical Devices & Diagnostics'];
 const SPLIT_FROM = {
-  Manufacturing: ['Food & Beverage Manufacturing'],
-  'Retail & Consumer': ['Food & Beverage Manufacturing'],
-  Other: ['Food & Beverage Manufacturing', 'Insurance', ...HEALTH_SPLITS],
+  // F&B Manufacturing merged into a broader, priority Manufacturing (2026-12-02).
+  'Retail & Consumer': ['Manufacturing'],
+  Other: ['Manufacturing', 'Insurance', ...HEALTH_SPLITS],
   Healthcare: HEALTH_SPLITS,
   // Insurance became its own priority industry (2026-12-01).
   'Financial Services': ['Insurance'],
 };
 
+// Industries merged into another (2026-12-02: F&B Manufacturing -> Manufacturing).
+const MERGED = { 'Food & Beverage Manufacturing': 'Manufacturing' };
+
 async function main() {
+  for (const [from, to] of Object.entries(MERGED)) {
+    const count = dryRun
+      ? await prisma.lead.count({ where: { industry: from } })
+      : (await prisma.lead.updateMany({ where: { industry: from }, data: { industry: to } })).count;
+    if (count) console.log(`Industry backfill: ${count} leads "${from}" -> "${to}"${dryRun ? ' (DRY RUN)' : ''}`);
+  }
   const leads = await prisma.lead.findMany({
     // Also re-check leads filed under industries a newer industry was split from:
     // only a move to that newer industry is applied for those (see SPLIT_FROM).

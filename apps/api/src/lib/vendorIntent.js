@@ -27,6 +27,10 @@ const PARTNERSHIP =
   /\b(partners? with|partnered with|partnering with|partnership (with|between)|in partnership with|strategic (partnership|alliance|collaboration)|collaborat\w* (with|on)|(keeps?|kept) [^.]{0,40}\bon\b|teams? up with|teamed up with|joins? forces|alliance with|signs?|signed|inks?|inked|enters? into (an? )?(agreement|partnership|contract)|expands? (its )?(partnership|relationship|collaboration|agreement)|renews?|renewed|extends? (its )?(contract|partnership|agreement)|(agreement|deal|contract) with|mou\b|memorandum of understanding)\b/i;
 const DONE =
   /\b(goes live|went live|go-live|is now live|completes?|completed|successfully (implements?|implemented|deploys?|deployed|migrates?|migrated|launch(es|ed)?|rolls? out|rolled out|transitions?|transitioned)|implements|implemented|deploys|deployed|adopts|adopted|migrates to|migrated to|moves to|moved to|rolls out|rolled out|transitions to|powered by|leverages|leveraging|transforms? [^.]{0,60}\bwith\b|moderni[sz]es? [^.]{0,60}\bwith\b|expands? [^.]{0,40}\bwith\b|upgrades? to|switches to|replaces? [^.]{0,60}\bwith\b)/i;
+// "ANZ migrates 1.7 petabytes of data to AWS", "ASL migrates ... to Pulsant's private cloud":
+// the move has happened (or the provider is named), so there's no open need.
+const MIGRATED_TO =
+  /\b(migrat(es|ed)|moves|moved|shifts|shifted|transitions|transitioned)\b(?:[^.]|\.(?=\d)){0,90}\bto (aws|amazon web services|azure|microsoft azure|gcp|google cloud|oracle cloud|ibm cloud|[\w-]+['’]s (private |public )?cloud)\b/i;
 const CASE_STUDY = /\b(case study|success story|customer story|customer spotlight|testimonial|how [^.]{0,60}\b(transformed|achieved|reduced|improved|cut|saved|boosted))\b/i;
 
 // ---- inviting vendors / open requirement ----
@@ -48,7 +52,7 @@ const TECHNOLOGY =
 // ("raises $40m to build its data platform"); SOFT only applies when nothing
 // suggests an upcoming project (a company launching or expanding its own thing).
 const NOT_A_REQUIREMENT_HARD =
-  /\b(raises|raised|funding|series [a-f]\b|seed round|investment from|acquires|acquired|acquisition|merger|merges|ipo|earnings|(quarter|q[1-4]|annual|half-year|full-year)[^.]{0,20}results|results for|appoints [^.]{0,30}(ceo|cto|cio|chief|president|director|head)|names [^.]{0,30}(ceo|cto|cio|chief|president|director|head)|wins [^.]{0,30}award|award(s|ed)? (for|at)|recogni[sz]ed|named (a|an|the) (leader|winner|finalist)|finalist|jobs|careers|summit|conference|webinar|expo|edition of|event)\b/i;
+  /\b(invites? buyer interest|buyer interest in|for sale|sells (its|the) |divests?|divestiture|raises|raised|funding|series [a-f]\b|seed round|investment from|acquires|acquired|acquisition|merger|merges|ipo|earnings|(quarter|q[1-4]|annual|half-year|full-year)[^.]{0,20}results|results for|appoints [^.]{0,30}(ceo|cto|cio|chief|president|director|head)|names [^.]{0,30}(ceo|cto|cio|chief|president|director|head)|wins [^.]{0,30}award|award(s|ed)? (for|at)|recogni[sz]ed|named (a|an|the) (leader|winner|finalist)|finalist|jobs|careers|summit|conference|webinar|expo|edition of|event)\b/i;
 
 // Commentary about RFPs / procurement, or a vendor's product for bidders:
 // mentions tenders but nobody is asking for a provider.
@@ -76,7 +80,7 @@ function vendorChosen(text) {
   if (AWARDED.test(text)) return 'awarded';
   if (SELECTED.test(text)) return 'selected';
   if (PARTNERSHIP.test(text)) return 'partnership';
-  if (DONE.test(text)) return 'done';
+  if (DONE.test(text) || MIGRATED_TO.test(text)) return 'done';
   return null;
 }
 

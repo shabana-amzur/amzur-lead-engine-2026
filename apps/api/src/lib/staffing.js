@@ -20,15 +20,23 @@ function isContractRole(title) {
 // DISHER's "Project Manager - Contract" ran equipment installs on a factory
 // floor: not an IT role.
 const IT_TITLE =
-  /\b(software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]stack|front[- ]end|back[- ]end|mobile|web|ai|ml) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master)\b/i;
+  /\b(software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master)\b/i;
 const IT_CONTEXT =
   /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 
 // Internships and student / new-grad roles aren't staffing opportunities.
 const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|apprentice(ship)?|co-op)\b/i;
 
+// Sales, marketing, product management, HR, finance, legal and hardware roles
+// aren't IT roles even when the title names a platform ("Head of Sales - Data
+// and Platform Solutions", "Principal Product Manager, Payroll Platform",
+// "Electrical Systems Engineer").
+const NOT_IT_TITLE =
+  /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|electrical|mechanical|hardware|manufacturing|technician|controls engineer|field engineer)\b/i;
+
 function isItRole(title, jobText = '') {
   if (NOT_STAFFABLE.test(String(title || ''))) return false;
+  if (NOT_IT_TITLE.test(String(title || ''))) return false;
   if (IT_TITLE.test(String(title || ''))) return true;
   return IT_CONTEXT.test(`${title || ''} ${jobText || ''}`);
 }

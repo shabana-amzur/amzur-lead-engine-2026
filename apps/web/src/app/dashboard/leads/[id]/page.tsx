@@ -11,6 +11,7 @@ import { buildBrief, buildTimeline } from '@/lib/leadBrief';
 import { matchCaseStudies } from '@/lib/caseStudies';
 import LeadActionBar from '@/components/LeadActionBar';
 import RfpPanel from '@/components/RfpPanel';
+import OpenItRoles from '@/components/OpenItRoles';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
 import ApolloContacts, { ApolloCompanyButton } from '@/components/ApolloContacts';
 import CompanyIntelligence from '@/components/CompanyIntelligence';
@@ -230,6 +231,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     {
       job: 'Job opening',
       press: 'Announcement',
+      funded: 'Funded & hiring',
       linkedin: 'Asked on LinkedIn',
       inbound: 'Website enquiry',
       web: source.type,
@@ -461,6 +463,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   ))}
                 </div>
               )}
+
+              {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} />}
 
               {postedDaysAgo !== null && postedDaysAgo > 365 && (
                 <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">

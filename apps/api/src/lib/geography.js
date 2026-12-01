@@ -66,6 +66,10 @@ const INDIA_PLACES = [
   'india', 'bengaluru', 'bangalore', 'hyderabad', 'pune', 'mumbai', 'chennai', 'new delhi', 'delhi', 'gurugram',
   'gurgaon', 'noida', 'kolkata', 'ahmedabad', 'kochi', 'visakhapatnam', 'vizag', 'jaipur', 'coimbatore',
   'thiruvananthapuram', 'trivandrum', 'indore', 'chandigarh', 'mysuru', 'mysore', 'nagpur', 'bhubaneswar',
+  // States (government tenders name the state, not a city).
+  'uttarakhand', 'uttar pradesh', 'maharashtra', 'karnataka', 'tamil nadu', 'telangana', 'andhra pradesh', 'kerala',
+  'gujarat', 'rajasthan', 'haryana', 'bihar', 'west bengal', 'odisha', 'madhya pradesh', 'assam', 'jharkhand',
+  'chhattisgarh', 'himachal pradesh', 'dehradun', 'lucknow', 'bhopal', 'patna',
 ];
 
 const EUROPE_PLACES = [

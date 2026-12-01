@@ -36,3 +36,14 @@ test('Insurance leads get the priority-industry points', () => {
   const points = scoreLead({ companyName: 'A', industry: 'Insurance', signals: {} }, { status: 'unverified' }).breakdown.find((b) => /priority industry/.test(b.label)).points;
   assert.equal(points, 5);
 });
+
+// F&B Manufacturing merged into a broader, priority Manufacturing (2026-12-02):
+// food & beverage and every other kind of plant, with their IT needs.
+test('Manufacturing is a priority industry covering food & beverage and other plants', () => {
+  assert.equal(industries.industries.find((i) => i.name === 'Manufacturing').priority, true);
+  assert.equal(industries.industries.some((i) => i.name === 'Food & Beverage Manufacturing'), false);
+  assert.equal(classify('Regional dairy and food processing company seeks ERP for lot traceability'), 'Manufacturing');
+  assert.equal(classify('Specialty chemicals manufacturer is hiring an SAP analyst'), 'Manufacturing');
+  assert.equal(classify('Packaging plant rolls out MES on the shop floor'), 'Manufacturing');
+  assert.equal(classify('Auto parts supplier modernizes its plant floor systems'), 'Manufacturing');
+});

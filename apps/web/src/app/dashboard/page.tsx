@@ -336,9 +336,47 @@ function DateRangeFilter({
   );
 }
 
+// Shorter sidebar names for long service / industry names (full name on hover).
+const SIDEBAR_SHORT: Record<string, string> = {
+  'Cloud & Managed Services': 'Cloud & Managed',
+  'Application Development': 'App Development',
+  'Extended Team (Offshore)': 'Extended Team',
+  'Pharma & Life Sciences': 'Pharma & Life Sci.',
+  'MedTech & Diagnostics': 'MedTech',
+};
+
+// Signal-type colours for the opportunities bar: fixed slot per type, in
+// SIGNAL_TYPES order (validated categorical palette, light mode).
+const SIGNAL_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
+
+/** "just now", "12 min ago", "3 h ago", "2 days ago". */
+function timeAgoShort(iso: string) {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  // Sidebar sections the user collapsed (Services, Priority industries), remembered in this browser.
+  const [closedSections, setClosedSections] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      setClosedSections(JSON.parse(localStorage.getItem('sidebar-closed') || '[]'));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem('sidebar-closed', JSON.stringify(closedSections));
+    } catch {}
+  }, [closedSections]);
+  // Free-text search over the table (company, need, service, location, author).
+  const [search, setSearch] = useState('');
   // 'dashboard' scrolls to the top; 'all' jumps to the table. Both clear filters.
   const [activeView, setActiveView] = useState('dashboard');
   const hasFilters = Object.values(filters).some((value) => value !== 'all');
@@ -414,10 +452,6 @@ export default function DashboardPage() {
     }
   };
 
-  const navItemClass = (active: boolean) =>
-    `w-full mb-1 px-2 py-2 rounded-md text-sm text-left cursor-pointer flex items-center gap-2 justify-between ${
-      active ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'
-    }`;
 
   // Fetch all leads
   const olderView = activeView === 'older';
@@ -484,14 +518,13 @@ export default function DashboardPage() {
         const found = count > 0 ? `${count} new lead${count === 1 ? '' : 's'} found.` : 'No new leads found.';
         setRefreshMessage(
           result.webSearchUnavailable
-            ? `${found} Web search is paused (search provider limit reached); news and tender sources still ran.`
+            ? `${found} Web search is paused (search provider limit reached); free news sources still ran.`
             : found
         );
       } else if (result.status === 'skipped') {
-        const last = new Date(result.lastScanAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        setRefreshMessage(
-          `Leads were last refreshed at ${last}. All sources are searched once a day; LinkedIn is re-checked every 3 hours.`
-        );
+        // The "Last scan" line under the title already says when; only a manual
+        // refresh needs an answer.
+        setRefreshMessage(force ? 'Already up to date: all sources are searched daily, LinkedIn every 3 hours.' : '');
       } else if (result.status === 'search_unavailable') {
         setRefreshMessage(
           result.error?.status === 432
@@ -583,8 +616,29 @@ export default function DashboardPage() {
     }
   };
 
-  const filteredLeads = (showingEnquiries ? [...leads, ...internalTests] : leads).filter((lead: any) =>
-    matchesFilters(lead, filters)
+  const searchTerms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matchesSearch = (lead: any) => {
+    if (!searchTerms.length) return true;
+    const s = lead.signals || {};
+    const text = [
+      lead.companyName,
+      lead.intentSignal,
+      lead.recommendedService,
+      lead.industry,
+      lead.lob,
+      lead.hq,
+      s.location,
+      typeof s.post?.author === 'string' ? s.post.author : s.post?.author?.name,
+      s.requirement?.headline,
+      s.sourceTitle,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return searchTerms.every((term) => text.includes(term));
+  };
+  const filteredLeads = (showingEnquiries ? [...leads, ...internalTests] : leads).filter(
+    (lead: any) => matchesFilters(lead, filters) && matchesSearch(lead)
   );
   const industryCount = (industry: string) => leads.filter((l: any) => (l.industry || 'Other') === industry).length;
 
@@ -607,183 +661,202 @@ export default function DashboardPage() {
   return (
     <div className="flex h-screen min-h-[700px] bg-gray-50">
       {/* Sidebar */}
-      <div className="w-[200px] min-w-[200px] bg-white border-r border-gray-200 flex flex-col">
-        <div className="px-4 pt-4 pb-3" style={{ backgroundColor: '#2f0a4d' }}>
+      <aside className="w-[248px] min-w-[248px] bg-white border-r border-gray-200 flex flex-col">
+        <div className="px-5 pt-5 pb-4" style={{ backgroundColor: '#2f0a4d' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/amzur-logo-white.png" alt="Amzur Technologies" width={150} height={49} className="w-[150px] h-auto" />
-          <div className="mt-3 text-sm font-medium text-white flex items-center">
-            <span className="inline-block w-2 h-2 rounded-full bg-green-400 mr-2 animate-pulse"></span>
+          <img src="/amzur-logo-white.png" alt="Amzur Technologies" width={140} height={46} className="w-[140px] h-auto" />
+          <div className="mt-3 flex items-center gap-2 text-[13px] font-medium text-white/90">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
             Lead Discovery Engine
           </div>
         </div>
-        
-        <div className="p-3 flex-1 overflow-y-auto">
-          <div className="text-[10px] text-gray-500 uppercase tracking-wider px-2 py-2">Discover</div>
-          <button
-            type="button"
-            onClick={() => selectView('dashboard')}
-            className={navItemClass(activeView === 'dashboard' && !hasFilters)}
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="dashboard" /> Dashboard</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectView('all')}
-            className={navItemClass(activeView === 'all' && !hasFilters)}
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="list" /> All Leads</span>
-            <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full">{olderView ? '' : totalLeads}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectView('older')}
-            className={navItemClass(olderView)}
-            title={`Leads posted ${leadsData?.olderWindow?.from ?? 20}-${leadsData?.olderWindow?.to ?? 30} days ago`}
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="archive" /> Older leads <span className="text-[10px] text-gray-400">20–30 days</span></span>
-            <span className="text-[10px] bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">{olderCount}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectView('verified')}
-            className={navItemClass(verifiedView)}
-            title="Leads ticked as verified by marketing"
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="check" className="w-4 h-4 text-green-600" /> Verified</span>
-            <span className="text-[10px] bg-green-100 text-green-800 px-2 py-0.5 rounded-full">{verifiedCount}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectView('not-relevant')}
-            className={navItemClass(notRelevantView)}
-            title="Leads ticked as not relevant. Untick one to move it back."
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="x" /> Not relevant</span>
-            <span className="text-[10px] bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">{notRelevantCount}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleFilter('signal', 'Tender / RFP')}
-            className={navItemClass(picked(filters.signal).includes('Tender / RFP'))}
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="tender" /> Tenders</span>
-            <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full">{tenders}</span>
-          </button>
 
-          <div className="text-[10px] text-gray-500 uppercase tracking-wider px-2 py-2 mt-4">Website opportunities</div>
-          <button
-            type="button"
-            onClick={() => toggleFilter('signal', 'Website enquiry')}
-            className={navItemClass(picked(filters.signal).includes('Website enquiry'))}
-            title="People who contacted Amzur through the website form"
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="mail" /> Enquiries</span>
-            <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">{websiteEnquiries}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => router.push('/dashboard/visitors')}
-            className={navItemClass(false)}
-            title="Who is browsing amzur.com, where they came from and what they read"
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="globe" /> Visitors</span>
-          </button>
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Lead groups">
+          {(() => {
+            const item = ({ id, icon, label, count, active, onClick, title }: { id: string; icon: string; label: string; count?: number | string; active: boolean; onClick: () => void; title?: string }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={onClick}
+                title={title || label}
+                aria-current={active ? 'page' : undefined}
+                className={`group relative mb-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] transition-colors ${
+                  active ? 'bg-[#2f0a4d]/[0.07] font-medium text-[#2f0a4d]' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                }`}
+              >
+                {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#2f0a4d]" />}
+                <SidebarIcon name={icon} className={`h-4 w-4 shrink-0 ${active ? 'text-[#2f0a4d]' : 'text-gray-400 group-hover:text-gray-600'}`} />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {count !== undefined && count !== '' && (
+                  <span
+                    className={`min-w-[22px] rounded-full px-1.5 py-0.5 text-center text-[11px] tabular-nums ${
+                      Number(count) === 0
+                        ? 'text-gray-300'
+                        : active
+                          ? 'bg-white text-[#2f0a4d] shadow-sm'
+                          : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+            const section = (id: string, label: string, children: React.ReactNode, collapsible = false) => {
+              const closed = collapsible && closedSections.includes(id);
+              return (
+                <div key={id} className="mt-5 first:mt-0">
+                  {collapsible ? (
+                    <button
+                      type="button"
+                      onClick={() => setClosedSections((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))}
+                      aria-expanded={!closed}
+                      className="mb-1 flex w-full items-center justify-between rounded px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400 hover:text-gray-600"
+                    >
+                      {label}
+                      <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition-transform ${closed ? '-rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                  ) : (
+                    <div className="mb-1 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{label}</div>
+                  )}
+                  {!closed && children}
+                </div>
+              );
+            };
+            return (
+              <>
+                {section(
+                  'discover',
+                  'Discover',
+                  <>
+                    {item({ id: 'dashboard', icon: 'dashboard', label: 'Dashboard', active: activeView === 'dashboard' && !hasFilters, onClick: () => selectView('dashboard') })}
+                    {item({ id: 'all', icon: 'list', label: 'All leads', count: olderView ? '' : totalLeads, active: activeView === 'all' && !hasFilters, onClick: () => selectView('all') })}
+                    {item({ id: 'verified', icon: 'check', label: 'Verified', count: verifiedCount, active: verifiedView, onClick: () => selectView('verified'), title: 'Leads ticked as verified by marketing' })}
+                    {item({
+                      id: 'older',
+                      icon: 'archive',
+                      label: 'Older leads',
+                      count: olderCount,
+                      active: olderView,
+                      onClick: () => selectView('older'),
+                      title: `Leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`,
+                    })}
+                    {item({ id: 'not-relevant', icon: 'x', label: 'Not relevant', count: notRelevantCount, active: notRelevantView, onClick: () => selectView('not-relevant'), title: 'Leads ticked as not relevant. Untick one to move it back.' })}
+                  </>
+                )}
+                {section(
+                  'website',
+                  'Website',
+                  <>
+                    {item({
+                      id: 'enquiries',
+                      icon: 'mail',
+                      label: 'Enquiries',
+                      count: websiteEnquiries,
+                      active: picked(filters.signal).includes('Website enquiry'),
+                      onClick: () => toggleFilter('signal', 'Website enquiry'),
+                      title: 'People who contacted Amzur through the website form',
+                    })}
+                    {item({ id: 'visitors', icon: 'globe', label: 'Visitors', active: false, onClick: () => router.push('/dashboard/visitors'), title: 'Who is browsing amzur.com, where they came from and what they read' })}
+                  </>
+                )}
+                {section(
+                  'services',
+                  'Services',
+                  <>
+                    {LOB_OPTIONS.map(({ value: lob, label }) =>
+                      item({
+                        id: `lob-${lob}`,
+                        icon: SERVICE_ICONS[lob] || 'list',
+                        label: SIDEBAR_SHORT[label] || label,
+                        title: label,
+                        count: leads.filter((l: any) => l.lob === lob).length,
+                        active: picked(filters.service).includes(lob),
+                        onClick: () => toggleFilter('service', lob),
+                      })
+                    )}
+                  </>,
+                  true
+                )}
+                {section(
+                  'industries',
+                  'Priority industries',
+                  <>
+                    {PRIORITY_INDUSTRIES.map(({ value, label }) =>
+                      item({
+                        id: `industry-${value}`,
+                        icon: INDUSTRY_ICONS[value] || 'list',
+                        label: SIDEBAR_SHORT[label] || label,
+                        title: label,
+                        count: industryCount(value),
+                        active: picked(filters.industry).includes(value),
+                        onClick: () => toggleFilter('industry', value),
+                      })
+                    )}
+                  </>,
+                  true
+                )}
+              </>
+            );
+          })()}
+        </nav>
 
-          <div className="text-[10px] text-gray-500 uppercase tracking-wider px-2 py-2 mt-4">Services</div>
-          {LOB_OPTIONS.map(({ value: lob, label }) => (
-            <button
-              type="button"
-              key={lob}
-              onClick={() => toggleFilter('service', lob)}
-              className={navItemClass(picked(filters.service).includes(lob))}
-            >
-              <span className="flex items-center gap-2"><SidebarIcon name={SERVICE_ICONS[lob] || 'list'} /> {label}</span>
-              <span className="text-[10px] text-gray-400">
-                {leads.filter((l: any) => l.lob === lob).length}
-              </span>
-            </button>
-          ))}
-
-          <div className="text-[10px] text-gray-500 uppercase tracking-wider px-2 py-2 mt-4">Priority Industries</div>
-          {PRIORITY_INDUSTRIES.map(({ value, label }) => (
-            <button
-              type="button"
-              key={value}
-              onClick={() => toggleFilter('industry', value)}
-              className={navItemClass(picked(filters.industry).includes(value))}
-            >
-              <span className="flex items-center gap-2"><SidebarIcon name={INDUSTRY_ICONS[value] || 'list'} /> {label}</span>
-              <span className="text-[10px] text-gray-400">{industryCount(value)}</span>
-            </button>
-          ))}
-
-          <div className="text-[10px] text-gray-500 uppercase tracking-wider px-2 py-2 mt-4">Settings</div>
-          <div
-            title="Configuration is not available yet"
-            className="mb-1 px-2 py-2 rounded-md text-sm text-gray-400 cursor-not-allowed flex items-center gap-2 justify-between"
-          >
-            <span className="flex items-center gap-2"><SidebarIcon name="settings" /> Configuration</span>
-            <span className="text-[10px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">Soon</span>
+        <div className="border-t border-gray-200 px-5 py-3" title="All sources are searched daily; LinkedIn is re-checked every 3 hours.">
+          <div className="flex items-center gap-2 text-xs font-medium text-gray-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+            Auto-discovery on
           </div>
+          <div className="mt-0.5 pl-3.5 text-[11px] text-gray-400">Daily · LinkedIn every 3 h</div>
         </div>
-        
-        <div className="p-3 border-t border-gray-200 text-xs text-gray-500">
-          <div className="flex items-center gap-2 mb-1">
-            <SidebarIcon name="pulse" className="w-3.5 h-3.5 text-green-600" />
-            <span>Auto-Discovery Engine</span>
-          </div>
-          {latestScan && (
-            <div className="text-[10px] text-gray-400 ml-5">
-              Last: {new Date(latestScan.startedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-            </div>
-          )}
-          <div className="text-[10px] text-gray-400 ml-5">
-            Daily search · LinkedIn every 3 hours
-          </div>
-        </div>
-      </div>
+      </aside>
 
       {/* Main Content */}
       <div id="dashboard-main" className="flex-1 overflow-y-auto">
         <div className="p-6">
           {/* Header */}
-          <div className="flex justify-between items-start mb-5">
+          <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
             <div>
-              <h1 className="text-lg font-medium text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : 'Lead Discovery Dashboard'}</h1>
-              <p className="text-sm text-gray-600 mt-0.5">
-                {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} ·{' '}
+              <h1 className="text-xl font-semibold text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : 'Lead Discovery Dashboard'}</h1>
+              <p className="text-sm text-gray-500 mt-1">
+                {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 {olderView
-                  ? `${totalLeads} leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
+                  ? ` · ${totalLeads} leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
                   : notRelevantView
-                    ? `${totalLeads} leads marked not relevant`
+                    ? ` · ${totalLeads} leads marked not relevant`
                     : verifiedView
-                      ? `${totalLeads} leads verified by marketing`
-                      : `${totalLeads} opportunities tracked`}
+                      ? ` · ${totalLeads} leads verified by marketing`
+                      : ''}
               </p>
-              {latestScan && (
-                <p className="text-xs text-gray-500 mt-1">
-                  <span className="inline-flex items-center gap-1.5">
-                    <SidebarIcon name="pulse" className="w-3.5 h-3.5 text-green-600" />
-                    Last scan: {new Date(latestScan.startedAt).toLocaleString()} · {latestScan.newLeadsFound} new leads found
-                  </span>
-                </p>
-              )}
             </div>
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-col items-end gap-1.5">
               <div className="flex items-center gap-3">
+                {latestScan && (
+                  <span
+                    className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600"
+                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn every 3 hours.`}
+                  >
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-40 animate-ping" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
+                    </span>
+                    Updated {timeAgoShort(latestScan.startedAt)}
+                    <span className="text-gray-300">·</span>
+                    <span className="text-gray-900 font-medium">{latestScan.newLeadsFound}</span> new
+                  </span>
+                )}
                 <GoogleSignIn />
                 <button
                   onClick={() => checkForNewLeads(true)}
                   disabled={checking}
-                  className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-md bg-white hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait flex items-center gap-2"
+                  className="px-4 py-2 text-sm font-medium text-white rounded-md bg-[#2f0a4d] hover:bg-[#45136e] disabled:opacity-60 disabled:cursor-wait flex items-center gap-2 shadow-sm"
                 >
                   <SidebarIcon name="refresh" className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
-                  {checking ? 'Checking…' : 'Refresh Results'}
+                  {checking ? 'Checking…' : 'Refresh results'}
                 </button>
               </div>
-              {refreshMessage && (
-                <span className="text-xs text-gray-500">{refreshMessage}</span>
-              )}
+              {refreshMessage && <span className="text-xs text-gray-500">{refreshMessage}</span>}
             </div>
           </div>
 
@@ -824,72 +897,94 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Metrics: each number opens the leads it counts */}
-          <div className={`grid grid-cols-5 gap-3 mb-5 ${olderView || notRelevantView || verifiedView ? 'hidden' : ''}`}>
-            {[
-              {
-                card: 'total',
-                label: `Total Opportunities (last ${leadsData?.recentDays || 20} days)`,
-                value: totalLeads,
-                note: `+${newThisWeek} found this week`,
-                good: newThisWeek > 0,
-              },
-              { card: 'new-today', label: 'New Today', value: newToday, note: `${newYesterday} found yesterday`, good: newToday > 0 },
-              { card: 'high-intent', label: 'High Intent (75+)', value: highIntentLeads, note: `+${highIntentThisWeek} this week`, good: highIntentThisWeek > 0 },
-              {
-                card: 'tenders',
-                label: 'Active Tenders',
-                value: tenders,
-                note: `${tendersClosingSoon} closing within 7 days`,
-                good: false,
-              },
-              { card: 'hiring', label: 'Hiring Companies', value: hiringCompanies, note: `+${hiringThisWeek} this week`, good: hiringThisWeek > 0 },
-            ].map(({ card, label, value, note, good }) => (
-              <button
-                key={card}
-                type="button"
-                onClick={() => showCard(card as any)}
-                title={`Show ${label.toLowerCase()} in the table`}
-                className={`text-left rounded-lg p-4 transition-colors cursor-pointer border ${
-                  cardActive(card) && !(card === 'total' && activeView === 'dashboard')
-                    ? 'bg-blue-50 border-blue-300'
-                    : 'bg-gray-100 border-transparent hover:bg-gray-200'
-                }`}
-              >
-                <div className="text-xs text-gray-600 mb-2">{label}</div>
-                <div className="text-2xl font-medium text-blue-700 font-mono underline decoration-dotted underline-offset-4">{value}</div>
-                <div className={`text-xs mt-1 ${good ? 'text-green-600' : 'text-gray-500'}`}>{note}</div>
-              </button>
-            ))}
-          </div>
-
-          {/* How the total splits by signal type (the cards above show only two of
-              the types; High Intent is a score, so it overlaps all of them). */}
-          {!olderView && !notRelevantView && !verifiedView && totalLeads > 0 && (
-            <div className="-mt-3 mb-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-600">
-              <span className="font-medium text-gray-700">{totalLeads} opportunities =</span>
-              {SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: leads.filter((l: any) => signalType(l) === value).length }))
-                .filter(({ count }) => count > 0)
-                .map(({ value, label, count }, index) => (
-                  <span key={value} className="flex items-center gap-1.5">
-                    {index > 0 && <span className="text-gray-400">+</span>}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveView('all');
-                        setFilters({ ...NO_FILTERS, signal: value });
-                        scrollToTable();
-                      }}
-                      title={`Show ${label.toLowerCase()} leads in the table`}
-                      className="rounded px-1.5 py-0.5 bg-gray-100 hover:bg-gray-200 text-gray-800"
-                    >
-                      {count} {label.toLowerCase()}
-                    </button>
-                  </span>
+          {/* Metrics: each card opens the leads it counts. The total card also
+              shows how the total splits by signal type (High Intent is a score,
+              so it overlaps all of them). */}
+          {!olderView && !notRelevantView && !verifiedView && (() => {
+            const composition = SIGNAL_TYPES.map(({ value, label }, index) => ({
+              value,
+              label,
+              // Colour follows the signal type (fixed slot), never its rank.
+              color: SIGNAL_COLORS[index % SIGNAL_COLORS.length],
+              count: leads.filter((l: any) => signalType(l) === value).length,
+            })).filter(({ count }) => count > 0);
+            const tiles = [
+              { card: 'new-today', label: 'New today', icon: 'pulse', value: newToday, delta: newYesterday, deltaLabel: 'yesterday', signed: false },
+              { card: 'high-intent', label: 'High intent (75+)', icon: 'star', value: highIntentLeads, delta: highIntentThisWeek, deltaLabel: 'this week', signed: true },
+              { card: 'tenders', label: 'Active RFPs', icon: 'tender', value: tenders, delta: tendersClosingSoon, deltaLabel: 'closing within 7 days', signed: false },
+              { card: 'hiring', label: 'Hiring companies', icon: 'briefcase', value: hiringCompanies, delta: hiringThisWeek, deltaLabel: 'this week', signed: true },
+            ];
+            const tileClass = (card: string) =>
+              `group text-left rounded-xl border bg-white p-4 transition-all cursor-pointer ${
+                cardActive(card) && !(card === 'total' && activeView === 'dashboard')
+                  ? 'border-[#2f0a4d] ring-2 ring-[#2f0a4d]/15'
+                  : 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
+              }`;
+            return (
+              <div className="grid grid-cols-6 gap-3 mb-5">
+                <div className={`col-span-2 ${tileClass('total')}`} onClick={() => showCard('total')} role="button" tabIndex={0}
+                  onKeyDown={(event) => { if (event.key === 'Enter') showCard('total'); }}
+                  title="Show all current opportunities in the table">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm text-gray-500">Opportunities · last {leadsData?.recentDays || 20} days</div>
+                      <div className="mt-1 flex items-baseline gap-2">
+                        <span className="text-3xl font-semibold tabular-nums text-gray-900">{totalLeads}</span>
+                        <span className={`text-xs font-medium ${newThisWeek > 0 ? 'text-green-700' : 'text-gray-500'}`}>
+                          {newThisWeek > 0 ? `↑ ${newThisWeek}` : '0'} this week
+                        </span>
+                      </div>
+                    </div>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-500 group-hover:bg-gray-200">
+                      <SidebarIcon name="list" className="w-4 h-4" />
+                    </span>
+                  </div>
+                  {composition.length > 0 && (
+                    <>
+                      <div className="mt-3 flex h-2 w-full gap-[2px]" role="img"
+                        aria-label={`By signal: ${composition.map((part) => `${part.label} ${part.count}`).join(', ')}`}>
+                        {composition.map((part) => (
+                          <span key={part.value} className="h-full rounded-full first:rounded-l-full last:rounded-r-full"
+                            style={{ width: `${(part.count / totalLeads) * 100}%`, backgroundColor: part.color }}
+                            title={`${part.label}: ${part.count} (${Math.round((part.count / totalLeads) * 100)}%)`} />
+                        ))}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                        {composition.map((part) => (
+                          <button key={part.value} type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setActiveView('all');
+                              setFilters({ ...NO_FILTERS, signal: part.value });
+                              scrollToTable();
+                            }}
+                            title={`Show ${part.label.toLowerCase()} leads in the table`}
+                            className="inline-flex items-center gap-1.5 rounded text-xs text-gray-600 hover:text-gray-900">
+                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: part.color }} />
+                            {part.label} <span className="font-medium text-gray-900 tabular-nums">{part.count}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+                {tiles.map(({ card, label, icon, value, delta, deltaLabel, signed }) => (
+                  <button key={card} type="button" onClick={() => showCard(card as any)} title={`Show ${label.toLowerCase()} in the table`} className={tileClass(card)}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-sm text-gray-500">{label}</div>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500 group-hover:bg-gray-200">
+                        <SidebarIcon name={icon} className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className={`mt-1 text-3xl font-semibold tabular-nums ${value > 0 ? 'text-gray-900' : 'text-gray-300'}`}>{value}</div>
+                    <div className={`mt-1 text-xs ${signed && delta > 0 ? 'font-medium text-green-700' : 'text-gray-500'}`}>
+                      {signed && delta > 0 ? `↑ ${delta}` : delta} {deltaLabel}
+                    </div>
+                  </button>
                 ))}
-              <span className="text-gray-500 ml-1">· High Intent counts leads scoring 75+ across all of these types.</span>
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           {/* Filters */}
           {(() => {
@@ -1066,10 +1161,22 @@ export default function DashboardPage() {
           <div id="opportunities" className="bg-white border border-gray-200 rounded-lg overflow-hidden scroll-mt-4">
             <div className="flex justify-between items-center px-4 py-3 border-b border-gray-200">
               <span className="text-sm font-medium text-gray-900">Opportunities</span>
-              <div className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-md text-sm text-gray-500 bg-gray-50">
+              <label className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-md text-sm bg-gray-50 focus-within:bg-white focus-within:border-purple-400 focus-within:ring-1 focus-within:ring-purple-200">
                 <SidebarIcon name="search" className="w-4 h-4 text-gray-400" />
-                <span>Search companies...</span>
-              </div>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search companies..."
+                  aria-label="Search companies"
+                  className="w-56 bg-transparent text-gray-900 placeholder:text-gray-500 outline-none"
+                />
+                {search && (
+                  <button type="button" onClick={() => setSearch('')} className="text-gray-400 hover:text-gray-600" aria-label="Clear search">
+                    ×
+                  </button>
+                )}
+              </label>
             </div>
             
             {!leadsData && !leadsError ? (
@@ -1077,7 +1184,7 @@ export default function DashboardPage() {
             ) : leadsError ? (
               <div className="p-8 text-center text-gray-500">Lead data is unavailable.</div>
             ) : filteredLeads.length === 0 ? (
-              <div className="p-8 text-center text-gray-500">No leads found</div>
+              <div className="p-8 text-center text-gray-500">{search.trim() ? `No leads match "${search.trim()}"` : 'No leads found'}</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full">

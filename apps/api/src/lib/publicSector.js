@@ -6,7 +6,7 @@ const { PUBLIC_BODY, LARGE_PUBLIC_BODY } = require('./icp');
 
 // "agency" alone is too broad for names (a marketing agency is a business).
 const PUBLIC_NAME = new RegExp(PUBLIC_BODY.source.replace('|agency|', '|'), 'i');
-const PUBLIC_EXTRA = /\b(airports?|nhs|state agency|federal agency|government agency|public (schools?|health|sector|library|hospital)|police|fire (department|service)|ministry|parliament|senate|legislature)\b/i;
+const PUBLIC_EXTRA = /\b(airports?|railways?|pension fund|social security|governor|mayor|nhs|state agency|federal agency|government agency|public (schools?|health|sector|library|hospital)|police|fire (department|service)|ministry|parliament|senate|legislature)\b/i;
 // A tender / RFP headline about a government buyer ("UP AI Stack Tender Plans
 // One AI Platform for All Departments", "Call tenders for ..., Tummala tells officials").
 const PROCUREMENT = /\b(tenders?|rfps?|rfqs?|rfis?|bids?|procurement)\b/i;

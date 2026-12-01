@@ -15,7 +15,8 @@ import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOu
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
-import { openItRoles } from '../lib/jobBoard';
+import { openItRoles, findCareersBoard } from '../lib/jobBoard';
+import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
@@ -191,10 +192,10 @@ const SEARCHES = [
     intent: 'Retailer hiring for technology',
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co "food manufacturing" OR "food and beverage" OR beverage OR dairy OR bakery "ERP" OR "NetSuite" OR "SAP" OR "Automation Engineer" OR "Software Engineer"',
+    query: 'site:greenhouse.io OR site:lever.co (manufacturing OR manufacturer OR "food and beverage" OR chemicals OR packaging OR industrial) ("ERP" OR "NetSuite" OR "SAP" OR "MES" OR "Automation Engineer" OR "Software Engineer")',
     lob: 'auto',
-    requireIndustry: 'Food & Beverage Manufacturing',
-    intent: 'F&B manufacturer hiring for technology',
+    requireIndustry: 'Manufacturing',
+    intent: 'Manufacturer hiring for technology',
   },
   // ---- Open RFPs / RFQs / RFIs on the web (paid web search) ----
   {
@@ -465,10 +466,10 @@ const SEARCHES = [
   },
   {
     kind: 'news',
-    query: `("food manufacturer" OR "food processing" OR "beverage company" OR dairy OR brewery) ${OPEN_CALL_TERMS} (ERP OR software OR automation OR traceability OR digital)`,
+    query: `(manufacturer OR "manufacturing company" OR "food processing" OR "beverage company" OR chemicals OR packaging OR plant) ${OPEN_CALL_TERMS} (ERP OR MES OR software OR automation OR traceability OR digital)`,
     lob: 'auto',
-    requireIndustry: 'Food & Beverage Manufacturing',
-    intent: 'F&B manufacturer open RFP / tender for technology',
+    requireIndustry: 'Manufacturing',
+    intent: 'Manufacturer open RFP / tender for technology',
   },
   // Official public-tender feeds (UK Contracts Finder, EU TED) were removed on
   // 2026-12-01: public-sector buyers are not Amzur leads (lib/publicSector.js).
@@ -807,6 +808,9 @@ function companyFromHeadline(title, extraVerbs) {
   const lowercaseWords = name.split(/\s+/).filter((word) => /^[a-z]/.test(word) && !HEADLINE_NAME_CONNECTORS.has(word));
   if (lowercaseWords.length >= 2) return null;
   if (GENERIC_NAMES.has(name.toLowerCase())) return null;
+  // Headline fragments and people, not companies: "1 in 54 British Jews have", "Governor Shapiro", "ICYMI".
+  if (/^\d/.test(name) || /\b(have|has|had|are|is|was|were|says|said)$/i.test(name)) return null;
+  if (/^(governor|mayor|senator|minister|secretary|president|prime minister|icymi|breaking|watch|exclusive)\b/i.test(name)) return null;
   if (/\b(provider|vendor|startup|firm|agency|report|study|survey|cancels|announces|public notice|notice|deadline|how|why|what)\b/i.test(name)) return null;
   return name;
 }
@@ -1293,6 +1297,217 @@ export async function recheckLinkedInPosts(limit = 40) {
  * follow-ups; `only` runs just the given search kinds or search intents
  * (manual runs and tests, e.g. ['tender'] or one search's intent).
  */
+// ---- Funded companies hiring IT roles (daily, free until a company qualifies) ----
+// Recently funded companies (Google News) whose careers board (Greenhouse /
+// Lever / Ashby) has MIN_FUNDED_IT_ROLES+ open IT roles. Only those get the
+// company-profile lookup (about 1 search credit) for size and location.
+// Tech stack: Apollo, on demand from the lead page.
+const FUNDING_NEWS = [
+  { query: 'raises "Series A" software OR SaaS OR platform', edition: 'US' },
+  { query: 'raises "Series B" OR "Series C" software OR SaaS OR platform', edition: 'US' },
+  { query: 'raises funding (healthtech OR "health tech" OR "digital health" OR pharma OR medtech)', edition: 'US' },
+  { query: 'raises funding (insurtech OR insurance OR fintech)', edition: 'US' },
+  { query: 'raises funding (energy OR cleantech OR climate OR manufacturing OR logistics OR retail) startup', edition: 'US' },
+  { query: 'raises "Series A" OR "Series B" AI startup', edition: 'US' },
+  { query: 'raises "Series A" OR "Series B" startup', edition: 'GB' },
+  { query: 'raises funding startup (UAE OR Dubai OR "Abu Dhabi")', edition: 'AE' },
+];
+const FUNDING_NEWS_DAYS = 14;
+const MAX_FUNDED_COMPANIES = 60;
+
+async function inBatches(items, size, task) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(task))));
+  return out;
+}
+
+export async function discoverFundedLeads(seenCompanies) {
+  const stats = { headlines: 0, companies: 0, boards: 0, qualified: 0, saved: 0 };
+  const news = (
+    await Promise.all(
+      FUNDING_NEWS.map((search) =>
+        searchNews(search.query, { days: FUNDING_NEWS_DAYS, edition: search.edition, max: 40 })
+          .then((items) => items.map((item) => ({ ...item, search })))
+          .catch((error) => {
+            console.error(`Funding news error for "${search.query}":`, error.message);
+            return [];
+          })
+      )
+    )
+  ).flat();
+  stats.headlines = news.length;
+
+  // One headline per company, newest first.
+  const byCompany = new Map();
+  for (const item of news.sort((a, b) => String(b.published_date).localeCompare(String(a.published_date)))) {
+    if (headlineShowsVendorChosen(item.title)) continue;
+    const funding = fundingFromHeadline(item.title);
+    if (!funding) continue;
+    const key = companyKey(funding.company);
+    if (!key || byCompany.has(key) || seenCompanies.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
+    if (largeEnterpriseReason(funding.company) || publicSectorReason({ name: funding.company, title: item.title })) continue;
+    if (!item.published_date || !isRecent(item.published_date, LEAD_MAX_AGE_DAYS)) continue;
+    byCompany.set(key, { key, item, funding });
+  }
+  const candidates = [...byCompany.values()].slice(0, MAX_FUNDED_COMPANIES);
+  stats.companies = candidates.length;
+  console.log(`\n💰 Funded companies: ${news.length} headlines, ${candidates.length} companies to check`);
+
+  // Careers boards (free), a few at a time.
+  const checked = await inBatches(candidates, 6, async (candidate) => {
+    const board = await findCareersBoard(candidate.funding.company);
+    if (!board) return null;
+    const it = itJobs(board.jobs);
+    return { ...candidate, board, it };
+  });
+
+  for (const found of checked) {
+    if (!found) continue;
+    stats.boards++;
+    const { key, item, funding, board, it } = found;
+    const name = funding.company;
+    if (it.length < MIN_FUNDED_IT_ROLES) {
+      console.log(`   ⏭️  Skipped: ${name} (${it.length} open IT role${it.length === 1 ? '' : 's'} on ${board.kind}, need ${MIN_FUNDED_IT_ROLES}+)`);
+      continue;
+    }
+    stats.qualified++;
+    seenCompanies.add(key);
+    try {
+      const skills = skillsFromJobs(it);
+      const { lob, services } = servicesForRoles(it);
+      const raised = [funding.round, funding.amount].filter(Boolean).join(', ');
+      const intentSignal = `Raised funding${raised ? ` (${raised})` : ''} · hiring ${it.length} IT roles`;
+      const hiringIn = [...new Set(it.map((job) => job.location).filter(Boolean))].slice(0, 6);
+
+      const profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch(() => null);
+      const industry = classifyIndustry(`${name} ${item.title} ${profile?.linkedinIndustry || ''} ${profile?.description || ''}`, name);
+      const tooLarge = largeEnterpriseReason(name, profile?.employees);
+      if (tooLarge) {
+        console.log(`   ⏭️  Skipped: ${name} (${tooLarge})`);
+        continue;
+      }
+      const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry });
+      if (publicBody) {
+        console.log(`   ⏭️  Skipped: ${name} (${publicBody}: public sector)`);
+        continue;
+      }
+      if (isServicesFirm(profile?.linkedinIndustry)) {
+        console.log(`   ⏭️  Skipped: ${name} (IT services / staffing firm: a competitor, not a buyer)`);
+        continue;
+      }
+      // Location: the company's HQ, else the headline, else where it's hiring.
+      let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
+      if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
+      if (geo.region === 'Unknown' || isOutsideRegion(geo.region)) {
+        console.log(`   ⏭️  Skipped: ${name} (${geo.region === 'Unknown' ? 'location unknown' : `outside target regions: ${geo.location || geo.region}`})`);
+        continue;
+      }
+      const roleText = it.map((job) => job.title).join('; ');
+      const allowed = regionAllows(geo.region, { lob, text: `${item.title} ${roleText}` });
+      if (!allowed.ok) {
+        console.log(`   ⏭️  Skipped: ${name} (${allowed.reason})`);
+        continue;
+      }
+      const icp = checkIcp({
+        companyName: name,
+        industry,
+        lob,
+        revenue: profile?.revenue ?? null,
+        employees: profile?.employees ?? null,
+        signals: { company: profile, sourceTitle: item.title, searchContext: item.title },
+      });
+      if (icp.status === 'outside') {
+        console.log(`   ⏭️  Skipped: ${name} (outside ICP: ${icp.summary})`);
+        continue;
+      }
+
+      const serviceNames = services.map((s) => `${LOB_SERVICES[s.lob] || s.lob} (${s.roles} role${s.roles === 1 ? '' : 's'})`);
+      const website = profile?.website || null;
+      const requirement = {
+        kind: 'funded',
+        headline: item.title,
+        summary: `${name} ${raised ? `raised ${raised}` : 'raised funding'} and has ${it.length} open IT role${it.length === 1 ? '' : 's'} (of ${board.jobs.length} jobs) on its careers page.`,
+        facts: [
+          ...(funding.round ? [{ label: 'Round', value: funding.round }] : []),
+          ...(funding.amount ? [{ label: 'Amount', value: funding.amount }] : []),
+          { label: 'Open IT roles', value: `${it.length} of ${board.jobs.length} jobs` },
+          { label: 'Careers page', value: board.url },
+          ...(hiringIn.length ? [{ label: 'Hiring in', value: hiringIn.join('; ') }] : []),
+          ...(item.publisher ? [{ label: 'Published by', value: item.publisher }] : []),
+        ],
+        sections: [
+          ...(skills.length ? [{ title: 'Skills and platforms they hire for', bullets: skills.slice(0, 10).map((s) => `${s.name}: ${s.roles} role${s.roles === 1 ? '' : 's'}`) }] : []),
+          { title: 'Maps to Amzur services', bullets: serviceNames },
+        ],
+        from: 'Funding news + careers page',
+      };
+      await prisma.lead.create({
+        data: {
+          companyName: name,
+          industry,
+          website,
+          employees: profile?.employees ?? null,
+          revenue: profile?.revenue ?? null,
+          hq: profile?.headquarters || geo.location || null,
+          lob,
+          intentSignal,
+          recommendedService: LOB_SERVICES[lob],
+          leadScore: scoreLead(industry, 72, 88),
+          source: `Funding news + careers page (${item.publisher || 'Google News'})`,
+          outreachEmail: website ? `contact@${website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')}` : null,
+          signals: {
+            leadType: 'funded_hiring',
+            techStack: [],
+            whyThisLead: [
+              `Raised funding${raised ? `: ${raised}` : ''} (${item.published_date.slice(0, 10)})`,
+              `${it.length} open IT roles on its ${board.kind} careers page`,
+              ...(skills.length ? [`Hiring for: ${skills.slice(0, 6).map((s) => s.name).join(', ')}`] : []),
+              `Maps to: ${serviceNames.join(', ')}`,
+            ],
+            funding: { ...funding, headline: item.title, url: item.url, publisher: item.publisher || null, date: item.published_date },
+            careers: {
+              board: board.kind,
+              url: board.url,
+              totalRoles: board.jobs.length,
+              itRoles: it.map((job) => ({ title: job.title, location: job.location || null })),
+              skills: skills.map(({ name: skill, roles }) => ({ name: skill, roles })),
+              services,
+              checkedAt: new Date().toISOString(),
+            },
+            openItRoles: {
+              itRoles: it.length,
+              totalRoles: board.jobs.length,
+              roles: it.slice(0, 40).map((job) => ({ title: job.title.trim(), location: job.location || null })),
+              boardUrl: board.url,
+              board: board.kind,
+              checkedAt: new Date().toISOString(),
+            },
+            searchContext: item.title,
+            dataSource: 'Google News + careers page',
+            tavilyUrl: item.url,
+            postedAt: item.published_date,
+            postedAtSource: `News feed (${item.publisher || 'Google News'})`,
+            postedAtChecked: true,
+            company: profile,
+            companyChecked: true,
+            sourceTitle: item.title,
+            requirement,
+            requirementChecked: true,
+            geography: geo.region,
+            location: geo.location,
+          },
+        },
+      });
+      stats.saved++;
+      console.log(`      ✅ Saved ${name} (${LOB_SERVICES[lob]}): ${intentSignal}`);
+    } catch (error) {
+      console.error(`      ❌ Error saving funded lead ${name}:`, error.message);
+    }
+  }
+  console.log(`💰 Funded: ${stats.boards} careers boards found, ${stats.qualified} with ${MIN_FUNDED_IT_ROLES}+ IT roles, ${stats.saved} saved`);
+  return stats;
+}
+
 export async function discoverLeads({ mode = 'full', only = null } = {}) {
   // `only`: a list of search kinds to run (manual runs and tests, e.g. ['tender']).
   const activeSearches = only
@@ -1544,6 +1759,12 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
           console.log(`   ⏭️  Skipped: ${companyName} (${geo.location || geo.region}, not ${search.requireRegion})`);
           return;
         }
+        // News items: only when the location is known and in a target region (an
+        // unknown location was mostly a foreign government tender).
+        if (search.kind === 'news' && geo.region === 'Unknown') {
+          console.log(`   ⏭️  Skipped: ${companyName} (news item with no location in a target region)`);
+          return;
+        }
         // Only target regions (USA, UAE, Europe, Africa); unknown locations are kept.
         if (isOutsideRegion(geo.region)) {
           console.log(`   ⏭️  Skipped: ${companyName} (outside target regions: ${geo.location || 'location in text'})`);
@@ -1623,6 +1844,20 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
   }
 
   await Promise.all(pendingSaves);
+
+  // Funded companies hiring IT roles: full (daily) scans, or when asked for.
+  const runFunded = only ? only.includes('funded') : mode !== 'linkedin';
+  if (runFunded) {
+    const funded = await discoverFundedLeads(seenCompanies).catch((error) => {
+      console.error('Funded-company search failed:', error.message);
+      return null;
+    });
+    if (funded) {
+      newLeadsFound += funded.saved;
+      totalCompaniesScanned += funded.companies;
+      sourcesBreakdown['Funding news + careers pages'] = funded.companies;
+    }
+  }
 
   const jobStatus =
     mode === 'linkedin'

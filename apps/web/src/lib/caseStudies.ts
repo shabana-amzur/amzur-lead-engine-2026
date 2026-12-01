@@ -195,7 +195,7 @@ export const CASE_STUDIES: CaseStudy[] = [
   },
   {
     title: "Dennick FruitSource Gains Supply Chain Transparency with Customized NetSuite Shipment Tracking",
-    industry: "Food & Beverage Manufacturing",
+    industry: "Manufacturing",
     client: "Food & beverage",
     services: ["ERP"],
     technologies: ["NetSuite"],
@@ -229,7 +229,7 @@ export const CASE_STUDIES: CaseStudy[] = [
   },
   {
     title: "A leading coffee roasting company improved efficiency in their accounting processes and saved time on reconciliation through automation",
-    industry: "Food & Beverage Manufacturing",
+    industry: "Manufacturing",
     client: "Food & beverage",
     services: ["ERP"],
     technologies: ["NetSuite", "OpenAir"],

@@ -9,7 +9,7 @@
 //   Fit with Amzur       up to 15  5 per Amzur service area named in the need
 //   Recency              up to 15  15 when posted today, 0 at 20 days
 //   Priority industry        5     priority industries in config/industries.json
-//                                  (Healthcare, Pharma, MedTech, Insurance, Energy, Retail, F&B manufacturing)
+//                                  (Healthcare, Pharma, MedTech, Insurance, Energy, Retail, Manufacturing)
 //   Target region        up to 10  USA 10 (first priority); UAE, Europe or Africa tier 1 5; Africa tier 2 3
 //   Contact found            5     a decision maker's email revealed
 // CommonJS so scripts can require it too.
@@ -74,6 +74,11 @@ function intentPoints(lead, signals) {
   }
   if (signals.vendorStatus === 'review') return [5, 'Vendor status unclear (review required)'];
   if (signals.leadType === 'linkedin_post') return [30, 'Asked publicly for a provider'];
+  // Just raised money and hiring several IT people: budget and a need now.
+  if (signals.leadType === 'funded_hiring') {
+    const roles = (signals.openItRoles && signals.openItRoles.itRoles) || 0;
+    return roles >= 3 ? [25, `Recently funded and hiring ${roles} IT roles`] : [20, `Recently funded and hiring ${roles} IT roles`];
+  }
   const text = `${lead.intentSignal || ''} ${signals.sourceTitle || ''}`;
   if (signals.vendorStatus === 'open' || /\b(rfp|rfq|rfi|tender|bids?|proposals?)\b/i.test(text)) return [30, 'Open RFP / tender: vendor not chosen'];
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {
