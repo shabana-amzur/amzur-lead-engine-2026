@@ -13,7 +13,7 @@
 import express, { Router, Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { trackerScript } from '../lib/trackerScript';
-import { inferLob, classifyIndustry, LOB_SERVICES } from '../services/discoveryEngine.js';
+import { inferLob, matchLob, classifyIndustry, LOB_SERVICES } from '../services/discoveryEngine.js';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const inbound = require('../lib/inbound');
 
@@ -229,9 +229,11 @@ router.post('/form', async (req: Request, res: Response) => {
       const domain = inbound.emailDomain(fields.email);
       const businessEmail = inbound.isBusinessEmail(fields.email);
       const company = fields.company || (businessEmail ? inbound.companyFromDomain(domain) : null);
-      // The person's own words only: the form page's title ("IT Solutions and Cloud Services") isn't their need.
+      // The person's own words first: the form page's title ("IT Solutions and Cloud Services") isn't their need.
+      // When their message names no service, the page's service is the best guess
+      // ("NetSuite ERP Services in Kenya" -> ERP); else the old default.
       const text = `${fields.message} ${fields.company}`;
-      const lob = inferLob(text);
+      const lob = matchLob(text) || matchLob(submission.pageTitle || '') || inferLob(text);
       const industry = classifyIndustry(text, company || '');
       const region = inbound.regionOfCountry(country);
       const facts = [

@@ -21,7 +21,8 @@ const industryConfig = require('../config/industries.json');
 const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.priority).map((i) => i.name));
 
 const SERVICE_AREAS = [
-  ['ERP / NetSuite', /\b(netsuite|erp|sap|s\/4 ?hana|oracle|dynamics 365|workday|business central)\b/i],
+  // Traceability (e.g. pharma track-and-trace rules) is ERP / supply-chain work.
+  ['ERP / NetSuite', /\b(netsuite|erp|sap|s\/4 ?hana|oracle|dynamics 365|workday|business central|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking|inventory management|supply chain)\b/i],
   ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|data cent(er|re)|migration)\b/i],
   ['Application development', /\b(software|application|app|portal|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|api)\b/i],
   ['Legacy modernization', /\b(legacy|mainframe|cobol|moderni[sz]\w*|system replacement|core (system|banking))\b/i],
@@ -58,7 +59,8 @@ function jobOutsideHelp(lead, signals) {
 }
 
 function intentPoints(lead, signals) {
-  if (signals.vendorStatus === 'review') return [5, 'Vendor status unclear (review required)'];
+  // A website enquiry is someone contacting Amzur directly: whether a vendor
+  // was already chosen (a check for news and announcements) doesn't apply.
   if (signals.leadType === 'inbound_form') {
     const { status, reason } = assessEnquiry(signals);
     if (status !== 'genuine') return [0, reason];
@@ -66,6 +68,7 @@ function intentPoints(lead, signals) {
       ? [30, 'Contacted Amzur about a service Amzur sells']
       : [20, 'Contacted Amzur (no specific service named)'];
   }
+  if (signals.vendorStatus === 'review') return [5, 'Vendor status unclear (review required)'];
   if (signals.leadType === 'linkedin_post') return [30, 'Asked publicly for a provider'];
   const text = `${lead.intentSignal || ''} ${signals.sourceTitle || ''}`;
   if (signals.vendorStatus === 'open' || /\b(rfp|rfq|rfi|tender|bids?|proposals?)\b/i.test(text)) return [30, 'Open RFP / tender: vendor not chosen'];
