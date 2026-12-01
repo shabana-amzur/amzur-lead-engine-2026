@@ -13,7 +13,7 @@ import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
-import { isContractRole } from '../lib/staffing';
+import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
@@ -98,6 +98,7 @@ const SEARCHES = [
     service: 'IT Staffing',
     intent: 'Hiring IT contractors',
     requireContractRole: true,
+    prefer: 'serper', // Tavily treats the quotes / ORs loosely and misses contract roles
   },
   {
     query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "Project Manager" OR "ServiceNow" OR "NetSuite")',
@@ -105,6 +106,7 @@ const SEARCHES = [
     service: 'IT Staffing',
     intent: 'Hiring IT contractors (cloud, ERP, BA / PM)',
     requireContractRole: true,
+    prefer: 'serper',
   },
   // Priority industries: Healthcare and Energy. These span every service, so
   // the line of business is inferred from the result text (lob: 'auto').
@@ -671,6 +673,39 @@ function extractDomain(url) {
   }
 }
 
+// Company name from a Greenhouse / Lever job link when the job title doesn't
+// name it ("Contract Senior Software Engineer, Firefox"): Greenhouse's public
+// board API has the company's name ("pindropsecurity" -> "Pindrop"); a Lever
+// job page's title starts with it ("Zoox - Contract ..."). Free, cached.
+const boardNameCache = new Map();
+async function companyFromJobBoardLink(url) {
+  const link = String(url || '');
+  const greenhouse = link.match(/(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io\/([^/?#]+)/i);
+  const lever = link.match(/jobs\.(?:eu\.)?lever\.co\/([^/?#]+)\/[^/?#]+/i);
+  const key = greenhouse ? `greenhouse:${greenhouse[1]}` : lever ? `lever:${lever[1]}` : null;
+  if (!key) return null;
+  if (!boardNameCache.has(key)) {
+    boardNameCache.set(
+      key,
+      (async () => {
+        try {
+          if (greenhouse) {
+            const { data } = await axios.get(`https://boards-api.greenhouse.io/v1/boards/${greenhouse[1]}`, { timeout: 8000 });
+            return (data && data.name && String(data.name).trim()) || null;
+          }
+          const { data } = await axios.get(link, { timeout: 8000, responseType: 'text', headers: { 'User-Agent': 'Mozilla/5.0' } });
+          const title = (String(data).match(/<title>([^<]+)/) || [])[1] || '';
+          const name = title.split(/\s+[-–|]\s+/)[0].trim();
+          return name && name.length <= 60 && name !== title.trim() ? name : null;
+        } catch {
+          return null;
+        }
+      })()
+    );
+  }
+  return boardNameCache.get(key);
+}
+
 /**
  * Extract company name from Tavily result
  */
@@ -685,6 +720,9 @@ function extractCompanyName(result) {
     
     const dashMatch = result.title.match(/^([A-Z][a-zA-Z0-9\s&]+?)\s+[-–|]\s+/);
     if (dashMatch) return dashMatch[1].trim();
+    // Greenhouse / Lever: the company is in the link, not the domain (which is
+    // the job board): companyFromJobBoardLink() looks it up.
+    if (domain.includes('greenhouse.io') || domain.includes('lever.co')) return null;
   }
   
   // For press releases, extract from title
@@ -779,7 +817,8 @@ async function fetchForSearch(search) {
   }
   return search.kind === 'linkedin'
     ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'serper' })
-    : searchWithTavily(search.query, search.depth);
+    : // `prefer`: e.g. 'serper' (Google) for searches that rely on exact quotes and ORs.
+      searchWithTavily(search.query, search.depth, { prefer: search.prefer });
 }
 
 /**
@@ -1302,7 +1341,7 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
         ? result.buyer
         : search.kind === 'news'
           ? companyFromHeadline(result.title)
-          : extractCompanyName(result) || (isRequirementItem ? companyFromHeadline(result.title) : null);
+          : extractCompanyName(result) || (isRequirementItem ? companyFromHeadline(result.title) : null) || (await companyFromJobBoardLink(result.url));
       if (!companyName) {
         console.log(`   ⏭️  Skipped: ${result.title} (no company name)`);
         continue;
@@ -1426,6 +1465,19 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
         if (tooLargeByProfile) {
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;
+        }
+        // IT Staffing: the buyer must need IT people, and not be an IT services /
+        // staffing firm hiring contractors for its own clients (a competitor).
+        if (search.lob === 'Staffing') {
+          if (isServicesFirm(profile?.linkedinIndustry)) {
+            console.log(`   ⏭️  Skipped: ${companyName} (IT services / staffing firm: a competitor, not a buyer)`);
+            return;
+          }
+          const jobText = [requirement?.summary, ...((requirement?.sections || []).flatMap((s) => s.bullets || [])), result.content].filter(Boolean).join(' ');
+          if (!isItRole(result.title, jobText)) {
+            console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
+            return;
+          }
         }
         // Ideal customer profile: $10M–$200M revenue, established business.
         const icp = checkIcp({

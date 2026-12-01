@@ -107,3 +107,18 @@ test('IT Staffing: only contract IT job titles count', () => {
     assert.equal(isContractRole(title), false, title);
   }
 });
+
+test('IT Staffing: the role must be IT work, and the company not an IT services / staffing firm', () => {
+  const { isItRole, isServicesFirm } = require('../src/lib/staffing');
+  // Radicle Health: contract PM for a security-compliance programme, reporting to the CISO.
+  assert.equal(isItRole('GovRAMP Project Manager (Contractor)', 'Coordinate the GovRAMP compliance initiative, reporting to the Chief Information Security Officer.'), true);
+  assert.equal(isItRole('General QA Engineer (Remote, Contract)', ''), true);
+  assert.equal(isItRole('Senior Cloud Engineer - Contract', ''), true);
+  // DISHER: a factory-floor project manager.
+  assert.equal(isItRole('Project Manager - Contract', 'Support the Program Manager with day-to-day execution. Support floor-level coordination of concurrent line. Execute equipment installs.'), false);
+  // CreateFuture: an IT consultancy hiring contractors for its clients.
+  assert.equal(isServicesFirm('IT Services and IT Consulting'), true);
+  assert.equal(isServicesFirm('Staffing and Recruiting'), true);
+  assert.equal(isServicesFirm('Software Development'), false);
+  assert.equal(isServicesFirm('Hospitals and Health Care'), false);
+});

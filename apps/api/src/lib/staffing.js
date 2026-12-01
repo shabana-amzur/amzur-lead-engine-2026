@@ -15,4 +15,26 @@ function isContractRole(title) {
   return CONTRACT_ROLE_TITLE.test(value) && !NOT_CONTRACT_ROLE.test(value);
 }
 
-module.exports = { isContractRole, CONTRACT_ROLE_TITLE };
+// IT work: engineer / developer / QA / data / cloud titles are IT on their own;
+// generic titles (Project Manager, Business Analyst) need IT in the job text.
+// DISHER's "Project Manager - Contract" ran equipment installs on a factory
+// floor: not an IT role.
+const IT_TITLE =
+  /\b(software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]stack|front[- ]end|back[- ]end|mobile|web|ai|ml) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master)\b/i;
+const IT_CONTEXT =
+  /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
+
+function isItRole(title, jobText = '') {
+  if (IT_TITLE.test(String(title || ''))) return true;
+  return IT_CONTEXT.test(`${title || ''} ${jobText || ''}`);
+}
+
+// IT services, consulting and staffing firms hire contractors for their own
+// clients: competitors, not buyers (CreateFuture, an "IT Services and IT
+// Consulting" firm hiring a contract cloud engineer).
+const SERVICES_FIRM_INDUSTRY = /\b(it services|it consulting|information technology (&|and) services|outsourcing|offshoring|staffing|recruiting|human resources services)\b/i;
+function isServicesFirm(industry) {
+  return SERVICES_FIRM_INDUSTRY.test(String(industry || ''));
+}
+
+module.exports = { isContractRole, isItRole, isServicesFirm, CONTRACT_ROLE_TITLE };
