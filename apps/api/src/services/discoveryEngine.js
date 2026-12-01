@@ -14,6 +14,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent } from '../config/recenc
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
+import { matchLob, inferLob } from '../lib/lineOfBusiness';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
@@ -461,49 +462,7 @@ const LOB_SERVICES = {
   Staffing: 'IT Staffing',
 };
 
-// Keywords used to infer the line of business for 'auto' searches.
-// Order breaks ties (more specific services first).
-const LOB_KEYWORDS = [
-  ['ERP', /\b(netsuite|erp|sap|oracle financials|dynamics 365|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking)\b/gi],
-  ['Legacy Modernization', /\b(mainframe|cobol|legacy|core banking|core system|ehr|emr|meditech|expanse|epic|cerner|oracle health|app modernization|application modernization)\b/gi],
-  ['Process Automation', /\b(rpa|uipath|automation anywhere|process automation|workflow automation|power automate|automation engineer|hyper ?automation)\b/gi],
-  ['Solution', /\b(devops|sre|site reliability|platform engineer|kubernetes|terraform|ci\/cd)\b/gi],
-  ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|migration)\b/gi],
-  ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation)\b/gi],
-  // IT Staffing: contract / contract-to-hire IT people. Extended teams (a team
-  // working as part of the client's) are the Offshore service ("Extended Team (Offshore)").
-  ['Staffing', /\b(it staffing|contract staffing|staffing (partner|vendor|agency|firm)|contract[- ]to[- ]hire|c2h|contract (developers?|engineers?|resources|roles?|positions?))\b/gi],
-  ['Offshore', /\b(offshore|india|global capability|extended team|team augmentation|staff augmentation|dedicated (team|developers)|extension of (our|the|your) (in-house )?team)\b/gi],
-];
-
-// The line of business the text names most, or null when it names none.
-/** @returns {string | null} */
-function matchLob(text) {
-  /** @type {string | null} */
-  let best = null;
-  let bestCount = 0;
-  for (const [lob, pattern] of LOB_KEYWORDS) {
-    const count = (String(text || '').match(pattern) || []).length;
-    if (count > bestCount) {
-      best = lob;
-      bestCount = count;
-    }
-  }
-  return best;
-}
-
-function inferLob(text) {
-  let best = 'Cloud';
-  let bestCount = 0;
-  for (const [lob, pattern] of LOB_KEYWORDS) {
-    const count = (text.match(pattern) || []).length;
-    if (count > bestCount) {
-      best = lob;
-      bestCount = count;
-    }
-  }
-  return best;
-}
+// Line of business from a need's words: src/lib/lineOfBusiness.js (shared with tests).
 
 // Industry with the most keyword hits; hits in the company name count double.
 // Ties go to the earlier (priority) industry.

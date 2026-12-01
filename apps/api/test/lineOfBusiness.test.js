@@ -1,0 +1,26 @@
+// Line-of-business tests (src/lib/lineOfBusiness.js), from leads the team questioned.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { matchLob, inferLob } = require('../src/lib/lineOfBusiness');
+
+test('An AI platform is Process Automation (AI), not Extended Team because the buyer is in India', () => {
+  assert.equal(matchLob('Digital India Corporation seeks AI platform for citizen services. New Delhi, India'), 'Process Automation');
+});
+
+test('A place name alone is not an offshore / extended team need', () => {
+  assert.notEqual(inferLob('Open technology tender in New Delhi, India for an ERP rollout'), 'Offshore');
+  assert.equal(inferLob('Open technology tender in New Delhi, India for an ERP rollout'), 'ERP');
+});
+
+test('Extended Team (Offshore): asks for a team that works as part of theirs', () => {
+  assert.equal(matchLob('We are looking for a dedicated team of developers to work as an extension of our team'), 'Offshore');
+  assert.equal(matchLob('Looking for an offshore development partner with a team in India'), 'Offshore');
+});
+
+test('Other services', () => {
+  assert.equal(matchLob('Looking for a NetSuite implementation partner'), 'ERP');
+  assert.equal(matchLob('Senior Java Developer, contract-to-hire'), 'Staffing');
+  assert.equal(matchLob('Pharma track and trace system for the regulator'), 'ERP');
+  assert.equal(matchLob('hello there'), null);
+  assert.equal(inferLob('hello there'), 'Cloud');
+});
