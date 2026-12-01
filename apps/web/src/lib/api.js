@@ -16,8 +16,8 @@ export const getToken = () => {
 };
 
 // Set auth token in cookie
-export const setToken = (token) => {
-  Cookies.set('auth_token', token, { expires: 1 }); // 1 day
+export const setToken = (token, days = 1) => {
+  Cookies.set('auth_token', token, { expires: days });
 };
 
 // Remove auth token
@@ -69,6 +69,10 @@ export const authAPI = {
   verify: async () => {
     return fetchAPI('/api/auth/verify');
   },
+
+  // Google sign-in: exchanges the ID token from Google's button for a session token.
+  google: async (credential) =>
+    fetchAPI('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
 
   logout: () => {
     removeToken();

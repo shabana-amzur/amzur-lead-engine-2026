@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/prisma';
 import { AuthRequest, authenticateToken } from '../middleware/auth';
+import { signedInUser } from '../lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent, ageInDays } = require('../config/recency');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -719,6 +720,20 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
       }
       workflow.status = body.status;
       workflow.notRelevantReason = body.status === 'not_relevant' ? String(body.notRelevantReason).trim() : null;
+    }
+    // "Verified by marketing": the team checked the lead by hand (dashboard
+    // checkbox). Needs Google sign-in, so it records who verified it.
+    if (body.verified !== undefined) {
+      const user = signedInUser(req);
+      if (!user) return res.status(401).json({ error: 'Sign in with Google to verify leads.' });
+      req.user = { userId: user.userId, email: user.email };
+      const verified = body.verified === true;
+      const who = user.name || user.email;
+      if (verified !== !!workflow.verified) entries.push(['verified', verified ? `Verified by marketing (${who})` : `Marketing verification removed (${who})`]);
+      workflow.verified = verified;
+      workflow.verifiedAt = verified ? new Date().toISOString() : null;
+      workflow.verifiedBy = verified ? who : null;
+      workflow.verifiedByEmail = verified ? user.email : null;
     }
     if (body.owner !== undefined) {
       const owner = String(body.owner || '').trim() || null;

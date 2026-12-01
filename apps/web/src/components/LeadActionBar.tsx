@@ -5,11 +5,12 @@
 // "not relevant" are hidden for now; the API still supports them via
 // PATCH /api/leads/:id/workflow.)
 import { useState } from 'react';
+import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 
 const scoreClass = (score: number) =>
   score >= 75 ? 'bg-emerald-600 text-white' : score >= 55 ? 'bg-amber-500 text-white' : 'bg-gray-400 text-white';
 
-export default function LeadActionBar({ lead }: { lead: any; onChange?: () => void }) {
+export default function LeadActionBar({ lead, onChange }: { lead: any; onChange?: () => void }) {
   const [showScore, setShowScore] = useState(false);
   const top = (lead.scoreBreakdown || []).filter((item: any) => item.points > 0).slice(0, 3);
 
@@ -35,6 +36,9 @@ export default function LeadActionBar({ lead }: { lead: any; onChange?: () => vo
             ))}
           </div>
         )}
+        <div className="ml-auto">
+          <VerifiedCheckbox lead={lead} onChange={onChange} showLabel />
+        </div>
       </div>
 
       {showScore && lead.scoreBreakdown && (

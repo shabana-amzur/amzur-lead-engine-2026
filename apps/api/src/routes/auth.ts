@@ -2,9 +2,45 @@ import { Router, Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { OAuth2Client } from 'google-auth-library';
+import { jwtSecret } from '../lib/signedInUser';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+
+// Google sign-in (used to verify leads as marketing). The browser's "Sign in
+// with Google" button returns an ID token; Google's signature, this app's
+// client id and the account's domain are checked, then a session token is
+// issued. Only verified accounts on ALLOWED_EMAIL_DOMAINS (default amzur.com).
+const googleClient = new OAuth2Client();
+const allowedDomains = () =>
+  (process.env.ALLOWED_EMAIL_DOMAINS || 'amzur.com').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+
+router.post('/google', async (req: Request, res: Response) => {
+  try {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const secret = jwtSecret();
+    if (!clientId || !secret) return res.status(503).json({ error: 'Google sign-in is not set up on the server yet.' });
+    const credential = req.body && req.body.credential;
+    if (!credential) return res.status(400).json({ error: 'Missing Google credential' });
+
+    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: clientId });
+    const payload = ticket.getPayload();
+    const email = (payload?.email || '').toLowerCase();
+    if (!payload || !email || !payload.email_verified) return res.status(401).json({ error: 'Google account email is not verified' });
+    const domain = email.split('@')[1];
+    if (!allowedDomains().includes(domain)) {
+      return res.status(403).json({ error: `Only ${allowedDomains().map((d) => `@${d}`).join(', ')} Google accounts can sign in.` });
+    }
+
+    const user = { userId: `google:${payload.sub}`, email, name: payload.name || email, picture: payload.picture || null };
+    const token = jwt.sign(user, secret, { expiresIn: '7d' });
+    res.json({ token, user: { email: user.email, name: user.name, picture: user.picture } });
+  } catch (error: any) {
+    console.error('Google sign-in error:', error?.message || error);
+    res.status(401).json({ error: 'Google sign-in failed' });
+  }
+});
 
 // Login endpoint
 router.post('/login', async (req: Request, res: Response) => {

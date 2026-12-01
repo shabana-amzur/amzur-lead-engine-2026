@@ -9,6 +9,8 @@ import { ICP_OPTIONS, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStat
 import { REGION_OPTIONS, leadRegion, regionLabel } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
+import VerifiedCheckbox from '@/components/VerifiedCheckbox';
+import GoogleSignIn from '@/components/GoogleSignIn';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
@@ -489,14 +491,17 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="flex flex-col items-end gap-1">
-              <button
-                onClick={() => checkForNewLeads(true)}
-                disabled={checking}
-                className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-md bg-white hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait flex items-center gap-2"
-              >
-                <SidebarIcon name="refresh" className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
-                {checking ? 'Checking…' : 'Refresh Results'}
-              </button>
+              <div className="flex items-center gap-3">
+                <GoogleSignIn />
+                <button
+                  onClick={() => checkForNewLeads(true)}
+                  disabled={checking}
+                  className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-md bg-white hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait flex items-center gap-2"
+                >
+                  <SidebarIcon name="refresh" className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
+                  {checking ? 'Checking…' : 'Refresh Results'}
+                </button>
+              </div>
               {refreshMessage && (
                 <span className="text-xs text-gray-500">{refreshMessage}</span>
               )}
@@ -694,6 +699,9 @@ export default function DashboardPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50">
+                      <th className="pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '44px'}} title="Verified by marketing">
+                        Verified
+                      </th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '160px'}}>Company</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '90px'}}>Industry</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>LOB</th>
@@ -718,8 +726,11 @@ export default function DashboardPage() {
                           }
                           router.push(`/dashboard/leads/${lead.id}`);
                         }}
-                        className="border-b border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors"
+                        className={`border-b border-gray-200 cursor-pointer transition-colors ${lead.signals?.workflow?.verified ? 'bg-green-50/60 hover:bg-green-50' : 'hover:bg-gray-50'}`}
                       >
+                        <td className="pl-4 pr-1 py-3 align-top">
+                          <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
+                        </td>
                         <td className="px-4 py-3 text-sm">
                           <div className="font-medium text-gray-900">
                             {lead.companyName}
