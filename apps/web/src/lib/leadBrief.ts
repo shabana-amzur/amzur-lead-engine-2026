@@ -80,10 +80,10 @@ const AMZUR_CAPABILITIES: Theme[] = [
   {
     id: 'ai',
     short: 'AI/ML',
-    label: 'AI / ML',
+    label: 'AI implementation, integration, automation & support',
     pattern: /\b(ai|artificial intelligence|machine learning|ml|llms?|gen ?ai|generative|agentic|ai agents?|nlp|computer vision|asr|conversational)\b/i,
-    capability: 'Applied AI: use-case discovery, LLM and agent development, ML pipelines and putting models into production.',
-    service: 'Process Automation',
+    capability: 'AI Services: AI implementation and integration into existing systems, AI automation and agents, LLM and ML solutions in production, and ongoing AI support.',
+    service: 'AI Services',
     question: 'Which use case has a clear owner and measurable outcome, and what data can it use?',
   },
   {
@@ -213,10 +213,6 @@ const INDUSTRY_NOTES: Record<string, { angle: string; watch: string }> = {
     angle: 'Retail buyers think in seasons and customer experience. Tie the work to peak-season readiness and omnichannel data.',
     watch: 'Change freezes around peak trading periods can delay starts.',
   },
-  'Public Sector': {
-    angle: 'Public-sector buyers follow the procurement rules exactly. Compliance with the RFP format, eligibility criteria and deadlines matters as much as the solution.',
-    watch: 'Check eligibility (registration, local presence, turnover, certifications) before investing in a response.',
-  },
   Technology: {
     angle: 'Technology companies buy engineering capacity and speed. Lead with senior engineers who can join their stack and rituals quickly.',
     watch: 'They will compare you with hiring directly: be clear on ramp-up time and seniority.',
@@ -328,6 +324,7 @@ const ICP_CONTACTS: Record<string, { role: string; why: string }[]> = {
   'Process Automation': [COO, HEAD_DT, CIO],
   Offshore: [CTO, VP_TECH, COO],
   Staffing: [VP_TECH, CTO, CIO],
+  AI: [CTO, CIO, HEAD_DT],
 };
 const ALL_ICP_CONTACTS = [CTO, CIO, COO, VP_TECH, HEAD_DT];
 

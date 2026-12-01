@@ -6,6 +6,7 @@
 // PATCH /api/leads/:id/workflow.)
 import { useState } from 'react';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
+import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 
 const scoreClass = (score: number) =>
   score >= 75 ? 'bg-emerald-600 text-white' : score >= 55 ? 'bg-amber-500 text-white' : 'bg-gray-400 text-white';
@@ -36,7 +37,8 @@ export default function LeadActionBar({ lead, onChange }: { lead: any; onChange?
             ))}
           </div>
         )}
-        <div className="ml-auto">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <NotRelevantCheckbox lead={lead} onChange={() => onChange?.()} showLabel />
           <VerifiedCheckbox lead={lead} onChange={onChange} showLabel />
         </div>
       </div>

@@ -14,6 +14,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent } from '../config/recenc
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
+import { publicSectorReason } from '../lib/publicSector';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
@@ -83,6 +84,13 @@ const SEARCHES = [
     lob: 'Process Automation',
     service: 'Process Automation',
     intent: 'Hiring for process automation',
+  },
+  // AI Services: companies building AI need AI implementation / integration help.
+  {
+    query: 'site:greenhouse.io OR site:lever.co "AI Engineer" OR "Machine Learning Engineer" OR "GenAI Engineer" OR "LLM Engineer" OR "AI Solutions Architect"',
+    lob: 'AI',
+    service: 'AI Services',
+    intent: 'Hiring for AI / ML',
   },
   {
     query: 'site:greenhouse.io OR site:lever.co "DevOps Engineer" OR "Platform Engineer" OR "Site Reliability Engineer"',
@@ -289,10 +297,18 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    // Automation / AI
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "looking for a partner to" OR "need help") ("automate our" OR "process automation" OR RPA OR "implement AI in our" OR "AI agent for our")' + LINKEDIN_EXCLUDE,
+    // Process automation (AI asks have their own search below)
+    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "looking for a partner to" OR "need help") ("automate our" OR "process automation" OR RPA OR "workflow automation" OR UiPath OR "Power Automate")' + LINKEDIN_EXCLUDE,
     lob: 'Process Automation',
-    intent: 'Asked on LinkedIn for an automation / AI partner',
+    intent: 'Asked on LinkedIn for a process automation partner',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    // AI implementation / integration / automation / support
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations" OR "need help") ("AI implementation" OR "AI integration" OR "AI automation" OR "AI consultant" OR "AI agency" OR "AI development partner" OR "implement AI")' + LINKEDIN_EXCLUDE,
+    lob: 'AI',
+    intent: 'Asked on LinkedIn for AI implementation / integration',
   },
   {
     kind: 'linkedin',
@@ -348,7 +364,7 @@ const SEARCHES = [
   {
     kind: 'news',
     query: `${OPEN_CALL_TERMS} (automation OR RPA OR "artificial intelligence" OR "AI platform" OR "AI solution")`,
-    lob: 'Process Automation',
+    lob: 'auto',
     intent: 'Open RFP / tender for automation / AI',
   },
   {
@@ -391,21 +407,8 @@ const SEARCHES = [
     requireIndustry: 'Food & Beverage Manufacturing',
     intent: 'F&B manufacturer open RFP / tender for technology',
   },
-  // Official public-tender feeds (free): open calls for IT services and software.
-  {
-    kind: 'tender',
-    feed: 'contracts-finder',
-    query: 'UK Contracts Finder: open IT and software tenders',
-    lob: 'auto',
-    intent: 'Open public tender (UK Contracts Finder)',
-  },
-  {
-    kind: 'tender',
-    feed: 'ted',
-    query: 'EU TED: open IT and software tenders',
-    lob: 'auto',
-    intent: 'Open public tender (EU TED)',
-  },
+  // Official public-tender feeds (UK Contracts Finder, EU TED) were removed on
+  // 2026-12-01: public-sector buyers are not Amzur leads (lib/publicSector.js).
   // Regional job posts (paid web search): roles that signal Amzur services in
   // European and UAE cities. The job's own location must be in that region.
   {
@@ -440,13 +443,9 @@ const SEARCHES = [
     requireTechRole: true,
     intent: 'Hiring for technology in the UAE',
   },
-  // Regional news (free). Short "place + tender + technology" queries: long
-  // OR-queries make Google News ignore the date limit. Kept only when the item
-  // is an open call for technology and doesn't clearly name another region.
-  ...regionalNewsSearches('UAE', 'AE', ['UAE tender software', 'UAE tender IT services', 'UAE RFP technology', 'Dubai tender digital', 'Abu Dhabi tender digital', 'UAE tender ERP', 'UAE tender AI']),
-  ...regionalNewsSearches('Europe', 'GB', ['UK tender software', 'UK council tender IT', 'NHS tender digital', 'UK procurement ERP', 'Ireland tender IT services', 'Germany tender software', 'Europe tender cloud']),
-  // Kenya: ERP / NetSuite work only (see REGION_RULES in lib/geography.js).
-  ...regionalNewsSearches('Kenya', 'KE', ['Kenya tender ERP', 'Kenya ERP system tender', 'Kenya RFP ERP implementation', 'Nairobi ERP tender', 'Kenya NetSuite', 'Kenya invites bids ERP'], { lob: 'ERP', topic: 'ERP' }),
+  // Regional tender news searches (UAE, UK / Ireland, Kenya) were removed on
+  // 2026-12-01: they mostly found government tenders, and public-sector buyers
+  // are not Amzur leads.
 ];
 
 // Amzur service recommended for each line of business.
@@ -459,6 +458,7 @@ const LOB_SERVICES = {
   'Process Automation': 'Process Automation',
   Offshore: 'India Dedicated Teams',
   Staffing: 'IT Staffing',
+  AI: 'AI Services',
 };
 
 // Line of business from a need's words: src/lib/lineOfBusiness.js (shared with tests).
@@ -1347,6 +1347,12 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
         console.log(`   ⏭️  Skipped: ${result.title} (not a contract role)`);
         continue;
       }
+      // Public-sector buyers are not leads (checked again with the company profile).
+      const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '' });
+      if (publicByName) {
+        console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector)`);
+        continue;
+      }
       const required = search.requireIndustry ? [].concat(search.requireIndustry) : null;
       if (required && !required.includes(industry)) {
         console.log(`   ⏭️  Skipped: ${companyName} (${industry}, not ${required.join(' / ')})`);
@@ -1422,6 +1428,11 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
         const tooLargeByProfile = largeEnterpriseReason(companyName, profile?.employees);
         if (tooLargeByProfile) {
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
+          return;
+        }
+        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry });
+        if (publicByProfile) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector)`);
           return;
         }
         // IT Staffing: the buyer must need IT people, and not be an IT services /

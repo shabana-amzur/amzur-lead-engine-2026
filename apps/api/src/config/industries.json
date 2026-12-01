@@ -250,25 +250,6 @@
       ]
     },
     {
-      "name": "Public Sector",
-      "priority": false,
-      "keywords": [
-        "government",
-        "federal",
-        "state agency",
-        "public sector",
-        "department of",
-        "county",
-        "municipal",
-        "veterans",
-        "gi bill",
-        "defense",
-        "dod",
-        "rfp",
-        "sam.gov"
-      ]
-    },
-    {
       "name": "Technology",
       "priority": false,
       "keywords": [

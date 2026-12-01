@@ -102,7 +102,6 @@ const INDUSTRY_HINTS = {
   'Financial Services': /bank|financ|insurance|credit|payment|capital/i,
   Manufacturing: /manufactur|industrial|aerospace|automotive/i,
   'Retail & Consumer': /retail|consumer|apparel|food|nutrition/i,
-  'Public Sector': /government|public|defense/i,
 };
 
 function parseTavilyProfile(result) {

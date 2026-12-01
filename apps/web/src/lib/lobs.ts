@@ -7,6 +7,8 @@ export const LOB_OPTIONS = [
   { value: 'Application Development', label: 'Application Development', icon: '🧩', badge: 'bg-teal-100 text-teal-800' },
   { value: 'Legacy Modernization', label: 'Legacy Modernization', icon: '🏛️', badge: 'bg-amber-100 text-amber-800' },
   { value: 'Process Automation', label: 'Process Automation', icon: '⚙️', badge: 'bg-indigo-100 text-indigo-800' },
+  // AI implementation, integration, automation and support.
+  { value: 'AI', label: 'AI Services', icon: '✨', badge: 'bg-violet-100 text-violet-800' },
   // Stored value stays 'Offshore'; shown as the Extended Team service.
   { value: 'Offshore', label: 'Extended Team (Offshore)', icon: '🌍', badge: 'bg-pink-100 text-pink-800' },
   { value: 'Staffing', label: 'IT Staffing', icon: '👥', badge: 'bg-green-100 text-green-800' },

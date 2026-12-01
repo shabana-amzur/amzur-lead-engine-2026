@@ -8,6 +8,8 @@ const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent, ageInDays } = require('.
 const { checkIcp } = require('../lib/icp');
 const { regionAllows, isOutsideRegion } = require('../lib/geography');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { leadPublicSectorReason } = require('../lib/publicSector');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { assessEnquiry } = require('../lib/inbound');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const apollo = require('../lib/apollo');
@@ -56,6 +58,8 @@ const inTargetRegion = (lead: any) => {
   if (s.addedManually) return true;
   // Outside the target regions (USA, UAE, Europe, Kenya), e.g. India since 2026-12-01.
   if (isOutsideRegion(s.geography)) return false;
+  // Public-sector buyers are not Amzur leads (since 2026-12-01).
+  if (leadPublicSectorReason(lead)) return false;
   const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
     .filter(Boolean)
     .join(' ');
@@ -126,6 +130,34 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     // The posting date lives in the signals JSON, so recency is filtered here
     // and pagination applied afterwards (lead volumes are small).
     const matching = await prisma.lead.findMany({ where, orderBy: { leadScore: 'desc' } });
+    const isNotRelevant = (lead: any) => lead.signals?.workflow?.status === 'not_relevant';
+    const notRelevantCount = matching.filter(isNotRelevant).length;
+    // view=not_relevant: the "Not relevant" group, every lead the team marked not
+    // relevant (whatever its age or region), most recently marked first.
+    if (req.query.view === 'not_relevant') {
+      const marked = matching
+        .filter(isNotRelevant)
+        .map(withChecks)
+        .sort(
+          (a: any, b: any) =>
+            new Date(b.signals?.workflow?.updatedAt || 0).getTime() - new Date(a.signals?.workflow?.updatedAt || 0).getTime()
+        );
+      return res.json({
+        leads: marked.slice((page - 1) * limit, page * limit),
+        view: 'not_relevant',
+        notRelevantCount,
+        olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
+        olderCount: matching.filter(
+          (lead: any) =>
+            !isNotRelevant(lead) &&
+            inOlderWindow(lead) &&
+            inTargetRegion(lead) &&
+            lead.signals?.jobOpen !== false &&
+            (checkIcp(lead).status !== 'outside' || lead.signals?.leadType === 'inbound_form')
+        ).length,
+        pagination: { total: marked.length, page, limit, totalPages: Math.ceil(marked.length / limit) },
+      });
+    }
     const recent = includeOlder
       ? matching
       : olderView
@@ -166,6 +198,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       leads,
       recentDays: includeOlder ? null : recentDays,
       view: olderView ? 'older' : 'current',
+      notRelevantCount,
       olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
       // For the sidebar: leads in the Older tab (same region / closed-job rules).
       olderCount: matching.filter(
@@ -709,6 +742,9 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
     const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
     const workflow = { status: 'new', ...(signals.workflow || {}) };
     const body = req.body || {};
+    // Signed in with Google: the activity log records who made the change.
+    const viewer = signedInUser(req);
+    if (viewer) req.user = { userId: viewer.userId, email: viewer.email };
     const entries: [string, string][] = [];
 
     if (body.status !== undefined) {

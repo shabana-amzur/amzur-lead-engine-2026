@@ -143,4 +143,4 @@ function checkIcp(lead) {
   return { status, checks, summary };
 }
 
-module.exports = { checkIcp, ICP, ICP_ROLE, ROLES_TEXT };
+module.exports = { checkIcp, ICP, ICP_ROLE, ROLES_TEXT, PUBLIC_BODY, LARGE_PUBLIC_BODY };

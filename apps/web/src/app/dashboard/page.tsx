@@ -5,12 +5,13 @@ import { leadsAPI, scanAPI } from '@/lib/api';
 import { LOB_OPTIONS, lobBadge, lobLabel } from '@/lib/lobs';
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isLinkedInLead, leadSource } from '@/lib/sources';
-import { ICP_OPTIONS, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
+import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
 import { REGION_OPTIONS, leadRegion, regionLabel } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import GoogleSignIn from '@/components/GoogleSignIn';
+import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
@@ -28,8 +29,9 @@ function readSavedView(): SavedView | null {
   }
 }
 
-type Filters = { quick: string; icp: string; region: string; source: string; signal: string; status: string; service: string; industry: string };
-const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all' };
+// dateFrom / dateTo: the date a lead was found ("Discovered"), as YYYY-MM-DD in local time; 'all' = open.
+type Filters = { quick: string; icp: string; region: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
+const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
 
 // The number cards: which leads each one counts (and lists when clicked).
 const DAY_MS = 86400000;
@@ -56,8 +58,19 @@ const SEP = '|';
 const picked = (value: string) => (value === 'all' ? [] : value.split(SEP));
 const anyOf = (value: string, leadValue: string) => value === 'all' || picked(value).includes(leadValue);
 
+// A date as YYYY-MM-DD in the viewer's time zone.
+const localDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const inDateRange = (lead: any, from: string, to: string) => {
+  if (from === 'all' && to === 'all') return true;
+  if (!lead.discoveredAt) return false;
+  const day = localDay(new Date(lead.discoveredAt));
+  return (from === 'all' || day >= from) && (to === 'all' || day <= to);
+};
+
 function matchesFilters(lead: any, filters: Filters) {
   return (
+    inDateRange(lead, filters.dateFrom, filters.dateTo) &&
     (filters.quick === 'all' ||
       (filters.quick === 'new-today' && foundToday(lead)) ||
       (filters.quick === 'high-intent' && isHighIntent(lead))) &&
@@ -67,7 +80,8 @@ function matchesFilters(lead: any, filters: Filters) {
     anyOf(filters.signal, signalType(lead)) &&
     anyOf(filters.status, vendorStatus(lead)) &&
     anyOf(filters.service, lead.lob) &&
-    anyOf(filters.industry, lead.industry || 'Other')
+    anyOf(filters.industry, lead.industry || 'Other') &&
+    anyOf(filters.revenue, revenueBand(lead).band)
   );
 }
 
@@ -77,11 +91,13 @@ function FilterSelect({
   value,
   onChange,
   options,
+  hint = 'Pick one or more',
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string; count: number }[];
+  hint?: string;
 }) {
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -133,7 +149,7 @@ function FilterSelect({
       {open && (
         <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[14rem] max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg">
           <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-gray-500 border-b border-gray-100">
-            <span>Pick one or more</span>
+            <span>{hint}</span>
             {active && (
               <button type="button" onClick={() => onChange('all')} className="text-blue-600 hover:text-blue-800">
                 Clear
@@ -160,6 +176,140 @@ function FilterSelect({
               </label>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Date range on the date a lead was found ("Discovered"): quick picks or a custom range.
+function DateRangeFilter({
+  from,
+  to,
+  onChange,
+}: {
+  from: string;
+  to: string;
+  onChange: (from: string, to: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const active = from !== 'all' || to !== 'all';
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  const daysAgo = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return localDay(d);
+  };
+  const today = localDay(new Date());
+  const monthStart = (() => {
+    const d = new Date();
+    return localDay(new Date(d.getFullYear(), d.getMonth(), 1));
+  })();
+  const presets: { label: string; from: string; to: string }[] = [
+    { label: 'Today', from: today, to: today },
+    { label: 'Yesterday', from: daysAgo(1), to: daysAgo(1) },
+    { label: 'Last 7 days', from: daysAgo(6), to: today },
+    { label: 'Last 30 days', from: daysAgo(29), to: today },
+    { label: 'This month', from: monthStart, to: today },
+  ];
+  const short = (day: string) =>
+    new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+  const preset = presets.find((p) => p.from === from && p.to === to);
+  const summary = !active
+    ? 'Any time'
+    : preset
+      ? preset.label
+      : from !== 'all' && to !== 'all'
+        ? from === to
+          ? short(from)
+          : `${short(from)} – ${short(to)}`
+        : from !== 'all'
+          ? `From ${short(from)}`
+          : `Until ${short(to)}`;
+
+  return (
+    <div ref={boxRef} className="relative flex items-center gap-1.5 text-xs text-gray-600">
+      <span>Found</span>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={`flex items-center gap-1 rounded-md border px-2 py-1.5 bg-white text-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-200 ${
+          active ? 'border-blue-400 text-blue-700 font-medium' : 'border-gray-300 text-gray-700'
+        }`}
+        title="Filter by the date the lead was found (Discovered)"
+      >
+        <span>{summary}</span>
+        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-gray-400" aria-hidden>
+          <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div role="dialog" aria-label="Date found" className="absolute left-0 top-full z-30 mt-1 w-64 rounded-md border border-gray-200 bg-white p-3 shadow-lg">
+          <div className="mb-2 flex items-center justify-between text-[11px] text-gray-500">
+            <span>Date the lead was found</span>
+            {active && (
+              <button type="button" onClick={() => onChange('all', 'all')} className="text-blue-600 hover:text-blue-800">
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {presets.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => {
+                  onChange(p.from, p.to);
+                  setOpen(false);
+                }}
+                className={`rounded-md border px-2 py-1 text-xs ${
+                  preset?.label === p.label ? 'border-blue-400 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-[11px] text-gray-500">
+              From
+              <input
+                type="date"
+                value={from === 'all' ? '' : from}
+                max={to === 'all' ? today : to}
+                onChange={(event) => onChange(event.target.value || 'all', to)}
+                className="mt-0.5 w-full rounded-md border border-gray-300 px-1.5 py-1 text-xs text-gray-800"
+              />
+            </label>
+            <label className="block text-[11px] text-gray-500">
+              To
+              <input
+                type="date"
+                value={to === 'all' ? '' : to}
+                min={from === 'all' ? undefined : from}
+                max={today}
+                onChange={(event) => onChange(from, event.target.value || 'all')}
+                className="mt-0.5 w-full rounded-md border border-gray-300 px-1.5 py-1 text-xs text-gray-800"
+              />
+            </label>
+          </div>
         </div>
       )}
     </div>
@@ -234,10 +384,10 @@ export default function DashboardPage() {
     scrollToTable();
   };
 
-  const selectView = (view: 'dashboard' | 'all' | 'older') => {
+  const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant') => {
     setActiveView(view);
     setFilters(NO_FILTERS);
-    if (view === 'dashboard' || view === 'older') {
+    if (view === 'dashboard' || view === 'older' || view === 'not-relevant') {
       document.getElementById('dashboard-main')?.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       scrollToTable();
@@ -251,14 +401,18 @@ export default function DashboardPage() {
 
   // Fetch all leads
   const olderView = activeView === 'older';
+  // "Not relevant" group: leads the team ticked as not relevant.
+  const notRelevantView = activeView === 'not-relevant';
+  const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : null;
   const { data: leadsData, error: leadsError, mutate: refreshLeads } = useSWR(
-    olderView ? `/api/leads?limit=${LEADS_LIMIT}&view=older` : `/api/leads?limit=${LEADS_LIMIT}&includeInternal=true`,
+    listView ? `/api/leads?limit=${LEADS_LIMIT}&view=${listView}` : `/api/leads?limit=${LEADS_LIMIT}&includeInternal=true`,
     () =>
       leadsAPI.getAll(
-        olderView ? { page: 1, limit: LEADS_LIMIT, view: 'older' } : { page: 1, limit: LEADS_LIMIT, includeInternal: 'true' }
+        listView ? { page: 1, limit: LEADS_LIMIT, view: listView } : { page: 1, limit: LEADS_LIMIT, includeInternal: 'true' }
       ),
     { keepPreviousData: true }
   );
+  const notRelevantCount: number = leadsData?.notRelevantCount ?? 0;
   // The Older tab's count, from whichever list is loaded (both report it).
   const olderCount: number = leadsData?.olderCount ?? 0;
 
@@ -279,8 +433,9 @@ export default function DashboardPage() {
   // first visit of the day scans; later visits and "Refresh Results" reload
   // the saved leads. Existing leads show immediately either way.
   const [checking, setChecking] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState('');
+  // The lead just moved to / from "Not relevant", for "Undo" (it leaves the list at once).
+  const [lastMoved, setLastMoved] = useState<{ id: string; name: string; toNotRelevant: boolean } | null>(null);
+  const [undoError, setUndoError] = useState('');
   const [refreshMessage, setRefreshMessage] = useState('');
   const checkingRef = useRef(false);
 
@@ -379,21 +534,21 @@ export default function DashboardPage() {
           ? filters.signal === 'Hiring'
           : filters.quick === card;
 
-  // Website enquiries can be deleted from the Enquiries list (spam, tests, duplicates).
-  // Deleting marks the lead "not relevant": it leaves every list but can be recovered,
-  // and needs no login (the app has none; permanent DELETE requires one).
+  // Any lead can be marked "not relevant" (with a reason): it leaves every list
+  // but is recoverable ("Undo"), and needs no login.
   const showingEnquiries = picked(filters.signal).includes('Website enquiry');
-  const deleteEnquiry = async (lead: any) => {
-    if (!window.confirm(`Delete the enquiry from ${lead.companyName}? It will be removed from all lists.`)) return;
-    setDeletingId(lead.id);
-    setDeleteError('');
+  const undoMove = async () => {
+    if (!lastMoved) return;
+    setUndoError('');
     try {
-      await leadsAPI.updateWorkflow(lead.id, { status: 'not_relevant', notRelevantReason: 'Deleted from Enquiries' });
+      await leadsAPI.updateWorkflow(
+        lastMoved.id,
+        lastMoved.toNotRelevant ? { status: 'new' } : { status: 'not_relevant', notRelevantReason: 'Marked not relevant on the dashboard' }
+      );
+      setLastMoved(null);
       await refreshLeads();
     } catch (error: any) {
-      setDeleteError(`Couldn't delete the enquiry from ${lead.companyName}${error?.message ? ` (${error.message})` : ''}. Please try again.`);
-    } finally {
-      setDeletingId(null);
+      setUndoError(`Couldn't undo${error?.message ? ` (${error.message})` : ''}. Please try again.`);
     }
   };
 
@@ -456,6 +611,15 @@ export default function DashboardPage() {
           >
             <span className="flex items-center gap-2"><SidebarIcon name="archive" /> Older leads <span className="text-[10px] text-gray-400">20–30 days</span></span>
             <span className="text-[10px] bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">{olderCount}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => selectView('not-relevant')}
+            className={navItemClass(notRelevantView)}
+            title="Leads ticked as not relevant. Untick one to move it back."
+          >
+            <span className="flex items-center gap-2"><SidebarIcon name="x" /> Not relevant</span>
+            <span className="text-[10px] bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">{notRelevantCount}</span>
           </button>
           <button
             type="button"
@@ -545,12 +709,14 @@ export default function DashboardPage() {
           {/* Header */}
           <div className="flex justify-between items-start mb-5">
             <div>
-              <h1 className="text-lg font-medium text-gray-900">{olderView ? 'Older leads' : 'Lead Discovery Dashboard'}</h1>
+              <h1 className="text-lg font-medium text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : 'Lead Discovery Dashboard'}</h1>
               <p className="text-sm text-gray-600 mt-0.5">
                 {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} ·{' '}
                 {olderView
                   ? `${totalLeads} leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
-                  : `${totalLeads} opportunities tracked`}
+                  : notRelevantView
+                    ? `${totalLeads} leads marked not relevant`
+                    : `${totalLeads} opportunities tracked`}
               </p>
               {latestScan && (
                 <p className="text-xs text-gray-500 mt-1">
@@ -596,8 +762,18 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {notRelevantView && (
+            <div className="mb-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+              Leads the team marked not relevant, most recent first. They are left out of every other list and count. Untick
+              <span className="font-medium"> Not relevant</span> on a lead to move it back.{' '}
+              <button type="button" onClick={() => selectView('dashboard')} className="font-medium text-blue-700 hover:text-blue-900">
+                ← Back to current leads
+              </button>
+            </div>
+          )}
+
           {/* Metrics: each number opens the leads it counts */}
-          <div className={`grid grid-cols-5 gap-3 mb-5 ${olderView ? 'hidden' : ''}`}>
+          <div className={`grid grid-cols-5 gap-3 mb-5 ${olderView || notRelevantView ? 'hidden' : ''}`}>
             {[
               {
                 card: 'total',
@@ -637,7 +813,7 @@ export default function DashboardPage() {
 
           {/* How the total splits by signal type (the cards above show only two of
               the types; High Intent is a score, so it overlaps all of them). */}
-          {!olderView && totalLeads > 0 && (
+          {!olderView && !notRelevantView && totalLeads > 0 && (
             <div className="-mt-3 mb-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-600">
               <span className="font-medium text-gray-700">{totalLeads} opportunities =</span>
               {SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: leads.filter((l: any) => signalType(l) === value).length }))
@@ -665,6 +841,11 @@ export default function DashboardPage() {
 
           {/* Filters */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 bg-white border border-gray-200 rounded-lg px-4 py-3">
+            <DateRangeFilter
+              from={filters.dateFrom}
+              to={filters.dateTo}
+              onChange={(dateFrom, dateTo) => setFilters((current) => ({ ...current, dateFrom, dateTo }))}
+            />
             <FilterSelect
               label="ICP"
               value={filters.icp}
@@ -711,6 +892,13 @@ export default function DashboardPage() {
                 count: countWith('industry', value),
               }))}
             />
+            <FilterSelect
+              label="Revenue"
+              hint="Actual revenue, or estimated from headcount"
+              value={filters.revenue}
+              onChange={(value) => setFilter('revenue', value)}
+              options={REVENUE_BANDS.map(({ value, label }) => ({ value, label, count: countWith('revenue', value) }))}
+            />
             {filters.quick !== 'all' && (
               <span className="inline-flex items-center gap-1 text-xs rounded-md border border-blue-300 bg-blue-50 text-blue-700 px-2 py-1">
                 {QUICK_LABELS[filters.quick] || filters.quick}
@@ -745,8 +933,25 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          {deleteError && (
-            <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{deleteError}</div>
+          {lastMoved && (
+            <div className="mb-3 flex items-center gap-3 rounded-md border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">
+              <span>
+                {lastMoved.toNotRelevant ? (
+                  <>Moved <strong>{lastMoved.name}</strong> to Not relevant.</>
+                ) : (
+                  <>Moved <strong>{lastMoved.name}</strong> back to the leads.</>
+                )}
+              </span>
+              <button type="button" onClick={undoMove} className="font-medium text-blue-700 hover:text-blue-900">
+                Undo
+              </button>
+              <button type="button" onClick={() => setLastMoved(null)} className="ml-auto text-gray-400 hover:text-gray-600" aria-label="Dismiss">
+                ×
+              </button>
+            </div>
+          )}
+          {undoError && (
+            <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{undoError}</div>
           )}
 
           {/* Table */}
@@ -781,7 +986,9 @@ export default function DashboardPage() {
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '46px'}}>Score</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Source</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Discovered</th>
-                      {showingEnquiries && <th className="px-4 py-2.5" style={{ width: '60px' }}><span className="sr-only">Actions</span></th>}
+                      <th className="px-2 py-2.5 text-center text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{ width: '56px' }} title="Not relevant: moves the lead to the Not relevant group">
+                        Not relevant
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -866,23 +1073,15 @@ export default function DashboardPage() {
                         <td className="px-4 py-3 text-xs text-gray-500">
                           {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                         </td>
-                        {showingEnquiries && (
-                          <td className="px-4 py-3 text-right">
-                            {signalType(lead) === 'Website enquiry' || isInternalTest(lead) ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  deleteEnquiry(lead);
-                                }}
-                                disabled={deletingId === lead.id}
-                                className="text-xs text-red-600 hover:text-red-800 disabled:text-gray-400"
-                              >
-                                {deletingId === lead.id ? 'Deleting…' : 'Delete'}
-                              </button>
-                            ) : null}
-                          </td>
-                        )}
+                        <td className="px-2 py-3 text-center align-top" onClick={(e) => e.stopPropagation()}>
+                          <NotRelevantCheckbox
+                            lead={lead}
+                            onChange={async (moved, toNotRelevant) => {
+                              setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
+                              await refreshLeads();
+                            }}
+                          />
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { matchLob, inferLob } = require('../src/lib/lineOfBusiness');
 
-test('An AI platform is Process Automation (AI), not Extended Team because the buyer is in India', () => {
-  assert.equal(matchLob('Digital India Corporation seeks AI platform for citizen services. New Delhi, India'), 'Process Automation');
+test('An AI platform is AI Services, not Extended Team because the buyer is in India', () => {
+  assert.equal(matchLob('Digital India Corporation seeks AI platform for citizen services. New Delhi, India'), 'AI');
 });
 
 test('A place name alone is not an offshore / extended team need', () => {
@@ -23,4 +23,12 @@ test('Other services', () => {
   assert.equal(matchLob('Pharma track and trace system for the regulator'), 'ERP');
   assert.equal(matchLob('hello there'), null);
   assert.equal(inferLob('hello there'), 'Cloud');
+});
+
+test('AI Services: AI implementation, integration, automation and support', () => {
+  assert.equal(matchLob('Looking for an AI implementation partner to integrate AI into our support desk'), 'AI');
+  assert.equal(matchLob('Hiring a Machine Learning Engineer and an LLM Engineer'), 'AI');
+  assert.equal(matchLob('We want to build AI agents for customer support'), 'AI');
+  // RPA stays Process Automation.
+  assert.equal(matchLob('Looking for a UiPath RPA partner for process automation'), 'Process Automation');
 });

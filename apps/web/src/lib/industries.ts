@@ -9,7 +9,6 @@ export const INDUSTRY_OPTIONS = [
   { value: 'Food & Beverage Manufacturing', label: 'F&B Manufacturing', icon: '🍽️', priority: true, badge: 'bg-lime-100 text-lime-800' },
   { value: 'Financial Services', label: 'Financial Services', icon: '🏦', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Manufacturing', label: 'Manufacturing', icon: '🏭', priority: false, badge: 'bg-gray-100 text-gray-700' },
-  { value: 'Public Sector', label: 'Public Sector', icon: '🏛️', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Technology', label: 'Technology', icon: '💻', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Other', label: 'Other', icon: '•', priority: false, badge: 'bg-gray-50 text-gray-500' },
 ];

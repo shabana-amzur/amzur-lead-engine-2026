@@ -135,3 +135,24 @@ test('India is no longer a target region (removed 2026-12-01)', () => {
   assert.equal(usBuyer.ok, true);
   assert.equal(usBuyer.region, 'USA');
 });
+
+test('Public sector buyers are not leads (since 2026-12-01); enquiries are kept', () => {
+  const { publicSectorReason } = require('../src/lib/publicSector');
+  for (const name of ['City of San Carlos', 'Health and Social Care Professionals Council (CORU)', 'Manchester University NHS Foundation Trust', 'Department of Veterans Affairs']) {
+    assert.ok(publicSectorReason({ name }), name);
+  }
+  assert.ok(publicSectorReason({ name: 'Electricity Supply Board', tender: true }));
+  assert.ok(publicSectorReason({ name: 'Somewhere', linkedinIndustry: 'Government Administration' }));
+  for (const name of ['Radicle Health', 'Peregrine', 'Acme Creative Agency', 'Democracy Fund']) {
+    assert.equal(publicSectorReason({ name }), null, name);
+  }
+  assert.equal(publicSectorReason({ name: 'City of Springfield', leadType: 'inbound_form' }), null);
+});
+
+test('Public sector: government tender headlines are caught even when the name is a fragment', () => {
+  const { publicSectorReason } = require('../src/lib/publicSector');
+  assert.ok(publicSectorReason({ name: 'UP AI Stack', title: 'UP AI Stack Tender Plans One AI Platform for All Departments' }));
+  assert.ok(publicSectorReason({ name: 'Call', title: 'Call tenders for AI-powered digital market yards, Tummala tells officials' }));
+  // A company RFP is kept.
+  assert.equal(publicSectorReason({ name: 'Acme Foods', title: 'Acme Foods issues RFP for ERP implementation' }), null);
+});

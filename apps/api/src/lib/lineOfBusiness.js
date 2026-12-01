@@ -6,9 +6,11 @@
 const LOB_KEYWORDS = [
   ['ERP', /\b(netsuite|erp|sap|oracle financials|dynamics 365|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking)\b/gi],
   ['Legacy Modernization', /\b(mainframe|cobol|legacy|core banking|core system|ehr|emr|meditech|expanse|epic|cerner|oracle health|app modernization|application modernization)\b/gi],
-  // Process Automation covers AI work too (the lead brief's "AI/ML" capability):
-  // "Digital India Corporation seeks AI platform for citizen services".
-  ['Process Automation', /\b(rpa|uipath|automation anywhere|process automation|workflow automation|power automate|automation engineer|hyper ?automation|ai platform|artificial intelligence|machine learning|generative ai|gen ?ai|llms?|large language models?|ai agents?|agentic|chatbots?|ai[- ](powered|based|driven|enabled))\b/gi],
+  // AI Services: AI implementation, integration, automation and support
+  // ("Digital India Corporation seeks AI platform for citizen services").
+  ['AI', /\b(ai (implementation|integration|automation|support|solutions?|platform|agents?|consult\w*|development|strategy|adoption|use cases?|engineers?|models?)|artificial intelligence|machine learning|ml engineers?|generative ai|gen ?ai|llms?|large language models?|agentic|chatbots?|copilot|openai|chatgpt|rag|implement(ing)? ai|integrat(e|ing) ai|ai[- ](powered|based|driven|enabled|native))\b/gi],
+  // Process Automation: RPA / workflow automation (AI work is AI Services).
+  ['Process Automation', /\b(rpa|uipath|automation anywhere|process automation|workflow automation|power automate|automation engineer|hyper ?automation)\b/gi],
   ['Solution', /\b(devops|sre|site reliability|platform engineer|kubernetes|terraform|ci\/cd)\b/gi],
   ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|migration)\b/gi],
   ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation)\b/gi],
