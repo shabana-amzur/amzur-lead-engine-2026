@@ -4,6 +4,8 @@
 // The session token is the auth_token cookie every API call sends; the name and
 // picture are kept in localStorage for display. Components follow changes via
 // useMarketingUser().
+// Vercel setting (web project): NEXT_PUBLIC_GOOGLE_CLIENT_ID. It is built into
+// the page, so a changed value needs a new deploy of the web project.
 import { useEffect, useState } from 'react';
 import { authAPI, getToken, removeToken, setToken } from './api';
 

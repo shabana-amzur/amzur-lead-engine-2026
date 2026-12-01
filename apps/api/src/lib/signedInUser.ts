@@ -1,6 +1,9 @@
 // Who is signed in (Google sign-in, see routes/auth.ts POST /google), from the
 // request's "Authorization: Bearer <token>" header. Returns null when nobody is
 // signed in or the token is invalid / expired.
+// Vercel settings (API project): GOOGLE_CLIENT_ID and JWT_SECRET. Vercel only
+// applies changed settings on a new deploy, and skips projects whose folder
+// didn't change, so an empty commit does not redeploy (use Redeploy in Vercel).
 import jwt from 'jsonwebtoken';
 import { Request } from 'express';
 
