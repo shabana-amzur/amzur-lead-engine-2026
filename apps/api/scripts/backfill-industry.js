@@ -40,8 +40,10 @@ const HEALTH_SPLITS = ['Pharma & Life Sciences', 'Medical Devices & Diagnostics'
 const SPLIT_FROM = {
   Manufacturing: ['Food & Beverage Manufacturing'],
   'Retail & Consumer': ['Food & Beverage Manufacturing'],
-  Other: ['Food & Beverage Manufacturing', ...HEALTH_SPLITS],
+  Other: ['Food & Beverage Manufacturing', 'Insurance', ...HEALTH_SPLITS],
   Healthcare: HEALTH_SPLITS,
+  // Insurance became its own priority industry (2026-12-01).
+  'Financial Services': ['Insurance'],
 };
 
 async function main() {

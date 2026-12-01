@@ -107,6 +107,38 @@
       ]
     },
     {
+      "name": "Insurance",
+      "priority": true,
+      "keywords": [
+        "insurance",
+        "insurer",
+        "insurers",
+        "insurtech",
+        "insurance carrier",
+        "insurance company",
+        "insurance agency",
+        "insurance broker",
+        "underwriting",
+        "underwriter",
+        "claims processing",
+        "claims management",
+        "policyholder",
+        "policyholders",
+        "policy administration",
+        "reinsurance",
+        "property and casualty",
+        "p&c",
+        "life insurance",
+        "commercial insurance",
+        "specialty insurance",
+        "mga",
+        "managing general agent",
+        "actuarial",
+        "guidewire",
+        "duck creek"
+      ]
+    },
+    {
       "name": "Energy",
       "priority": true,
       "keywords": [
@@ -219,8 +251,6 @@
         "banking",
         "credit union",
         "fintech",
-        "insurance",
-        "insurer",
         "payments",
         "lending",
         "mortgage",

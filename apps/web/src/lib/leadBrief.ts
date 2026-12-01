@@ -197,6 +197,10 @@ const INDUSTRY_NOTES: Record<string, { angle: string; watch: string }> = {
     angle: 'Energy and utility buyers care about uptime, field operations and OT / IT boundaries. Frame the work around reliability and asset data.',
     watch: 'Regulated utilities often buy through formal procurement and approved-vendor lists.',
   },
+  Insurance: {
+    angle: 'Insurance buyers (carriers, MGAs, brokers, insurtechs) care about policy administration, claims and underwriting systems (often Guidewire or Duck Creek), data security and compliance. Lead with claims / process automation, legacy modernization and SOC 2-aware delivery.',
+    watch: 'Expect vendor-risk and security reviews (SOC 2, data residency); regulatory change and renewal seasons drive timing.',
+  },
   'Financial Services': {
     angle: 'Financial-services buyers prioritise risk, auditability and data security. Show controlled delivery, access management and audit trails.',
     watch: 'Vendor risk assessments (SOC 2, data residency) are usually required.',

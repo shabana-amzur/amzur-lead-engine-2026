@@ -404,10 +404,10 @@ export default function DashboardPage() {
     scrollToTable();
   };
 
-  const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant') => {
+  const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant' | 'verified') => {
     setActiveView(view);
     setFilters(NO_FILTERS);
-    if (view === 'dashboard' || view === 'older' || view === 'not-relevant') {
+    if (view === 'dashboard' || view === 'older' || view === 'not-relevant' || view === 'verified') {
       document.getElementById('dashboard-main')?.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       scrollToTable();
@@ -423,7 +423,9 @@ export default function DashboardPage() {
   const olderView = activeView === 'older';
   // "Not relevant" group: leads the team ticked as not relevant.
   const notRelevantView = activeView === 'not-relevant';
-  const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : null;
+  // "Verified" group: leads the team ticked as verified by marketing.
+  const verifiedView = activeView === 'verified';
+  const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : verifiedView ? 'verified' : null;
   // With a date range picked, the list covers the whole 30-day window, so leads
   // from the Older group (posted 20-30 days ago) show when they fall in the range.
   const dateRangeActive = filters.dateFrom !== 'all' || filters.dateTo !== 'all';
@@ -441,6 +443,7 @@ export default function DashboardPage() {
     { keepPreviousData: true }
   );
   const notRelevantCount: number = leadsData?.notRelevantCount ?? 0;
+  const verifiedCount: number = leadsData?.verifiedCount ?? 0;
   // The Older tab's count, from whichever list is loaded (both report it).
   const olderCount: number = leadsData?.olderCount ?? 0;
 
@@ -642,6 +645,15 @@ export default function DashboardPage() {
           </button>
           <button
             type="button"
+            onClick={() => selectView('verified')}
+            className={navItemClass(verifiedView)}
+            title="Leads ticked as verified by marketing"
+          >
+            <span className="flex items-center gap-2"><SidebarIcon name="check" className="w-4 h-4 text-green-600" /> Verified</span>
+            <span className="text-[10px] bg-green-100 text-green-800 px-2 py-0.5 rounded-full">{verifiedCount}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => selectView('not-relevant')}
             className={navItemClass(notRelevantView)}
             title="Leads ticked as not relevant. Untick one to move it back."
@@ -737,14 +749,16 @@ export default function DashboardPage() {
           {/* Header */}
           <div className="flex justify-between items-start mb-5">
             <div>
-              <h1 className="text-lg font-medium text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : 'Lead Discovery Dashboard'}</h1>
+              <h1 className="text-lg font-medium text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : 'Lead Discovery Dashboard'}</h1>
               <p className="text-sm text-gray-600 mt-0.5">
                 {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} ·{' '}
                 {olderView
                   ? `${totalLeads} leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
                   : notRelevantView
                     ? `${totalLeads} leads marked not relevant`
-                    : `${totalLeads} opportunities tracked`}
+                    : verifiedView
+                      ? `${totalLeads} leads verified by marketing`
+                      : `${totalLeads} opportunities tracked`}
               </p>
               {latestScan && (
                 <p className="text-xs text-gray-500 mt-1">
@@ -790,6 +804,16 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {verifiedView && (
+            <div className="mb-5 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
+              Leads the marketing team checked by hand and ticked as <span className="font-medium">Verified by marketing</span>, most
+              recently verified first, whatever their age. Untick one to remove it from this group.{' '}
+              <button type="button" onClick={() => selectView('dashboard')} className="font-medium text-blue-700 hover:text-blue-900">
+                ← Back to current leads
+              </button>
+            </div>
+          )}
+
           {notRelevantView && (
             <div className="mb-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
               Leads the team marked not relevant, most recent first. They are left out of every other list and count. Untick
@@ -801,7 +825,7 @@ export default function DashboardPage() {
           )}
 
           {/* Metrics: each number opens the leads it counts */}
-          <div className={`grid grid-cols-5 gap-3 mb-5 ${olderView || notRelevantView ? 'hidden' : ''}`}>
+          <div className={`grid grid-cols-5 gap-3 mb-5 ${olderView || notRelevantView || verifiedView ? 'hidden' : ''}`}>
             {[
               {
                 card: 'total',
@@ -841,7 +865,7 @@ export default function DashboardPage() {
 
           {/* How the total splits by signal type (the cards above show only two of
               the types; High Intent is a score, so it overlaps all of them). */}
-          {!olderView && !notRelevantView && totalLeads > 0 && (
+          {!olderView && !notRelevantView && !verifiedView && totalLeads > 0 && (
             <div className="-mt-3 mb-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-600">
               <span className="font-medium text-gray-700">{totalLeads} opportunities =</span>
               {SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: leads.filter((l: any) => signalType(l) === value).length }))
@@ -980,7 +1004,8 @@ export default function DashboardPage() {
                     </button>
                   </div>
                 )}
-                {filteredLeads.length > 0 && (
+                {/* Only with a date range picked: how that period's leads split by service and source. */}
+                {dateRangeActive && (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-b-lg border-t border-gray-100 bg-gray-50 px-4 py-2 text-xs text-gray-600">
                     <span className="font-medium text-gray-800">
                       {windowLabel} · {filteredLeads.length} {filteredLeads.length === 1 ? 'lead' : 'leads'}
@@ -1103,6 +1128,14 @@ export default function DashboardPage() {
                           </div>
                           {notRelevantView && notRelevantByLine(lead) && (
                             <div className="mt-0.5 text-[11px] text-red-700">Not relevant · {notRelevantByLine(lead)}</div>
+                          )}
+                          {verifiedView && lead.signals?.workflow?.verified && (
+                            <div className="mt-0.5 text-[11px] text-green-700">
+                              Verified{lead.signals.workflow.verifiedBy ? ` by ${lead.signals.workflow.verifiedBy}` : ''}
+                              {lead.signals.workflow.verifiedAt
+                                ? ` on ${new Date(lead.signals.workflow.verifiedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
+                                : ''}
+                            </div>
                           )}
                           {isLinkedInLead(lead) && (
                             <div className="text-[10px] text-blue-700 mt-0.5">in LinkedIn post · company unknown</div>

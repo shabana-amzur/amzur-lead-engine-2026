@@ -132,6 +132,26 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const matching = await prisma.lead.findMany({ where, orderBy: { leadScore: 'desc' } });
     const isNotRelevant = (lead: any) => lead.signals?.workflow?.status === 'not_relevant';
     const notRelevantCount = matching.filter(isNotRelevant).length;
+    // "Verified" group: leads the team ticked as verified by marketing (not also not relevant).
+    const isVerified = (lead: any) => lead.signals?.workflow?.verified === true && !isNotRelevant(lead);
+    const verifiedCount = matching.filter(isVerified).length;
+    if (req.query.view === 'verified') {
+      const verified = matching
+        .filter(isVerified)
+        .map(withChecks)
+        .sort(
+          (a: any, b: any) =>
+            new Date(b.signals?.workflow?.verifiedAt || 0).getTime() - new Date(a.signals?.workflow?.verifiedAt || 0).getTime()
+        );
+      return res.json({
+        leads: verified.slice((page - 1) * limit, page * limit),
+        view: 'verified',
+        verifiedCount,
+        notRelevantCount,
+        olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
+        pagination: { total: verified.length, page, limit, totalPages: Math.ceil(verified.length / limit) },
+      });
+    }
     // view=not_relevant: the "Not relevant" group, every lead the team marked not
     // relevant (whatever its age or region), most recently marked first.
     if (req.query.view === 'not_relevant') {
@@ -146,6 +166,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         leads: marked.slice((page - 1) * limit, page * limit),
         view: 'not_relevant',
         notRelevantCount,
+        verifiedCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
         olderCount: matching.filter(
           (lead: any) =>
@@ -199,6 +220,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       recentDays: includeOlder ? null : recentDays,
       view: olderView ? 'older' : 'current',
       notRelevantCount,
+      verifiedCount,
       olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
       // For the sidebar: leads in the Older tab (same region / closed-job rules).
       olderCount: matching.filter(

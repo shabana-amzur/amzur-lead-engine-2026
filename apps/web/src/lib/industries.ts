@@ -4,6 +4,7 @@ export const INDUSTRY_OPTIONS = [
   { value: 'Healthcare', label: 'Healthcare', icon: '🏥', priority: true, badge: 'bg-rose-100 text-rose-800' },
   { value: 'Pharma & Life Sciences', label: 'Pharma & Life Sciences', icon: '💊', priority: true, badge: 'bg-fuchsia-100 text-fuchsia-800' },
   { value: 'Medical Devices & Diagnostics', label: 'MedTech & Diagnostics', icon: '🩺', priority: true, badge: 'bg-pink-100 text-pink-800' },
+  { value: 'Insurance', label: 'Insurance', icon: '🛡️', priority: true, badge: 'bg-indigo-100 text-indigo-800' },
   { value: 'Energy', label: 'Energy', icon: '⚡', priority: true, badge: 'bg-yellow-100 text-yellow-800' },
   { value: 'Retail & Consumer', label: 'Retail', icon: '🛍️', priority: true, badge: 'bg-sky-100 text-sky-800' },
   { value: 'Food & Beverage Manufacturing', label: 'F&B Manufacturing', icon: '🍽️', priority: true, badge: 'bg-lime-100 text-lime-800' },

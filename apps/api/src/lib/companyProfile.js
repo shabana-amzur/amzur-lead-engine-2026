@@ -99,7 +99,8 @@ const INDUSTRY_HINTS = {
   'Pharma & Life Sciences': /pharma|biotech|therapeutic|life science|clinical|drug|biolog/i,
   'Medical Devices & Diagnostics': /medical|medtech|device|diagnostic|surgical|imaging/i,
   Energy: /energy|oil|gas|utilit|power|nuclear|renewable|solar|electric/i,
-  'Financial Services': /bank|financ|insurance|credit|payment|capital/i,
+  Insurance: /insur|underwrit|reinsur|claims/i,
+  'Financial Services': /bank|financ|credit|payment|capital/i,
   Manufacturing: /manufactur|industrial|aerospace|automotive/i,
   'Retail & Consumer': /retail|consumer|apparel|food|nutrition/i,
 };
