@@ -3,7 +3,7 @@
 // so it re-runs on every deploy and picks up rule changes. DRY_RUN=1 prints counts.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
-const { leadGeography } = require(path.join(__dirname, '..', 'src', 'lib', 'geography.js'));
+const { leadGeography, linkedInGeography } = require(path.join(__dirname, '..', 'src', 'lib', 'geography.js'));
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -16,12 +16,15 @@ async function main() {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
     // Inbound leads keep the visitor's own country.
     if (signals.leadType === 'inbound_form' && signals.geography && signals.geography !== 'Unknown') continue;
-    const geo = leadGeography({
-      requirement: signals.requirement,
-      profile: signals.company,
-      hq: lead.hq,
-      text: `${lead.companyName} ${signals.sourceTitle || ''} ${signals.searchContext || ''}`,
-    });
+    // LinkedIn posts: the author's profile location when known, else the post.
+    const geo = signals.leadType === 'linkedin_post' && signals.authorLocation
+      ? linkedInGeography({ author: signals.authorLocation, text: `${signals.sourceTitle || ''} ${signals.searchContext || ''}` })
+      : leadGeography({
+          requirement: signals.requirement,
+          profile: signals.company,
+          hq: lead.hq,
+          text: `${lead.companyName} ${signals.sourceTitle || ''} ${signals.searchContext || ''}`,
+        });
     counts[geo.region] = (counts[geo.region] || 0) + 1;
     if (signals.geography === geo.region && signals.location === geo.location) continue;
     changed++;

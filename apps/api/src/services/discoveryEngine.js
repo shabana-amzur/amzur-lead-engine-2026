@@ -11,7 +11,8 @@ import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
 import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent } from '../config/recency';
-import { classifyGeography, leadGeography, regionAllows } from '../lib/geography';
+import { classifyGeography, leadGeography, linkedInGeography, regionAllows } from '../lib/geography';
+import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
@@ -775,17 +776,23 @@ async function saveLinkedInLead(search, result, seenCompanies) {
   const postText = `${result.title || ''} ${post.body}`;
   const lob = search.lob === 'auto' ? inferLob(postText) : search.lob;
   const industry = classifyIndustry(postText);
-  const geo = classifyGeography({ text: postText });
-  if (geo.region === 'Other') {
-    console.log(`   ⏭️  Skipped LinkedIn post (outside target regions): ${url}`);
-    return false;
-  }
-  const allowed = regionAllows(geo.region, { lob, text: postText });
-  if (!allowed.ok) {
-    console.log(`   ⏭️  Skipped LinkedIn post (${allowed.reason}): ${url}`);
-    return false;
-  }
   const slug = linkedInSlug(url);
+  // Region: where the work is needed (places named in the post, free) and where
+  // the author is based (their LinkedIn profile). Either one outside the target
+  // regions rules the post out. The post is checked first so a post that fails
+  // on its own text costs no profile lookup.
+  const fromPost = linkedInGeography({ text: postText, lob });
+  if (!fromPost.ok) {
+    console.log(`   ⏭️  Skipped LinkedIn post (${fromPost.reason}): ${url}`);
+    return false;
+  }
+  const authorUrl = post.authorUrl || (slug ? `https://www.linkedin.com/in/${slug}/` : null);
+  const authorLocation = await findAuthorLocation(authorUrl);
+  const geo = linkedInGeography({ author: authorLocation, text: postText, lob });
+  if (!geo.ok) {
+    console.log(`   ⏭️  Skipped LinkedIn post (${geo.reason}): ${url}`);
+    return false;
+  }
   // An explicit request for a provider is a strong signal: score higher.
   const score = scoreLead(industry, 80, 90);
 
@@ -808,7 +815,8 @@ async function saveLinkedInLead(search, result, seenCompanies) {
           leadType: 'linkedin_post',
           dataSource: 'LinkedIn',
           author,
-          authorProfileUrl: post.authorUrl || (slug ? `https://www.linkedin.com/in/${slug}/` : null),
+          authorProfileUrl: authorUrl,
+          authorLocation,
           postedAt: postedAt ? postedAt.toISOString() : null,
           postedAtSource: postedAt ? 'LinkedIn post ID' : null,
           postedAtChecked: true,
@@ -833,10 +841,11 @@ async function saveLinkedInLead(search, result, seenCompanies) {
           requirementChecked: true,
           geography: geo.region,
           location: geo.location,
+          requirementRegion: geo.needRegion,
         },
       },
     });
-    console.log(`   ✅ LinkedIn lead: ${author} (${lob}, ${industry})`);
+    console.log(`   ✅ LinkedIn lead: ${author} (${lob}, ${industry}, ${geo.region}${geo.location ? `: ${geo.location}` : ''})`);
     return true;
   } catch (error) {
     console.error(`   ❌ Error saving LinkedIn lead:`, error.message);
