@@ -239,6 +239,32 @@ const SEARCHES = [
     lob: 'Application Development',
     intent: 'Looking on LinkedIn for a team to build a product',
   },
+  // The general search above fills its 10 results with older posts, so new
+  // ones (e.g. "Looking for a Professional Software Development Company!")
+  // need narrower searches of their own.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for a software development company" OR "looking for a professional software" OR "looking for a development company" OR "looking for a software company" OR "need a software development company" OR "seeking a software development company")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Asked on LinkedIn for a software development company',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking for a reliable" OR "looking for an experienced" OR "looking for a professional") ("software development company" OR "development company" OR "technology partner" OR "development partner")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Looking on LinkedIn to connect with a development company',
+    // Google's past-week window surfaces new posts this search misses over a month.
+    recentDays: 7,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for a technology partner" OR "looking for a tech partner" OR "seeking a technology partner" OR "need a technology partner" OR "looking for a software partner")' + LINKEDIN_EXCLUDE,
+    lob: 'auto',
+    intent: 'Asked on LinkedIn for a technology partner',
+  },
   {
     kind: 'linkedin',
     depth: 'basic',
@@ -714,7 +740,7 @@ async function fetchForSearch(search) {
     return [];
   }
   return search.kind === 'linkedin'
-    ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: LINKEDIN_RECENT_DAYS, prefer: 'serper' })
+    ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'serper' })
     : searchWithTavily(search.query, search.depth);
 }
 
@@ -1166,12 +1192,13 @@ export async function recheckLinkedInPosts(limit = 40) {
 /**
  * @param {{ mode?: 'full' | 'linkedin', only?: string[] | null }} [options] 'linkedin'
  * runs only the LinkedIn searches (the afternoon refresh) and skips the paid
- * follow-ups; `only` runs just the given search kinds (manual runs and tests).
+ * follow-ups; `only` runs just the given search kinds or search intents
+ * (manual runs and tests, e.g. ['tender'] or one search's intent).
  */
 export async function discoverLeads({ mode = 'full', only = null } = {}) {
   // `only`: a list of search kinds to run (manual runs and tests, e.g. ['tender']).
   const activeSearches = only
-    ? SEARCHES.filter((s) => only.includes(s.kind || 'web'))
+    ? SEARCHES.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
     : mode === 'linkedin'
       ? SEARCHES.filter((s) => s.kind === 'linkedin')
       : SEARCHES;
