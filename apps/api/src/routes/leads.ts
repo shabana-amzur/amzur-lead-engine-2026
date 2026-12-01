@@ -754,11 +754,21 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
       if (body.status === 'not_relevant' && !String(body.notRelevantReason || '').trim()) {
         return res.status(400).json({ error: 'Say why the lead is not relevant' });
       }
+      // Marking a lead not relevant (or moving it back) needs Google sign-in,
+      // so the lead records who did it.
+      const notRelevantChange = body.status !== workflow.status && (body.status === 'not_relevant' || workflow.status === 'not_relevant');
+      if (notRelevantChange && !viewer) return res.status(401).json({ error: 'Sign in with Google to mark leads not relevant.' });
+      const who = viewer ? viewer.name || viewer.email : null;
       if (body.status !== workflow.status) {
-        entries.push(['status', `Status: ${workflow.status.replace('_', ' ')} → ${body.status.replace('_', ' ')}${body.status === 'not_relevant' ? ` (${String(body.notRelevantReason).trim()})` : ''}`]);
+        entries.push(['status', `Status: ${workflow.status.replace('_', ' ')} → ${body.status.replace('_', ' ')}${body.status === 'not_relevant' ? ` (${String(body.notRelevantReason).trim()})` : ''}${who ? ` by ${who}` : ''}`]);
       }
       workflow.status = body.status;
       workflow.notRelevantReason = body.status === 'not_relevant' ? String(body.notRelevantReason).trim() : null;
+      if (notRelevantChange) {
+        workflow.notRelevantBy = body.status === 'not_relevant' ? who : null;
+        workflow.notRelevantByEmail = body.status === 'not_relevant' ? viewer?.email || null : null;
+        workflow.notRelevantAt = body.status === 'not_relevant' ? new Date().toISOString() : null;
+      }
     }
     // "Verified by marketing": the team checked the lead by hand (dashboard
     // checkbox). Needs Google sign-in, so it records who verified it.

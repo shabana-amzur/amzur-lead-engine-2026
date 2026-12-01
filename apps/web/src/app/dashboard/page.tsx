@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import GoogleSignIn from '@/components/GoogleSignIn';
-import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
+import NotRelevantCheckbox, { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
@@ -1066,6 +1066,9 @@ export default function DashboardPage() {
                               </span>
                             )}
                           </div>
+                          {notRelevantView && notRelevantByLine(lead) && (
+                            <div className="mt-0.5 text-[11px] text-red-700">Not relevant · {notRelevantByLine(lead)}</div>
+                          )}
                           {isLinkedInLead(lead) && (
                             <div className="text-[10px] text-blue-700 mt-0.5">in LinkedIn post · company unknown</div>
                           )}
