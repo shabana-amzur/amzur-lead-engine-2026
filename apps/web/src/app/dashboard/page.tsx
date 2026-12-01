@@ -9,7 +9,6 @@ import { ICP_OPTIONS, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStat
 import { REGION_OPTIONS, leadRegion, regionLabel } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
-import AddLinkedInPost from '@/components/AddLinkedInPost';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
@@ -208,7 +207,6 @@ export default function DashboardPage() {
   // the saved leads. Existing leads show immediately either way.
   const [checking, setChecking] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [addingPost, setAddingPost] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [refreshMessage, setRefreshMessage] = useState('');
   const checkingRef = useRef(false);
@@ -468,17 +466,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {addingPost && (
-        <AddLinkedInPost
-          onClose={() => setAddingPost(false)}
-          onSaved={async (leadId) => {
-            setAddingPost(false);
-            await refreshLeads();
-            router.push(`/dashboard/leads/${leadId}`);
-          }}
-        />
-      )}
-
       {/* Main Content */}
       <div id="dashboard-main" className="flex-1 overflow-y-auto">
         <div className="p-6">
@@ -502,24 +489,14 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="flex flex-col items-end gap-1">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAddingPost(true)}
-                  className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-md bg-white hover:bg-gray-50 flex items-center gap-2"
-                >
-                  <span aria-hidden className="text-base leading-none">+</span>
-                  Add LinkedIn post
-                </button>
-                <button
-                  onClick={() => checkForNewLeads(true)}
-                  disabled={checking}
-                  className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-md bg-white hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait flex items-center gap-2"
-                >
-                  <SidebarIcon name="refresh" className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
-                  {checking ? 'Checking…' : 'Refresh Results'}
-                </button>
-              </div>
+              <button
+                onClick={() => checkForNewLeads(true)}
+                disabled={checking}
+                className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-md bg-white hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait flex items-center gap-2"
+              >
+                <SidebarIcon name="refresh" className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
+                {checking ? 'Checking…' : 'Refresh Results'}
+              </button>
               {refreshMessage && (
                 <span className="text-xs text-gray-500">{refreshMessage}</span>
               )}

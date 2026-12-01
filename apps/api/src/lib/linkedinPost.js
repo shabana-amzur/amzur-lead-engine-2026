@@ -141,8 +141,13 @@ function requirementFromPost(post) {
   };
 }
 
-// The post's activity id, e.g. ...-activity-7525414761174355968-cI7 -> 7525414761174355968.
-const activityId = (url) => (String(url || '').match(/activity[-:](\d{15,25})/) || [])[1] || null;
+// The post's id and kind, e.g. ...-activity-7525414761174355968-cI7 -> activity
+// 7525414761174355968. Links shared from LinkedIn's "Copy link to post" can be
+// share-... or ugcPost-... instead, and the embed address needs the same kind.
+function postUrn(url) {
+  const match = String(url || '').match(/(activity|share|ugcPost)[-:](\d{15,25})/);
+  return match ? `urn:li:${match[1]}:${match[2]}` : null;
+}
 
 /**
  * Whether LinkedIn says the post is gone, from its public embed address:
@@ -152,10 +157,10 @@ const activityId = (url) => (String(url || '').match(/activity[-:](\d{15,25})/) 
  * @returns {Promise<boolean|null>} true deleted, false live, null couldn't tell
  */
 async function postDeletedPerEmbed(url) {
-  const id = activityId(url);
-  if (!id) return null;
+  const urn = postUrn(url);
+  if (!urn) return null;
   try {
-    const response = await axios.get(`https://www.linkedin.com/embed/feed/update/urn:li:activity:${id}`, {
+    const response = await axios.get(`https://www.linkedin.com/embed/feed/update/${urn}`, {
       timeout: TIMEOUT_MS,
       headers: HEADERS,
       responseType: 'text',

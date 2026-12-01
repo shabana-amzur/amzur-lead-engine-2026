@@ -876,9 +876,9 @@ function linkedInLeadData({ author, authorUrl, authorLocation, url, post, requir
   };
 }
 
-// Posted date from a post link's activity id (…-activity-123… or …activity:123…).
+// Posted date from a post link's id (…-activity-123…, …-share-123…, …ugcPost:123…).
 function postDateFromLink(url) {
-  const match = String(url || '').match(/activity[-:](\d{19})/);
+  const match = String(url || '').match(/(?:activity|share|ugcPost)[-:](\d{19})/);
   return match ? linkedInPostDate(`activity-${match[1]}`) : null;
 }
 
@@ -894,8 +894,19 @@ function postDateFromLink(url) {
  * @returns {Promise<{ status: 'saved', lead: object } | { status: 'rejected', reason: string }
  *   | { status: 'duplicate', leadId: string, name: string } | { status: 'invalid', error: string }>}
  */
+// lnkd.in short links (LinkedIn's share links) -> the linkedin.com address they point to.
+async function expandShortLink(url) {
+  if (!/^https?:\/\/lnkd\.in\//i.test(url)) return url;
+  try {
+    const response = await axios.get(url, { maxRedirects: 0, timeout: 10000, validateStatus: () => true, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    return response.headers.location || url;
+  } catch {
+    return url;
+  }
+}
+
 export async function addLinkedInPostByHand({ url = '', text = '', author: authorName = '', postedAt: postedAtInput = '', lob: lobInput = '', force = false } = {}) {
-  const link = String(url).trim().replace(/\?.*$/, '');
+  const link = (await expandShortLink(String(url).trim())).replace(/[?#].*$/, '');
   const pasted = String(text).trim();
   const isPost = /linkedin\.com\/(posts|feed\/update)\//i.test(link);
   const isProfile = /linkedin\.com\/in\//i.test(link);

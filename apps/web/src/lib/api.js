@@ -111,20 +111,6 @@ export const leadsAPI = {
     fetchAPI(`/api/leads/${id}/workflow`, { method: 'PATCH', body: JSON.stringify(changes) }),
 
   teamMembers: async () => fetchAPI('/api/leads/team/members'),
-
-  // Add a LinkedIn post found by hand. Doesn't throw on a refused post: returns
-  // { ok, status, ...body } so the form can offer "Save anyway" (422, canForce)
-  // or open the existing lead (409, leadId).
-  addLinkedInPost: async (data) => {
-    const token = getToken();
-    const response = await fetch(`${API_URL}/api/leads/linkedin-post`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify(data),
-    });
-    const body = await response.json().catch(() => ({ error: 'Request failed' }));
-    return { ok: response.ok, status: response.status, ...body };
-  },
 };
 
 // Apollo contacts for a lead. Search is free; reveal and company lookup use

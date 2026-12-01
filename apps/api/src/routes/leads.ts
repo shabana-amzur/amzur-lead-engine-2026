@@ -1,7 +1,6 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/prisma';
 import { AuthRequest, authenticateToken } from '../middleware/auth';
-import { addLinkedInPostByHand } from '../services/discoveryEngine.js';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent, ageInDays } = require('../config/recency');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -230,23 +229,6 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Error creating lead:', error);
     res.status(500).json({ error: 'Failed to create lead' });
-  }
-});
-
-// Add a LinkedIn post found by hand (dashboard "Add LinkedIn post"). Runs the
-// scanner's checks; a failed check comes back as 422 for the person to
-// confirm, then force: true saves it anyway.
-router.post('/linkedin-post', authenticateToken, async (req: AuthRequest, res: Response) => {
-  try {
-    const { url, text, author, postedAt, lob, force } = req.body || {};
-    const result: any = await addLinkedInPostByHand({ url, text, author, postedAt, lob, force: force === true });
-    if (result.status === 'saved') return res.status(201).json({ lead: result.lead });
-    if (result.status === 'duplicate') return res.status(409).json({ error: `${result.name} is already a lead.`, leadId: result.leadId });
-    if (result.status === 'rejected') return res.status(422).json({ error: result.reason, canForce: true });
-    return res.status(400).json({ error: result.error });
-  } catch (error) {
-    console.error('Error adding LinkedIn post:', error);
-    res.status(500).json({ error: 'Failed to add the LinkedIn post' });
   }
 });
 
