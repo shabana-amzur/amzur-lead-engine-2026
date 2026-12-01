@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import prisma from '../lib/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
+import { signedInUser } from '../lib/signedInUser';
 import { Response } from 'express';
 
 const router = Router();
@@ -18,6 +19,10 @@ const ALLOW_EXTRA_SCANS = process.env.ALLOW_EXTRA_SCANS === 'true';
 const LINKEDIN_REFRESH_HOURS = Math.max(1, parseInt(process.env.LINKEDIN_REFRESH_HOURS || '3', 10) || 3);
 // A scan that started this recently and hasn't completed is assumed to still be running.
 const IN_PROGRESS_WINDOW_MINUTES = 5;
+// "Refresh results" (a manual scan) always runs a full scan, outside the daily
+// limit, for anyone signed in with Google; a short gap between manual scans
+// stops double clicks from spending search credits twice.
+const MANUAL_SCAN_GAP_MINUTES = Math.max(0, parseInt(process.env.MANUAL_SCAN_GAP_MINUTES || '10', 10) || 0);
 
 // Calendar day (YYYY-MM-DD) of a moment in the scan timezone.
 const scanDay = (date: Date) =>
@@ -88,22 +93,50 @@ router.post('/run', authenticateToken, async (req: AuthRequest, res: Response) =
   }
 });
 
-// Dashboard refresh: the first visit of the day scans; after that it only
-// reports today's scan. Public route (the dashboard has no login).
+// Dashboard refresh. On page load (no `force`) the first visit of the day
+// scans and later visits only report the last scan (daily limit above). The
+// "Refresh results" button sends `force: true`: a full scan of every source
+// runs now, whatever the daily limit, when the person is signed in with
+// Google (scans spend paid search credits, and the dashboard is public).
 router.post('/refresh', async (req, res: Response) => {
   try {
-    const gate = await dailyScanGate();
-    if (!gate.allowed) return res.json(skippedResponse(gate));
+    const manual = req.body && req.body.force === true;
+    let mode: 'full' | 'linkedin';
+    let startedBy: string | null = null;
+    if (manual) {
+      const user = signedInUser(req);
+      if (!user) return res.json({ status: 'sign_in_required', newLeadsFound: 0 });
+      const latest = await prisma.scanRun.findFirst({ orderBy: { startedAt: 'desc' } });
+      const minutesSince = latest ? (Date.now() - new Date(latest.startedAt).getTime()) / 60000 : Infinity;
+      if (latest && !latest.completedAt && minutesSince < IN_PROGRESS_WINDOW_MINUTES) {
+        return res.json({ status: 'in_progress', newLeadsFound: 0, lastScanAt: latest.startedAt });
+      }
+      if (latest && minutesSince < MANUAL_SCAN_GAP_MINUTES) {
+        return res.json({
+          status: 'too_soon',
+          newLeadsFound: 0,
+          lastScanAt: latest.startedAt,
+          retryInMinutes: Math.max(1, Math.ceil(MANUAL_SCAN_GAP_MINUTES - minutesSince)),
+        });
+      }
+      mode = 'full';
+      startedBy = user.name || user.email;
+    } else {
+      const gate = await dailyScanGate();
+      if (!gate.allowed) return res.json(skippedResponse(gate));
+      mode = gate.mode;
+    }
 
-    console.log(`🔄 Lead discovery (${gate.mode === 'linkedin' ? 'LinkedIn refresh' : 'daily scan'})`);
+    console.log(`🔄 Lead discovery (${manual ? `manual full scan by ${startedBy}` : mode === 'linkedin' ? 'LinkedIn refresh' : 'daily scan'})`);
     const { discoverLeads } = await import('../services/discoveryEngine.js');
-    const summary = await discoverLeads({ mode: gate.mode });
+    const summary = await discoverLeads({ mode, startedBy });
     if (summary.searchUnavailable) {
       return res.json({ status: 'search_unavailable', newLeadsFound: 0, error: summary.searchUnavailable, summary });
     }
     res.json({
       status: 'completed',
-      mode: gate.mode,
+      mode,
+      manual,
       newLeadsFound: summary.newLeadsFound,
       webSearchUnavailable: summary.webSearchUnavailable || null,
       summary,

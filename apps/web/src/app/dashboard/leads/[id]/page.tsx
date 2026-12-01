@@ -530,6 +530,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <span className="text-gray-600">
                   <span className="text-gray-400">Amzur fit:</span>{' '}
                   <span className="font-medium text-gray-900">{lead.recommendedService || lobLabel(lead.lob)}</span>
+                  {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                    <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
+                  )}
                 </span>
                 {sourceUrl && (
                   <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800">

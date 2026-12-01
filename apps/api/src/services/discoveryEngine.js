@@ -70,6 +70,34 @@ const SEARCHES = [
     intent: 'Hiring for NetSuite / ERP',
   },
   {
+    // NetSuite development / integration roles (SuiteApp, integration, customization).
+    query: 'site:greenhouse.io OR site:lever.co "SuiteScript" OR "NetSuite Integration" OR "NetSuite Technical Consultant" OR "NetSuite Engineer"',
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Hiring for NetSuite development / integration',
+  },
+  {
+    // Managed Testing Services: companies hiring QA / test automation.
+    query: 'site:greenhouse.io OR site:lever.co "QA Automation Engineer" OR "SDET" OR "Test Automation Engineer" OR "QA Lead"',
+    lob: 'Cloud',
+    service: 'Cloud & Managed Services',
+    intent: 'Hiring for QA / test automation',
+  },
+  {
+    // Computer vision / ML: companies building them.
+    query: 'site:greenhouse.io OR site:lever.co "Computer Vision Engineer" OR "MLOps Engineer" OR "Deep Learning Engineer"',
+    lob: 'AI',
+    service: 'AI Services',
+    intent: 'Hiring for computer vision / ML',
+  },
+  {
+    // An ERP project under way: implementation / migration roles.
+    query: 'site:greenhouse.io OR site:lever.co "ERP Implementation" OR "NetSuite Implementation" OR "ERP Project Manager" OR "NetSuite WMS" OR "QuickBooks to NetSuite"',
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Hiring for an ERP / NetSuite implementation',
+  },
+  {
     query: 'site:greenhouse.io OR site:lever.co "Senior Software Engineer" OR "Full Stack Engineer" OR "Mobile Engineer" new product',
     lob: 'Application Development',
     service: 'Application Development',
@@ -186,7 +214,7 @@ const SEARCHES = [
     intent: 'Energy company hiring for technology',
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co retail OR retailer OR "e-commerce" OR omnichannel "NetSuite" OR "Shopify" OR "ERP" OR "Software Engineer" OR "Data Engineer"',
+    query: 'site:greenhouse.io OR site:lever.co retail OR retailer OR "e-commerce" OR omnichannel "NetSuite" OR "ERP" OR "Software Engineer" OR "Data Engineer"',
     lob: 'auto',
     requireIndustry: 'Retail & Consumer',
     intent: 'Retailer hiring for technology',
@@ -250,6 +278,70 @@ const SEARCHES = [
     lob: 'ERP',
     intent: 'Choosing an ERP and asking on LinkedIn',
   },
+  // amzur.com services without their own search yet (2026-12-02): MVP /
+  // product engineering, cloud-native / AWS / cloud migration, computer vision
+  // and ML, managed infrastructure (MSP), managed testing (QA), and NetSuite
+  // integration / data migration / customization / support / SuiteApps.
+  // Once a day: niche asks are rarely posted.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("build our MVP" OR "MVP development" OR "build an MVP" OR "product engineering partner" OR "development partner for our SaaS")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Asked on LinkedIn for MVP / product engineering',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("AWS partner" OR "AWS consultant" OR "cloud migration partner" OR "migrate to AWS" OR "migrate to Azure" OR "cloud-native" OR serverless)' + LINKEDIN_EXCLUDE,
+    lob: 'Cloud',
+    intent: 'Asked on LinkedIn for AWS / cloud migration / cloud-native help',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("managed service provider" OR "managed IT" OR "IT support partner" OR "QA partner" OR "testing partner" OR "QA outsourcing" OR "test automation partner")' + LINKEDIN_EXCLUDE,
+    lob: 'Cloud',
+    intent: 'Asked on LinkedIn for managed IT / QA testing services',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("computer vision" OR "machine learning" OR "deep learning" OR "AI consultant" OR "AI strategy") (partner OR company OR consultant OR team)' + LINKEDIN_EXCLUDE,
+    lob: 'AI',
+    intent: 'Asked on LinkedIn for computer vision / ML / AI strategy help',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") ("NetSuite integration" OR "NetSuite data migration" OR "NetSuite developer" OR SuiteScript OR SuiteApp OR "NetSuite support partner")' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Asked on LinkedIn for NetSuite integration / migration / development',
+    dailyOnly: true,
+  },
+  // In ERP buyers' own words (2026 MQL sheet): companies outgrowing
+  // QuickBooks / Tally / Zoho / spreadsheets, and NetSuite users who need
+  // help (WMS, AP automation, OneWorld, approvals, reports).
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("outgrown QuickBooks" OR "outgrowing QuickBooks" OR "moving off QuickBooks" OR "replace QuickBooks" OR "migrating from QuickBooks" OR "moving from Tally" OR "replace Zoho Books" OR "outgrown spreadsheets") (ERP OR NetSuite)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    intent: 'Outgrowing QuickBooks / Tally / spreadsheets and looking at ERP',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") NetSuite (WMS OR warehouse OR "AP automation" OR "3-way match" OR OneWorld OR "approval workflow" OR "custom report" OR consultant OR customization)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'NetSuite user asking on LinkedIn for NetSuite help',
+  },
   // Africa (NetSuite ERP only; tier 1 countries). Few such posts are indexed,
   // so these run once a day with the full scan, not every 3 hours (dailyOnly).
   {
@@ -266,6 +358,16 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Egypt OR Cairo) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP OR Sage OR Odoo)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for an ERP / NetSuite partner in Kenya / Egypt',
+    dailyOnly: true,
+  },
+  {
+    // East Africa's own ERP needs (2026 MQL sheet): eTIMS / KRA e-invoicing,
+    // M-Pesa reconciliation, multi-country (Kenya, Uganda, Tanzania).
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Uganda OR Tanzania) (eTIMS OR "KRA integration" OR "M-Pesa reconciliation" OR "outgrown QuickBooks" OR "replace Tally") (ERP OR NetSuite OR system OR software)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    intent: 'East African company with eTIMS / M-Pesa / ERP needs',
     dailyOnly: true,
   },
   {
@@ -1414,7 +1516,7 @@ export async function discoverFundedLeads(seenCompanies) {
         lob,
         revenue: profile?.revenue ?? null,
         employees: profile?.employees ?? null,
-        signals: { company: profile, sourceTitle: item.title, searchContext: item.title },
+        signals: { company: profile, sourceTitle: item.title, searchContext: item.title, geography: geo.region },
       });
       if (icp.status === 'outside') {
         console.log(`   ⏭️  Skipped: ${name} (outside ICP: ${icp.summary})`);
@@ -1508,7 +1610,11 @@ export async function discoverFundedLeads(seenCompanies) {
   return stats;
 }
 
-export async function discoverLeads({ mode = 'full', only = null } = {}) {
+/**
+ * @param {{ mode?: string, only?: string[] | null, startedBy?: string | null }} [options]
+ *   startedBy: who started a manual scan ("Refresh results"), kept on the scan run.
+ */
+export async function discoverLeads({ mode = 'full', only = null, startedBy = null } = {}) {
   // `only`: a list of search kinds to run (manual runs and tests, e.g. ['tender']).
   const activeSearches = only
     ? SEARCHES.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
@@ -1743,7 +1849,12 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
           lob,
           revenue: profile?.revenue ?? null,
           employees: profile?.employees ?? null,
-          signals: { company: profile, sourceTitle: result.title, searchContext: result.content },
+          signals: {
+            company: profile,
+            sourceTitle: result.title,
+            searchContext: result.content,
+            geography: leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` }).region,
+          },
         });
         if (icp.status === 'outside') {
           console.log(`   ⏭️  Skipped: ${companyName} (outside ICP: ${icp.summary})`);
@@ -1889,7 +2000,7 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
       companiesScanned: totalCompaniesScanned,
       newLeadsFound,
       // The scan's mode is recorded so the daily limits can tell scans apart.
-      sources: { ...sourcesBreakdown, __mode: mode },
+      sources: { ...sourcesBreakdown, __mode: mode, ...(startedBy ? { __startedBy: startedBy } : {}) },
     },
   });
 

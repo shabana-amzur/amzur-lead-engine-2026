@@ -47,3 +47,14 @@ test('Manufacturing is a priority industry covering food & beverage and other pl
   assert.equal(classify('Packaging plant rolls out MES on the shop floor'), 'Manufacturing');
   assert.equal(classify('Auto parts supplier modernizes its plant floor systems'), 'Manufacturing');
 });
+
+// Distribution & Wholesale (2026 MQL sheet: electrical, building-materials,
+// medical-supplies and fresh-produce distributors enquired about NetSuite).
+test('Distribution & Wholesale is a priority industry for distributors and wholesalers', () => {
+  assert.equal(industries.industries.find((i) => i.name === 'Distribution & Wholesale').priority, true);
+  assert.equal(classify('Kenyan electrical distributor supplying lighting and cables through a dealer network'), 'Distribution & Wholesale');
+  assert.equal(classify('Wholesaler of kitchen and bath products, building materials supplier in Florida'), 'Distribution & Wholesale');
+  assert.equal(classify('Fresh produce importer and distributor needs unit conversion and route sales'), 'Distribution & Wholesale');
+  // Makers stay Manufacturing.
+  assert.equal(classify('Steel roofing manufacturer with a factory and production line'), 'Manufacturing');
+});

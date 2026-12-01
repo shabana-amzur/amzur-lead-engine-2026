@@ -14,6 +14,12 @@ const GOVERNMENT_TEXT = /\b(government|govt|ministry|minister|officials|departme
 // LinkedIn industries of public bodies.
 const GOVERNMENT_INDUSTRY = /\b(government administration|government relations|public policy|public safety|armed forces|law enforcement|legislative offices|executive offices|international affairs|military)\b/i;
 
+// Churches, religious bodies and non-profits (2026 MQL sheet: Parklands
+// Baptist Church, ACK Diocese of Nakuru): not Amzur buyers.
+const NON_PROFIT_NAME =
+  /\b(church|churches|diocese|parish|cathedral|mosque|synagogue|ministries|baptist|anglican|catholic|methodist|presbyterian|pentecostal|lutheran|evangelical|religious|non-?profit|charity|charitable trust)\b/i;
+const NON_PROFIT_INDUSTRY = /\b(religious institutions|non-?profit organi[sz]ations|civic (and|&) social organi[sz]ations|philanthropic fundraising services|philanthropy)\b/i;
+
 /**
  * @param {{ name?: string, industry?: string|null, linkedinIndustry?: string|null, tender?: boolean, leadType?: string }} lead
  * @returns {string|null} why the lead is public sector, or null
@@ -24,6 +30,7 @@ function publicSectorReason({ name = '', industry = null, linkedinIndustry = nul
   if (industry === 'Public Sector') return 'public sector';
   if (LARGE_PUBLIC_BODY.test(name) || PUBLIC_NAME.test(name) || PUBLIC_EXTRA.test(name)) return 'public body';
   if (GOVERNMENT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'government';
+  if (NON_PROFIT_NAME.test(name) || NON_PROFIT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'church / non-profit';
   if (leadType !== 'linkedin_post' && PROCUREMENT.test(title) && GOVERNMENT_TEXT.test(title)) return 'government tender';
   return null;
 }
@@ -41,4 +48,4 @@ function leadPublicSectorReason(lead) {
   });
 }
 
-module.exports = { publicSectorReason, leadPublicSectorReason };
+module.exports = { publicSectorReason, leadPublicSectorReason, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };

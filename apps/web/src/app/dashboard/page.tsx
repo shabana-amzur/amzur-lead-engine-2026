@@ -343,6 +343,7 @@ const SIDEBAR_SHORT: Record<string, string> = {
   'Extended Team (Offshore)': 'Extended Team',
   'Pharma & Life Sciences': 'Pharma & Life Sci.',
   'MedTech & Diagnostics': 'MedTech',
+  'Distribution & Wholesale': 'Distribution',
 };
 
 // Signal-type colours for the opportunities bar: fixed slot per type, in
@@ -508,7 +509,7 @@ export default function DashboardPage() {
     if (checkingRef.current) return;
     checkingRef.current = true;
     setChecking(true);
-    setRefreshMessage(force ? 'Checking for new leads…' : 'Loading leads…');
+    setRefreshMessage(force ? 'Scanning every source for new leads. This takes a few minutes…' : 'Loading leads…');
 
     try {
       const result = await scanAPI.refresh({ force });
@@ -531,6 +532,10 @@ export default function DashboardPage() {
             ? 'Lead search is paused: the Tavily search account has reached its usage limit. Showing existing leads.'
             : 'Lead search is unavailable right now. Showing existing leads.'
         );
+      } else if (result.status === 'sign_in_required') {
+        setRefreshMessage('Sign in with Google to run a new scan. Showing the latest leads.');
+      } else if (result.status === 'too_soon') {
+        setRefreshMessage(`A scan just ran. You can run another in ${result.retryInMinutes} min.`);
       } else if (result.status === 'in_progress') {
         setRefreshMessage('A scan is already running; results will appear shortly.');
       }
@@ -624,6 +629,7 @@ export default function DashboardPage() {
       lead.companyName,
       lead.intentSignal,
       lead.recommendedService,
+      lead.websiteService?.name,
       lead.industry,
       lead.lob,
       lead.hq,
@@ -853,7 +859,7 @@ export default function DashboardPage() {
                   className="px-4 py-2 text-sm font-medium text-white rounded-md bg-[#2f0a4d] hover:bg-[#45136e] disabled:opacity-60 disabled:cursor-wait flex items-center gap-2 shadow-sm"
                 >
                   <SidebarIcon name="refresh" className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
-                  {checking ? 'Checking…' : 'Refresh results'}
+                  {checking ? 'Scanning…' : 'Refresh results'}
                 </button>
               </div>
               {refreshMessage && <span className="text-xs text-gray-500">{refreshMessage}</span>}
@@ -1277,7 +1283,14 @@ export default function DashboardPage() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-600">{lead.recommendedService || '-'}</td>
+                        <td className="px-4 py-3 text-xs text-gray-600">
+                          {lead.recommendedService || '-'}
+                          {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                            <div className="mt-0.5 text-[11px] text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
+                              {lead.websiteService.name}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full text-xs font-medium font-mono ${getScoreClass(lead.leadScore)}`}>
                             {lead.leadScore}

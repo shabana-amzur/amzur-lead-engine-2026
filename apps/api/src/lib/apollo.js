@@ -45,7 +45,8 @@ const ICP_TITLES = {
   // Cloud & Managed Services: IT operations / infrastructure / QA leaders, CTO, CEO / COO at smaller firms.
   Cloud: ['CIO', 'IT Director', 'Head of IT', 'VP IT Operations', 'VP Infrastructure', 'Head of Infrastructure', 'CTO', 'Head of Engineering', 'Head of QA', 'COO'],
   // NetSuite ERP buyers are finance leaders (ICP sheet), with the CEO / MD approving.
-  ERP: ['CFO', 'Chief Financial Officer', 'VP Finance', 'Finance Director', 'Controller', 'CEO', 'Managing Director', 'COO', 'NetSuite Administrator', 'IT Manager'],
+  // 2026 MQL sheet: procurement and IT administrators enquire too.
+  ERP: ['CFO', 'Chief Financial Officer', 'VP Finance', 'Finance Director', 'Controller', 'Finance Manager', 'CEO', 'Managing Director', 'COO', 'Procurement Manager', 'Head of Procurement', 'NetSuite Administrator', 'IT Manager', 'IT Administrator'],
   // Solutions / Software (ICP sheet): technology, engineering and product leaders; CEO / Founder at smaller companies.
   Solution: ['CTO', 'Chief Technology Officer', 'CIO', 'VP Engineering', 'Director of Engineering', 'VP of IT', 'Head of Product', 'CEO', 'Founder'],
   'Application Development': ['CTO', 'Chief Technology Officer', 'VP Engineering', 'Director of Engineering', 'Head of Product', 'VP Product', 'CIO', 'CEO', 'Founder'],
@@ -76,7 +77,9 @@ function icpRank(title, lob) {
   if (lob === 'ERP') {
     if (/\b(cfo|chief financial officer)\b/.test(t)) return 4;
     if (/\b(vp|vice president|svp|evp|head|director)\b,?\s*(of\s+)?finance\b|\bfinance director\b/.test(t)) return 3;
-    if (/\b(financial controller|controller|netsuite (admin|administrator))\b/.test(t)) return 2;
+    if (/\b(financial controller|controller|finance manager|netsuite (admin|administrator))\b/.test(t)) return 2;
+    if (/\b(procurement|purchasing)\b/.test(t) && /\b(head|director|manager|officer|lead)\b/.test(t)) return 2;
+    if (/\b(it administrator|it admin|it manager)\b/.test(t)) return 2;
   }
   // Marketing, sales, HR, finance and legal leaders aren't technology / operations buyers.
   if (/\b(marketing|sales|revenue|brand|communications|talent|people|hr|human resources|finance|legal|policy|regulatory|counsel)\b/.test(t)) return /\b(ceo|founder)\b|(?<!vice )\bpresident\b/.test(t) ? 1 : 0;

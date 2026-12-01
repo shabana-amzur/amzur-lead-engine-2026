@@ -1,6 +1,8 @@
 // Inbound leads from amzur.com: how a website visit is classified (where the
 // visitor came from) and how a contact-form fill becomes a lead.
 // Used by routes/inbound.ts. CommonJS so scripts can require it too.
+const { NON_PROFIT_NAME, NON_PROFIT_INDUSTRY } = require('./publicSector');
+const { SHOPIFY_STORE_WORK } = require('./linkedinFilters');
 
 // Sites the tracker accepts events from. INBOUND_ALLOWED_HOSTS (comma-separated)
 // overrides it, e.g. to add a staging site or localhost for testing.
@@ -174,12 +176,12 @@ const INTERNAL_DOMAINS = (process.env.INBOUND_INTERNAL_DOMAINS || 'amzur.com')
 const TEST_MESSAGE = /^(test(ing)?|this is a test|test (message|enquiry|inquiry|submission|form)|hi+|hello|hey|asdf\w*|qwerty|sample|demo|check(ing)?|ok(ay)?|abc|xyz|na|n\/a|none|nil|\.+|-+|\d+)[\s.!?]*$/i;
 // Vendors selling to Amzur through the contact form.
 const SALES_PITCH =
-  /\b(seo (services|agency|expert)|backlinks?|link[- ]building|guest post(ing)?|rank (your|on) (website|google|the first page)|first page of google|increase your (traffic|sales|leads)|lead generation services|web design services|white[- ]label|we (offer|provide) (affordable|cheap|dedicated|skilled|top)|(i|we) (am|are) reaching out to offer|our company (offers|provides)|hire (our )?(dedicated )?developers from us|outsourc\w+ partner for your|crypto|casino|forex|loan offer)\b/i;
+  /\b(seo (services|agency|expert)|backlinks?|link[- ]building|guest post(ing)?|rank (your|on) (website|google|the first page)|first page of google|increase your (traffic|sales|leads)|lead generation services|web design services|white[- ]label|we (offer|provide) (affordable|cheap|dedicated|skilled|top)|(i|we) (am|are) reaching out to offer|our company (offers|provides)|hire (our )?(dedicated )?developers from us|outsourc\w+ partner for your|crypto|casino|forex|loan offer|(partner|partnership) (opportunit(y|ies)|program(me)?)|potential partnership|referral partner(ship)?|partner to support (opportunities|our clients)|within our client network|best person to speak (with|to) regarding (a |an )?(potential )?partnership|(just )?want(s|ed)? to (sell|introduce|show) (you )?our)\b/i;
 
 /**
  * Judge a website enquiry: an internal test, a test / junk message, a vendor
  * selling to Amzur, or a genuine enquiry.
- * @returns {{ status: 'internal'|'junk'|'pitch'|'genuine', reason: string }}
+ * @returns {{ status: 'internal'|'junk'|'pitch'|'not_buyer'|'out_of_scope'|'genuine', reason: string }}
  */
 function assessEnquiry(signals = {}) {
   const inbound = signals.inbound || {};
@@ -192,7 +194,13 @@ function assessEnquiry(signals = {}) {
   if (!message || TEST_MESSAGE.test(message) || /^(test|asdf|qwerty)/i.test(inbound.name || '') || words.length < 4) {
     return { status: 'junk', reason: message ? 'Message too short to be a real request; looks like a test or spam' : 'No message' };
   }
-  if (SALES_PITCH.test(message)) return { status: 'pitch', reason: 'Reads like a vendor selling to Amzur, not a buyer' };
+  if (SALES_PITCH.test(message)) return { status: 'pitch', reason: 'Reads like a vendor or partner pitching to Amzur, not a buyer' };
+  // Churches / religious bodies / non-profits (2026 MQL sheet) aren't buyers.
+  const organisation = `${inbound.company || ''} ${domain} ${(signals.company && signals.company.linkedinIndustry) || ''}`;
+  if (NON_PROFIT_NAME.test(organisation) || NON_PROFIT_INDUSTRY.test(organisation)) {
+    return { status: 'not_buyer', reason: 'Church / religious body or non-profit: not an Amzur buyer' };
+  }
+  if (SHOPIFY_STORE_WORK.test(message)) return { status: 'out_of_scope', reason: 'Shopify store work: Amzur no longer offers Shopify' };
   return { status: 'genuine', reason: 'Genuine enquiry' };
 }
 

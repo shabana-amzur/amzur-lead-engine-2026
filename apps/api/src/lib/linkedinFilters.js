@@ -149,11 +149,18 @@ function classifyLinkedInPost(url, text) {
  * classifyLinkedInPost.
  * @returns {string|null} the reason, or null when the need is in scope
  */
+// Shopify store work (set-up, migration, themes, store upkeep): Amzur no
+// longer offers it (2026 MQL sheet). Enterprise integrations that happen to
+// involve Shopify (e.g. a card-programme integration) are not caught.
+const SHOPIFY_STORE_WORK =
+  /\b(shopify (store|site|website|theme|migration|setup|set-up|plus store)|(store|site) (setup|set-up|migration)\b.{0,60}\bshopify|(migrat\w*|mov(e|ing)|switch(ing)?) (it |our store |the store )?(to|from|onto) shopify|shopify (app integration & setup|ongoing support))\b/i;
+
 function outOfScopeNeed(text) {
   const value = String(text || '');
+  if (SHOPIFY_STORE_WORK.test(value)) return 'Shopify store work (Amzur no longer offers Shopify)';
   if (WEBSITE_WORK.test(value) && !APPLICATION_WORK.test(value)) return 'website development (not an Amzur service)';
   if (EXECUTIVE_TITLE.test(value) || EXECUTIVE_ROLE.test(value)) return 'a fractional / interim executive role, not a delivery partner';
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText };
+module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK };

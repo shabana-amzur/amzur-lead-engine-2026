@@ -4,17 +4,19 @@
 
 /** @type {[string, RegExp][]} */
 const LOB_KEYWORDS = [
-  ['ERP', /\b(netsuite|erp|sap|oracle financials|dynamics 365|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking)\b/gi],
+  // Includes buyers' own words (2026 MQL sheet): outgrowing QuickBooks / Tally /
+  // Zoho Books, AP automation, 3-way match, WMS, eTIMS, M-Pesa reconciliation.
+  ['ERP', /\b(netsuite|erp|sap|oracle financials|dynamics 365|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking|quickbooks|tally( prime)?|zoho books|ap automation|accounts payable automation|(2|3|two|three)[- ]way match(ing)?|wms|warehouse management system|bin locations?|etims|kra integration|m-pesa reconciliation|oneworld|multi[- ]subsidiary|suiteapps?|suitescript|suitecloud)\b/gi],
   ['Legacy Modernization', /\b(mainframe|cobol|legacy|core banking|core system|ehr|emr|meditech|expanse|epic|cerner|oracle health|app modernization|application modernization)\b/gi],
   // AI Services: AI implementation, integration, automation and support
   // ("Digital India Corporation seeks AI platform for citizen services").
-  ['AI', /\b(ai (implementation|integration|automation|support|solutions?|platform|agents?|consult\w*|development|strategy|adoption|use cases?|engineers?|models?)|artificial intelligence|machine learning|ml engineers?|generative ai|gen ?ai|llms?|large language models?|agentic|chatbots?|copilot|openai|chatgpt|rag|implement(ing)? ai|integrat(e|ing) ai|ai[- ](powered|based|driven|enabled|native))\b/gi],
+  ['AI', /\b(ai (implementation|integration|automation|support|solutions?|platform|agents?|consult\w*|development|strategy|adoption|use cases?|engineers?|models?)|artificial intelligence|machine learning|ml engineers?|computer vision|deep learning|mlops|generative ai|gen ?ai|llms?|large language models?|agentic|chatbots?|copilot|openai|chatgpt|rag|implement(ing)? ai|integrat(e|ing) ai|ai[- ](powered|based|driven|enabled|native))\b/gi],
   // Process Automation: RPA / workflow automation (AI work is AI Services).
   ['Process Automation', /\b(rpa|uipath|automation anywhere|process automation|workflow automation|power automate|automation engineer|hyper ?automation)\b/gi],
   ['Solution', /\b(devops|sre|site reliability|platform engineer|kubernetes|terraform|ci\/cd)\b/gi],
   // Cloud & Managed Services: cloud plus running it (managed infrastructure,
   // application support, managed testing, service desk).
-  ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|migration|managed (it )?services?|msp|managed service provider|service desk|help ?desk|application support|managed testing|testing services|24 ?x ?7 (support|monitoring)|noc)\b/gi],
+  ['Cloud', /\b(cloud|cloud[- ]native|serverless|aws|azure|gcp|google cloud|migration|managed (it )?services?|msp|managed service provider|service desk|help ?desk|application support|managed testing|testing services|qa outsourcing|software testing|test automation partner|24 ?x ?7 (support|monitoring)|noc)\b/gi],
   ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation)\b/gi],
   // IT Staffing: contract / contract-to-hire IT people.
   ['Staffing', /\b(it staffing|contract staffing|staffing (partner|vendor|agency|firm)|contract[- ]to[- ]hire|c2h|contract (developers?|engineers?|resources|roles?|positions?))\b/gi],

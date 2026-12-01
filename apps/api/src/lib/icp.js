@@ -41,8 +41,10 @@ const ICP_ROLE =
 // under 50 or over 2,000 ruled out), $10M-$100M revenue; buyers are finance
 // leaders (CFO / VP Finance / Finance Director / Controller) with the CEO / MD
 // as approver, plus COO, NetSuite admin and CTO / IT manager.
+// 2026 MQL sheet: procurement officers / managers, finance managers and IT
+// administrators also send NetSuite enquiries.
 const FINANCE_ROLE =
-  /\b(cfo|chief financial officer|vp,? (of )?finance|vice president,? (of )?finance|finance director|director of finance|head of finance|financial controller|controller|netsuite (admin|administrator))\b/i;
+  /\b(cfo|chief financial officer|vp,? (of )?finance|vice president,? (of )?finance|finance director|director of finance|head of finance|financial controller|controller|finance manager|netsuite (admin|administrator)|(head|director|manager|officer|lead)(,? of)? (procurement|purchasing)|procurement (manager|officer|lead|head|director)|purchasing manager|it administrator|it admin)\b/i;
 // Talent Acquisition / Recruiting / HR leaders involved in technical hiring.
 const TALENT_ROLE =
   /\b((head|director|vp|vice president|manager|lead)(,? of)? (talent( acquisition)?|recruiting|recruitment|people|hr|human resources)|talent acquisition|technical recruit(er|ing)|recruiting manager|chief people officer|chief human resources officer|chro)\b/i;
@@ -133,14 +135,22 @@ const SERVICE_ICP = {
     tooFewEmployees: 50,
     tooManyEmployees: 2000,
     role: new RegExp(`${FINANCE_ROLE.source}|${ICP_ROLE.source}`, 'i'),
-    rolesText: 'CFO, VP Finance, Finance Director or Controller (CEO / MD approves), COO, NetSuite admin or CTO / IT manager',
+    rolesText: 'CFO, VP Finance, Finance Director / Manager or Controller (CEO / MD approves), COO, Procurement Manager, NetSuite / IT admin or CTO / IT manager',
   },
 };
 
-/** The ICP rules for a lead's service (lob), falling back to the general ICP. */
-function icpRules(lob) {
+// NetSuite ERP in Africa (2026 MQL sheet, decided 2026-12-02): the Kenyan
+// leads that reached a demo or opportunity had ~$5M-$20M revenue and 40-150
+// staff; under ~$5M and 20 staff they stalled on the ~$15K entry price.
+const REGION_ICP = {
+  'ERP:Africa': { label: 'NetSuite ERP (Africa)', minRevenue: 5e6, minEmployees: 30, tooFewEmployees: 20 },
+};
+
+/** The ICP rules for a lead's service (lob) and region, falling back to the general ICP. */
+function icpRules(lob, region) {
   const service = SERVICE_ICP[lob] || {};
-  return { ...ICP, role: ICP_ROLE, rolesText: ROLES_TEXT, label: null, allowEmployeesUpTo: null, largeIsSecondary: false, allowFundedStartups: false, ...service };
+  const regional = REGION_ICP[`${lob}:${region}`] || {};
+  return { ...ICP, role: ICP_ROLE, rolesText: ROLES_TEXT, label: null, allowEmployeesUpTo: null, largeIsSecondary: false, allowFundedStartups: false, ...service, ...regional };
 }
 
 const STARTUP =
@@ -181,7 +191,7 @@ function checkIcp(lead) {
   // ---- size ----
   // The lead's service decides the band (NetSuite ERP: $10M–$100M, 50–1,000
   // employees up to 2,000); other services use the general ICP.
-  const rules = icpRules(lead.lob);
+  const rules = icpRules(lead.lob, lead.region || signals.geography);
   const band = `${money(rules.minRevenue)}–${money(rules.maxRevenue)}`;
   const forService = rules.label ? ` for ${rules.label}` : '';
   let size;

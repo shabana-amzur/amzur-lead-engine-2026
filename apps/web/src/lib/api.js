@@ -154,8 +154,9 @@ export const scanAPI = {
     });
   },
 
-  // Check for new leads. Without `force` the API skips the scan if one ran in
-  // the last 60 minutes; `force: true` (the Refresh Results button) always scans.
+  // Check for new leads. Without `force` (page load) the API keeps to the daily
+  // limit; `force: true` (the Refresh results button) runs a full scan now when
+  // signed in with Google (a 10-minute gap between manual scans).
   refresh: async ({ force = false } = {}) => {
     return fetchAPI('/api/scan/refresh', {
       method: 'POST',

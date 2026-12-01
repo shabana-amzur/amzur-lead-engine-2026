@@ -22,12 +22,17 @@ const { scoreLead } = require('../lib/leadScore');
 
 // ICP check + explainable score, attached to every lead the API returns.
 // leadScore is replaced by the explainable score so the dashboard sorts by it.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { websiteServiceOf } = require('../lib/websiteServices');
+
 function withChecks(lead: any) {
   const icp = checkIcp(lead);
   const score = scoreLead(lead, icp);
   // Website enquiries: internal test, junk, sales pitch or genuine.
   const enquiry = lead.signals?.leadType === 'inbound_form' ? assessEnquiry(lead.signals) : undefined;
-  return { ...lead, icp, leadScore: score.score, scoreBreakdown: score.breakdown, ...(enquiry ? { enquiry } : {}) };
+  // The amzur.com service the need maps to ("NetSuite Data Migration").
+  const websiteService = websiteServiceOf(lead);
+  return { ...lead, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)

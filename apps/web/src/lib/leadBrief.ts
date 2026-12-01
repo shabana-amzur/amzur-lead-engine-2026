@@ -209,6 +209,10 @@ const INDUSTRY_NOTES: Record<string, { angle: string; watch: string }> = {
     angle: 'Manufacturers (food & beverage, chemicals, packaging, metals, machinery, electronics, automotive and other plants) respond to plant-floor and supply-chain outcomes: inventory accuracy, production visibility, lot traceability and quality. Lead with ERP / MES and ERP-to-shop-floor integration that makes audits, recalls and month-end fast.',
     watch: 'Plant shutdown windows, fiscal-year budgets, seasonal peaks and quality / food-safety audits drive timing; involve operations and quality, not only IT.',
   },
+  'Distribution & Wholesale': {
+    angle: 'Distributors and wholesalers live on inventory accuracy, unit-of-measure conversions (cartons, kilos, pieces), pick-pack-ship speed, route / van-sales reconciliation and multi-branch or multi-country stock. Lead with NetSuite inventory, WMS (bins, barcode scanning, cycle counts) and finance automation.',
+    watch: 'Margins are thin, so expect price sensitivity: show quick wins (stock visibility, fewer manual pick lists) and a phased rollout. Peak seasons and stock takes drive timing.',
+  },
   'Retail & Consumer': {
     angle: 'Retail buyers think in seasons and customer experience. Tie the work to peak-season readiness and omnichannel data.',
     watch: 'Change freezes around peak trading periods can delay starts.',

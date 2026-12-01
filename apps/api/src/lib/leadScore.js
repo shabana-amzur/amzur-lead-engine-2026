@@ -22,7 +22,7 @@ const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.pr
 
 const SERVICE_AREAS = [
   // Traceability (e.g. pharma track-and-trace rules) is ERP / supply-chain work.
-  ['ERP / NetSuite', /\b(netsuite|erp|sap|s\/4 ?hana|oracle|dynamics 365|workday|business central|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking|inventory management|supply chain)\b/i],
+  ['ERP / NetSuite', /\b(netsuite|erp|sap|s\/4 ?hana|oracle|dynamics 365|workday|business central|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking|inventory management|supply chain|quickbooks|tally( prime)?|zoho books|ap automation|(2|3|two|three)[- ]way match(ing)?|wms|warehouse management|etims|m-pesa reconciliation|oneworld)\b/i],
   ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|data cent(er|re)|migration)\b/i],
   ['Application development', /\b(software|application|app|portal|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|api)\b/i],
   ['Legacy modernization', /\b(legacy|mainframe|cobol|moderni[sz]\w*|system replacement|core (system|banking))\b/i],

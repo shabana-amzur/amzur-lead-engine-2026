@@ -39,8 +39,10 @@ function classifyIndustry(text, companyName = '') {
 const HEALTH_SPLITS = ['Pharma & Life Sciences', 'Medical Devices & Diagnostics'];
 const SPLIT_FROM = {
   // F&B Manufacturing merged into a broader, priority Manufacturing (2026-12-02).
-  'Retail & Consumer': ['Manufacturing'],
-  Other: ['Manufacturing', 'Insurance', ...HEALTH_SPLITS],
+  // Distribution & Wholesale added as a priority industry (2026-12-02).
+  'Retail & Consumer': ['Manufacturing', 'Distribution & Wholesale'],
+  Manufacturing: ['Distribution & Wholesale'],
+  Other: ['Manufacturing', 'Distribution & Wholesale', 'Insurance', ...HEALTH_SPLITS],
   Healthcare: HEALTH_SPLITS,
   // Insurance became its own priority industry (2026-12-01).
   'Financial Services': ['Insurance'],
