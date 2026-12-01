@@ -13,6 +13,7 @@ import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
+import { isContractRole } from '../lib/staffing';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
@@ -87,6 +88,23 @@ const SEARCHES = [
     lob: 'Solution',
     service: 'Solution Engineering',
     intent: 'Infrastructure needs',
+  },
+  // IT Staffing: companies hiring IT people on contract need contractors.
+  // Only contract job titles are kept (requireContractRole), so "government
+  // contractor" or "permanent contract" elsewhere in the ad doesn't count.
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "Data Engineer" OR "QA Engineer" OR "Salesforce Developer")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring IT contractors',
+    requireContractRole: true,
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "Project Manager" OR "ServiceNow" OR "NetSuite")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring IT contractors (cloud, ERP, BA / PM)',
+    requireContractRole: true,
   },
   // Priority industries: Healthcare and Energy. These span every service, so
   // the line of business is inferred from the result text (lob: 'auto').
@@ -438,6 +456,7 @@ const LOB_SERVICES = {
   'Legacy Modernization': 'Legacy Modernization',
   'Process Automation': 'Process Automation',
   Offshore: 'India Dedicated Teams',
+  Staffing: 'IT Staffing',
 };
 
 // Keywords used to infer the line of business for 'auto' searches.
@@ -449,7 +468,10 @@ const LOB_KEYWORDS = [
   ['Solution', /\b(devops|sre|site reliability|platform engineer|kubernetes|terraform|ci\/cd)\b/gi],
   ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|migration)\b/gi],
   ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation)\b/gi],
-  ['Offshore', /\b(offshore|india|global capability)\b/gi],
+  // IT Staffing: contract / contract-to-hire IT people. Extended teams (a team
+  // working as part of the client's) are the Offshore service ("Extended Team (Offshore)").
+  ['Staffing', /\b(it staffing|contract staffing|staffing (partner|vendor|agency|firm)|contract[- ]to[- ]hire|c2h|contract (developers?|engineers?|resources|roles?|positions?))\b/gi],
+  ['Offshore', /\b(offshore|india|global capability|extended team|team augmentation|staff augmentation|dedicated (team|developers)|extension of (our|the|your) (in-house )?team)\b/gi],
 ];
 
 // The line of business the text names most, or null when it names none.
@@ -1323,6 +1345,11 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
       // Tender buyers are public bodies unless the text says otherwise.
       const industry = fromTender && classified === 'Other' ? 'Public Sector' : classified;
       // Industry-targeted searches match loosely; keep only results really in that industry.
+      // IT Staffing searches: the job title must be a contract IT role.
+      if (search.requireContractRole && !isContractRole(result.title)) {
+        console.log(`   ⏭️  Skipped: ${result.title} (not a contract role)`);
+        continue;
+      }
       const required = search.requireIndustry ? [].concat(search.requireIndustry) : null;
       if (required && !required.includes(industry)) {
         console.log(`   ⏭️  Skipped: ${companyName} (${industry}, not ${required.join(' / ')})`);

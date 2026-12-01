@@ -11,7 +11,7 @@ const ASK =
 
 // The ask must be about something Amzur sells (checked in the text right after the ask).
 const AMZUR_SERVICE =
-  /\b(netsuite|erp|sap|s\/?4 ?hana|oracle|dynamics|crm|salesforce|cloud|aws|azure|gcp|google cloud|devops|kubernetes|software|app developers?|app development|mobile app|web app|web development|android|ios app|flutter|react native|application|development (partner|company|team|agency|firm)|developers?|\.net|full[- ]stack|automation|hyper ?automation|rpa|uipath|modernization|modernisation|legacy|mainframe|migration|data (platform|engineering|warehouse|analytics)|ai|machine learning|offshore|nearshore|dedicated (team|developers)|implementation|integration|it (partner|services|consultant|support|provider)|technology (partner|consultant|provider)|tech partner|iot)\b/i;
+  /\b(netsuite|erp|sap|s\/?4 ?hana|oracle|dynamics|crm|salesforce|cloud|aws|azure|gcp|google cloud|devops|kubernetes|software|app developers?|app development|mobile app|web app|web development|android|ios app|flutter|react native|application|development (partner|company|team|agency|firm)|developers?|\.net|full[- ]stack|automation|hyper ?automation|rpa|uipath|modernization|modernisation|legacy|mainframe|migration|data (platform|engineering|warehouse|analytics)|ai|machine learning|offshore|nearshore|dedicated (team|developers)|staff augmentation|team augmentation|extended team|it staffing|staffing (partner|vendor)|contract developers|implementation|integration|it (partner|services|consultant|support|provider)|technology (partner|consultant|provider)|tech partner|iot)\b/i;
 
 // Websites are not an Amzur service (application development is): an ask for
 // a website, WordPress / Wix / Webflow site, landing pages or web design is

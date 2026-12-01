@@ -180,6 +180,7 @@ export const SERVICE_ICONS: Record<string, string> = {
   'Legacy Modernization': 'legacy',
   'Process Automation': 'automation',
   Offshore: 'globe',
+  Staffing: 'user',
 };
 export const INDUSTRY_ICONS: Record<string, string> = {
   Healthcare: 'healthcare',

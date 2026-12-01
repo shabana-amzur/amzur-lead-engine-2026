@@ -29,6 +29,7 @@ const SERVICE_AREAS = [
   ['Automation / AI', /\b(automation|rpa|uipath|ai|machine learning|llm|agentic|scada)\b/i],
   ['Data', /\b(data (platform|engineering|warehouse|analytics|pipeline)|analytics|business intelligence|snowflake|databricks)\b/i],
   ['DevOps / platform', /\b(devops|sre|kubernetes|terraform|ci\/cd|platform engineer\w*)\b/i],
+  ['IT staffing / extended team', /\b(contract[- ]to[- ]hire|\(contract\)|contract (role|position|developers?|engineers?)|it staffing|staff augmentation|team augmentation|extended team|dedicated (team|developers))\b/i],
   ['Integration / IT services', /\b(integrat\w+|managed services|service desk|it services|cyber ?security)\b/i],
 ];
 

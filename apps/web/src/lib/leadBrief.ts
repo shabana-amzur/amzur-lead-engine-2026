@@ -161,11 +161,20 @@ const AMZUR_CAPABILITIES: Theme[] = [
   {
     id: 'offshore',
     short: 'offshore teams',
-    label: 'Offshore / extended team',
+    label: 'Extended team (offshore)',
     pattern: /\b(offshore|dedicated (team|developers)|extended team|global capability cent(er|re)|gcc|team in india|nearshore|staff augmentation)\b/i,
     capability: 'India-based dedicated teams that work as an extension of the in-house team, with overlap hours and a single delivery lead.',
     service: 'India Dedicated Teams',
     question: 'Which skills and how many people are needed, and how many hours of overlap does the team need?',
+  },
+  {
+    id: 'staffing',
+    short: 'IT staffing',
+    label: 'IT staffing (contract / contract-to-hire)',
+    pattern: /\b(contract(-to-hire)? (role|position|developers?|engineers?|resources)|\(contract\)|contractors?|c2h|it staffing|staffing (partner|vendor|agency)|temporary (it )?staff)\b/i,
+    capability: 'IT Staffing: vetted contract and contract-to-hire IT professionals (developers, QA, data, cloud, ERP, BA / PM), placed quickly and managed by Amzur.',
+    service: 'IT Staffing',
+    question: 'Which roles, how many people, for how long, and is it contract or contract-to-hire?',
   },
 ];
 
@@ -318,6 +327,7 @@ const ICP_CONTACTS: Record<string, { role: string; why: string }[]> = {
   'Legacy Modernization': [CIO, CTO, HEAD_DT],
   'Process Automation': [COO, HEAD_DT, CIO],
   Offshore: [CTO, VP_TECH, COO],
+  Staffing: [VP_TECH, CTO, CIO],
 };
 const ALL_ICP_CONTACTS = [CTO, CIO, COO, VP_TECH, HEAD_DT];
 

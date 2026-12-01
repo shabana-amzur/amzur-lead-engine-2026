@@ -97,3 +97,13 @@ test('Regions: author profile and places in the post must be in a target region'
   assert.equal(regionOfCountryCode('uk'), 'Europe');
   assert.equal(regionOfCountryCode('www'), null);
 });
+
+test('IT Staffing: only contract IT job titles count', () => {
+  const { isContractRole } = require('../src/lib/staffing');
+  for (const title of ['Lead Software Engineer – Java (Contract)', 'General QA Engineer (Remote, Contract)', 'Contract Senior Software Engineer, Firefox', 'Data Engineer - Contract to Hire', 'NetSuite Developer (Contractor)']) {
+    assert.equal(isContractRole(title), true, title);
+  }
+  for (const title of ['Senior Salesforce Developer', 'Staff Data Engineer', 'Contract Student Worker - Software Engineer', 'Contract Manager', 'Senior Associate, Government Contractor Programs']) {
+    assert.equal(isContractRole(title), false, title);
+  }
+});
