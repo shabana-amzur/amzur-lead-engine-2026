@@ -7,12 +7,15 @@
 import { useState } from 'react';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
+import GoogleSignIn from '@/components/GoogleSignIn';
+import { useMarketingUser } from '@/lib/marketingUser';
 
 const scoreClass = (score: number) =>
   score >= 75 ? 'bg-emerald-600 text-white' : score >= 55 ? 'bg-amber-500 text-white' : 'bg-gray-400 text-white';
 
 export default function LeadActionBar({ lead, onChange }: { lead: any; onChange?: () => void }) {
   const [showScore, setShowScore] = useState(false);
+  const user = useMarketingUser();
   const top = (lead.scoreBreakdown || []).filter((item: any) => item.points > 0).slice(0, 3);
 
   return (
@@ -37,9 +40,13 @@ export default function LeadActionBar({ lead, onChange }: { lead: any; onChange?
             ))}
           </div>
         )}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <NotRelevantCheckbox lead={lead} onChange={() => onChange?.()} showLabel />
-          <VerifiedCheckbox lead={lead} onChange={onChange} showLabel />
+        {/* Verified and Not relevant side by side; Google sign-in (needed for both) under them. */}
+        <div className="ml-auto flex flex-col items-end gap-2">
+          <div className="flex flex-nowrap items-start justify-end gap-2">
+            <VerifiedCheckbox lead={lead} onChange={onChange} showLabel hideSignIn />
+            <NotRelevantCheckbox lead={lead} onChange={() => onChange?.()} showLabel />
+          </div>
+          {!user && <GoogleSignIn size="small" />}
         </div>
       </div>
 

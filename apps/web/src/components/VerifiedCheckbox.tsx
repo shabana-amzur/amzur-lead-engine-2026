@@ -9,12 +9,13 @@ import { leadsAPI } from '@/lib/api';
 import { signOut, useMarketingUser } from '@/lib/marketingUser';
 import GoogleSignIn from '@/components/GoogleSignIn';
 
-type Props = { lead: any; onChange?: () => void; showLabel?: boolean };
+// hideSignIn: the page shows the Google sign-in button elsewhere (lead page action bar).
+type Props = { lead: any; onChange?: () => void; showLabel?: boolean; hideSignIn?: boolean };
 
 const formatDate = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
-export default function VerifiedCheckbox({ lead, onChange, showLabel = false }: Props) {
+export default function VerifiedCheckbox({ lead, onChange, showLabel = false, hideSignIn = false }: Props) {
   const user = useMarketingUser();
   const workflow = lead.signals?.workflow || {};
   const saved = !!workflow.verified;
@@ -92,9 +93,15 @@ export default function VerifiedCheckbox({ lead, onChange, showLabel = false }: 
         }`}
       >
         {box}
-        <span>{verified ? byLine : 'Verified by marketing'}</span>
+        {verified ? (
+          <span className="max-w-[14rem] truncate">{byLine}</span>
+        ) : (
+          <span>
+            Verified<span className="hidden sm:inline"> by marketing</span>
+          </span>
+        )}
       </button>
-      {!user && <GoogleSignIn size="small" />}
+      {!user && !hideSignIn && <GoogleSignIn size="small" />}
       {message && <span className="text-xs text-red-700">{message}</span>}
     </div>
   );

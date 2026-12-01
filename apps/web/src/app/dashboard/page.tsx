@@ -1304,6 +1304,9 @@ export default function DashboardPage() {
                       <th className="pl-3 2xl:pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '44px'}} title="Verified by marketing">
                         Verified
                       </th>
+                      <th className="px-2 py-2.5 text-center text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{ width: '56px' }} title="Not relevant: moves the lead to the Not relevant group">
+                        Not relevant
+                      </th>
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '160px'}}>Company</th>
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '90px'}}>Industry</th>
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>LOB</th>
@@ -1312,9 +1315,7 @@ export default function DashboardPage() {
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '46px'}}>Score</th>
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Source</th>
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Discovered</th>
-                      <th className="px-2 py-2.5 text-center text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{ width: '56px' }} title="Not relevant: moves the lead to the Not relevant group">
-                        Not relevant
-                      </th>
+                      
                     </tr>
                   </thead>
                   <tbody>
@@ -1326,6 +1327,15 @@ export default function DashboardPage() {
                       >
                         <td className="pl-3 2xl:pl-4 pr-1 py-3 align-top">
                           <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
+                        </td>
+                        <td className="px-2 py-3 text-center align-top" onClick={(e) => e.stopPropagation()}>
+                          <NotRelevantCheckbox
+                            lead={lead}
+                            onChange={async (moved, toNotRelevant) => {
+                              setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
+                              await refreshLeads();
+                            }}
+                          />
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3 text-sm">
                           <div className="font-medium text-gray-900">
@@ -1416,15 +1426,7 @@ export default function DashboardPage() {
                         <td className="px-2.5 2xl:px-4 py-3 text-xs text-gray-500">
                           {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                         </td>
-                        <td className="px-2 py-3 text-center align-top" onClick={(e) => e.stopPropagation()}>
-                          <NotRelevantCheckbox
-                            lead={lead}
-                            onChange={async (moved, toNotRelevant) => {
-                              setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
-                              await refreshLeads();
-                            }}
-                          />
-                        </td>
+                        
                       </tr>
                     ))}
                   </tbody>
