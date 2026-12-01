@@ -189,6 +189,15 @@ function FilterSelect({
   );
 }
 
+// The date range covers the last 30 days only (today included): leads are
+// acted on while fresh, and older ones aren't in the lists.
+const DATE_RANGE_DAYS = 30;
+function earliestDay() {
+  const d = new Date();
+  d.setDate(d.getDate() - (DATE_RANGE_DAYS - 1));
+  return localDay(d);
+}
+
 // Quick picks for the date range, and how a range reads ("Last 7 days", "1 Dec – 7 Dec").
 function datePresets(): { label: string; from: string; to: string }[] {
   const daysAgo = (n: number) => {
@@ -245,6 +254,9 @@ function DateRangeFilter({
   }, [open]);
 
   const today = localDay(new Date());
+  const minDay = earliestDay();
+  // Keep typed dates inside the last 30 days.
+  const clamp = (day: string) => (!day ? 'all' : day < minDay ? minDay : day > today ? today : day);
   const presets = datePresets();
   const preset = presets.find((p) => p.from === from && p.to === to);
   const summary = dateRangeLabel(from, to);
@@ -270,7 +282,7 @@ function DateRangeFilter({
       {open && (
         <div role="dialog" aria-label="Date found" className="absolute left-0 top-full z-30 mt-1 w-64 rounded-md border border-gray-200 bg-white p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between text-[11px] text-gray-500">
-            <span>Date the lead was found</span>
+            <span>Date the lead was found · last {DATE_RANGE_DAYS} days only</span>
             {active && (
               <button type="button" onClick={() => onChange('all', 'all')} className="text-blue-600 hover:text-blue-800">
                 Clear
@@ -300,8 +312,9 @@ function DateRangeFilter({
               <input
                 type="date"
                 value={from === 'all' ? '' : from}
+                min={minDay}
                 max={to === 'all' ? today : to}
-                onChange={(event) => onChange(event.target.value || 'all', to)}
+                onChange={(event) => onChange(clamp(event.target.value), to)}
                 className="mt-0.5 w-full rounded-md border border-gray-300 px-1.5 py-1 text-xs text-gray-800"
               />
             </label>
@@ -310,9 +323,9 @@ function DateRangeFilter({
               <input
                 type="date"
                 value={to === 'all' ? '' : to}
-                min={from === 'all' ? undefined : from}
+                min={from === 'all' ? minDay : from}
                 max={today}
-                onChange={(event) => onChange(from, event.target.value || 'all')}
+                onChange={(event) => onChange(from, clamp(event.target.value))}
                 className="mt-0.5 w-full rounded-md border border-gray-300 px-1.5 py-1 text-xs text-gray-800"
               />
             </label>
@@ -411,11 +424,19 @@ export default function DashboardPage() {
   // "Not relevant" group: leads the team ticked as not relevant.
   const notRelevantView = activeView === 'not-relevant';
   const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : null;
+  // With a date range picked, the list covers the whole 30-day window, so leads
+  // from the Older group (posted 20-30 days ago) show when they fall in the range.
+  const dateRangeActive = filters.dateFrom !== 'all' || filters.dateTo !== 'all';
+  const recentDaysParam = !listView && dateRangeActive ? String(DATE_RANGE_DAYS) : null;
   const { data: leadsData, error: leadsError, mutate: refreshLeads } = useSWR(
-    listView ? `/api/leads?limit=${LEADS_LIMIT}&view=${listView}` : `/api/leads?limit=${LEADS_LIMIT}&includeInternal=true`,
+    listView
+      ? `/api/leads?limit=${LEADS_LIMIT}&view=${listView}`
+      : `/api/leads?limit=${LEADS_LIMIT}&includeInternal=true${recentDaysParam ? `&recentDays=${recentDaysParam}` : ''}`,
     () =>
       leadsAPI.getAll(
-        listView ? { page: 1, limit: LEADS_LIMIT, view: listView } : { page: 1, limit: LEADS_LIMIT, includeInternal: 'true' }
+        listView
+          ? { page: 1, limit: LEADS_LIMIT, view: listView }
+          : { page: 1, limit: LEADS_LIMIT, includeInternal: 'true', ...(recentDaysParam ? { recentDays: recentDaysParam } : {}) }
       ),
     { keepPreviousData: true }
   );
@@ -892,15 +913,22 @@ export default function DashboardPage() {
                 });
               }
             }
-            const hidden: { text: string; onClick?: () => void }[] = [];
-            if (!olderView && !notRelevantView) {
-              if (olderCount) hidden.push({ text: `${olderCount} older`, onClick: () => selectView('older') });
-              if (leadsData?.hiddenNotRelevant) hidden.push({ text: `${leadsData.hiddenNotRelevant} not relevant`, onClick: () => selectView('not-relevant') });
-            }
-            if (leadsData?.hiddenOtherRegions) hidden.push({ text: `${leadsData.hiddenOtherRegions} outside our regions` });
-            if (leadsData?.hiddenPublicSector) hidden.push({ text: `${leadsData.hiddenPublicSector} public sector` });
-            if (leadsData?.hiddenOutsideIcp) hidden.push({ text: `${leadsData.hiddenOutsideIcp} outside ICP` });
-            if (leadsData?.hiddenClosed) hidden.push({ text: `${leadsData.hiddenClosed} closed job postings` });
+            // Breakdown of the leads in the table right now (after every filter):
+            // how many per service and per source; each count adds that filter.
+            const tally = (key: (lead: any) => string) => {
+              const counts = new Map<string, number>();
+              for (const lead of filteredLeads) counts.set(key(lead), (counts.get(key(lead)) || 0) + 1);
+              return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+            };
+            const byService = tally((lead) => lead.lob || 'Other');
+            const bySource = tally((lead) => sourceType(lead));
+            const windowLabel = dateRangeActive
+              ? dateRangeLabel(filters.dateFrom, filters.dateTo)
+              : notRelevantView
+                ? 'Not relevant'
+                : olderView
+                  ? `Posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
+                  : `Last ${leadsData?.recentDays ?? 20} days`;
             return (
               <div className="mb-4 rounded-lg border border-gray-200 bg-white">
                 <div className="flex flex-wrap items-center gap-2 px-4 py-3">
@@ -952,31 +980,38 @@ export default function DashboardPage() {
                     </button>
                   </div>
                 )}
-                {leadsData?.recentDays || notRelevantView ? (
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-b-lg border-t border-gray-100 bg-gray-50 px-4 py-2 text-[11px] text-gray-500">
-                    <span>
-                      {notRelevantView
-                        ? 'Leads marked not relevant, most recent first'
-                        : olderView
-                          ? `Showing leads posted ${leadsData.olderWindow?.from ?? 20}–${leadsData.olderWindow?.to ?? 30} days ago`
-                          : `Showing leads posted in the last ${leadsData.recentDays} days`}
+                {filteredLeads.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-b-lg border-t border-gray-100 bg-gray-50 px-4 py-2 text-xs text-gray-600">
+                    <span className="font-medium text-gray-800">
+                      {windowLabel} · {filteredLeads.length} {filteredLeads.length === 1 ? 'lead' : 'leads'}
                     </span>
-                    {hidden.length > 0 && <span className="text-gray-300">·</span>}
-                    {hidden.length > 0 && <span>Hidden:</span>}
-                    {hidden.map((h, index) => (
-                      <span key={h.text} className="inline-flex items-center gap-1.5">
-                        {h.onClick ? (
-                          <button type="button" onClick={h.onClick} className="text-blue-600 hover:text-blue-800 hover:underline">
-                            {h.text}
-                          </button>
-                        ) : (
-                          <span>{h.text}</span>
-                        )}
-                        {index < hidden.length - 1 && <span className="text-gray-300">·</span>}
+                    {[
+                      { title: 'Services', key: 'service' as const, rows: byService, label: (v: string) => lobLabel(v) },
+                      { title: 'Sources', key: 'source' as const, rows: bySource, label: (v: string) => v },
+                    ].map((group) => (
+                      <span key={group.title} className="inline-flex flex-wrap items-center gap-1.5">
+                        <span className="text-gray-300">|</span>
+                        <span className="text-gray-500">{group.title}:</span>
+                        {group.rows.map(([value, count]) => {
+                          const active = picked(filters[group.key]).includes(value);
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              onClick={() => toggleFilter(group.key, value)}
+                              title={active ? `Remove the ${group.title.toLowerCase().replace(/s$/, '')} filter` : `Show only ${group.label(value)} leads`}
+                              className={`rounded-full border px-2 py-0.5 ${
+                                active ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100'
+                              }`}
+                            >
+                              {group.label(value)} <span className="font-semibold">{count}</span>
+                            </button>
+                          );
+                        })}
                       </span>
                     ))}
                   </div>
-                ) : null}
+                )}
               </div>
             );
           })()}
