@@ -76,6 +76,19 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
     </>
   ),
+  pharma: (
+    <>
+      <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />
+      <path d="m8.5 8.5 7 7" />
+    </>
+  ),
+  meddevice: (
+    <>
+      <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+      <path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4" />
+      <circle cx="20" cy="10" r="2" />
+    </>
+  ),
   energy: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
   settings: <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />,
   pulse: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
@@ -170,6 +183,8 @@ export const SERVICE_ICONS: Record<string, string> = {
 };
 export const INDUSTRY_ICONS: Record<string, string> = {
   Healthcare: 'healthcare',
+  'Pharma & Life Sciences': 'pharma',
+  'Medical Devices & Diagnostics': 'meddevice',
   Energy: 'energy',
   'Retail & Consumer': 'retail',
   'Food & Beverage Manufacturing': 'food',

@@ -17,6 +17,9 @@ import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIn
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
 import { checkIcp } from '../lib/icp';
 
+// Healthcare-targeted searches keep results from any of the health industries.
+const HEALTH_INDUSTRIES = ['Healthcare', 'Pharma & Life Sciences', 'Medical Devices & Diagnostics'];
+
 // Searches for genuine buying intent, tagged with the line of business (LOB)
 // and Amzur service each one feeds. Every LOB on the dashboard needs at least
 // one search here, or it can never receive leads.
@@ -87,9 +90,9 @@ const SEARCHES = [
   // Priority industries: Healthcare and Energy. These span every service, so
   // the line of business is inferred from the result text (lob: 'auto').
   {
-    query: 'site:greenhouse.io OR site:lever.co healthcare OR hospital OR "health system" "Cloud Engineer" OR "DevOps Engineer" OR "NetSuite" OR "Automation Engineer" OR "Software Engineer"',
+    query: 'site:greenhouse.io OR site:lever.co healthcare OR hospital OR "health system" OR pharmaceutical OR biotech OR "medical device" "Cloud Engineer" OR "DevOps Engineer" OR "NetSuite" OR "Automation Engineer" OR "Software Engineer"',
     lob: 'auto',
-    requireIndustry: 'Healthcare',
+    requireIndustry: HEALTH_INDUSTRIES,
     intent: 'Healthcare company hiring for technology',
   },
   {
@@ -316,7 +319,7 @@ const SEARCHES = [
     kind: 'news',
     query: `(hospital OR "health system" OR "health department" OR "medical center") ${OPEN_CALL_TERMS} (software OR EHR OR IT OR cloud OR ERP OR digital)`,
     lob: 'auto',
-    requireIndustry: 'Healthcare',
+    requireIndustry: HEALTH_INDUSTRIES,
     intent: 'Healthcare open RFP / tender for technology',
   },
   {
@@ -1140,8 +1143,9 @@ export async function discoverLeads({ mode = 'full', only = null } = {}) {
       // Tender buyers are public bodies unless the text says otherwise.
       const industry = fromTender && classified === 'Other' ? 'Public Sector' : classified;
       // Industry-targeted searches match loosely; keep only results really in that industry.
-      if (search.requireIndustry && industry !== search.requireIndustry) {
-        console.log(`   ⏭️  Skipped: ${companyName} (${industry}, not ${search.requireIndustry})`);
+      const required = search.requireIndustry ? [].concat(search.requireIndustry) : null;
+      if (required && !required.includes(industry)) {
+        console.log(`   ⏭️  Skipped: ${companyName} (${industry}, not ${required.join(' / ')})`);
         continue;
       }
       seenCompanies.add(key);
