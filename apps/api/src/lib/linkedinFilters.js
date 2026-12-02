@@ -32,8 +32,11 @@ const EXECUTIVE_TITLE = /\b(fractional|interim|virtual)\s+(cto|cio|cfo|coo|ciso|
 
 // Resellers / middlemen: they bring the clients and want an agency to deliver
 // ("I bring the clients and projects, and you handle the development").
+// Also people finding providers FOR others: their students, clients or members
+// ("many also ask us to find someone to implement it for them", Ariel Renous,
+// marked not relevant 2026-12-01 and confirmed 2026-12-02).
 const RESELLER =
-  /\b((i|we)( will)? bring (in )?(the )?(clients|projects|leads|deals|customers|business)|you (handle|do|take care of|manage) (the )?(design|development|delivery|execution|technical)|white[- ]label (partner|development|agency|services)|revenue[- ]shar(e|ing)|referral partner(ship)?|on (a )?commission basis)\b/i;
+  /\b((i|we)( will)? bring (in )?(the )?(clients|projects|leads|deals|customers|business)|(our|my) (students|clients|customers|members|community|portfolio companies|network) (often |also |keep |regularly )?(ask|asks|need|needs|want|wants) (us |me )?(to find|for (a )?(recommendations?|referrals?))|(ask|asks|asking) (us|me) to find (someone|a partner|an agency|a provider)|(find|recommend|refer) (someone|a partner|an agency|a provider) (to [a-z]+ (it|this) )?for (them|our (students|clients|members|customers))|to refer (my|our) (students|clients|members|customers)|you (handle|do|take care of|manage) (the )?(design|development|delivery|execution|technical)|white[- ]label (partner|development|agency|services)|revenue[- ]shar(e|ing)|referral partner(ship)?|on (a )?commission basis)\b/i;
 
 // Articles, guides and "best companies" lists that open with a question to the
 // reader ("Looking for the right mobile app development company? Our latest
