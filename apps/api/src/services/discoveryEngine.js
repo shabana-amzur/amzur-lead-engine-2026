@@ -22,6 +22,8 @@ import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
 import { checkIcp } from '../lib/icp';
+import { appointmentFromHeadline, acquisitionFromHeadline, INVESTMENT_FIRM } from '../lib/triggerEvents';
+import { FILING_PHRASES, US_STATES, searchFilings, annualRevenue, companyDetails, filingSentence, isCurrentProject, isItServicesSic, tidyCompanyName, findCik, isFreshRevenue } from '../lib/secFilings';
 
 // Healthcare-targeted searches keep results from any of the health industries.
 const HEALTH_INDUSTRIES = ['Healthcare', 'Pharma & Life Sciences', 'Medical Devices & Diagnostics'];
@@ -68,6 +70,21 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Hiring for NetSuite / ERP',
+  },
+  {
+    // Old or outgrown ERPs: SAP ECC (support ending), Dynamics GP / NAV, QuickBooks.
+    // A migration is a project with an end date: outside help is likely.
+    query: 'site:greenhouse.io OR site:lever.co "SAP ECC" OR "S/4HANA migration" OR "Dynamics GP" OR "Dynamics NAV" OR "QuickBooks migration" OR "ERP migration"',
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Hiring for an ERP migration (old or outgrown ERP)',
+  },
+  {
+    // Old application technology being replaced (end-of-support frameworks).
+    query: 'site:greenhouse.io OR site:lever.co ".NET Framework" migration OR "AngularJS" migration OR "VB6" OR "legacy application" modernization',
+    lob: 'Legacy Modernization',
+    service: 'Legacy Modernization',
+    intent: 'Hiring to move off old technology (.NET Framework / AngularJS / VB6)',
   },
   {
     // NetSuite development / integration roles (SuiteApp, integration, customization).
@@ -277,6 +294,24 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for an ERP" OR "evaluating ERP" OR "selecting an ERP" OR "choosing an ERP" OR "ERP implementation partner" OR "NetSuite implementation partner")' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Choosing an ERP and asking on LinkedIn',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    dailyOnly: true,
+    // Outgrown or end-of-support ERP: QuickBooks, SAP ECC, Dynamics GP.
+    query: 'site:linkedin.com/posts ("outgrown QuickBooks" OR "outgrowing QuickBooks" OR "moving off QuickBooks" OR "replace QuickBooks" OR "SAP ECC" OR "S/4HANA migration" OR "Dynamics GP") ("looking for" OR recommend OR partner OR consultant)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    intent: 'Asked on LinkedIn for help moving off an old or outgrown ERP',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    dailyOnly: true,
+    // E-invoicing rules (UAE and several EU countries, 2026-2028) force ERP changes.
+    query: 'site:linkedin.com/posts ("e-invoicing" OR "e-invoice" OR "electronic invoicing") (ERP OR NetSuite OR SAP OR "Dynamics 365") ("looking for" OR recommend OR partner OR consultant) (UAE OR Dubai OR "Abu Dhabi" OR Germany OR Belgium OR France OR Poland OR Netherlands)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    intent: 'Asked on LinkedIn for ERP help with e-invoicing rules (UAE / Europe)',
   },
   // amzur.com services without their own search yet (2026-12-02): MVP /
   // product engineering, cloud-native / AWS / cloud migration, computer vision
@@ -1610,6 +1645,348 @@ export async function discoverFundedLeads(seenCompanies) {
   return stats;
 }
 
+// ---- Trigger events (daily): new tech / finance leaders, acquisitions, SEC filings ----
+// Events that usually start an IT project. Quality first: a company becomes a
+// lead only when its size is CONFIRMED inside the ICP (revenue or headcount;
+// "unverified" is not enough), it is in a target region, private-sector, not a
+// large enterprise and not an IT services firm. News is free (Google News);
+// each news candidate costs one company-profile lookup (about 1 search credit),
+// at most MAX_TRIGGER_PROFILES a scan, and companies that didn't qualify are
+// remembered (SignalCheck) for SIGNAL_RECHECK_DAYS so they aren't paid for daily.
+// SEC filings are free and carry exact revenue.
+const LEADERSHIP_NEWS = [
+  { query: 'appoints "Chief Information Officer" OR "Chief Technology Officer" OR "Chief Digital Officer"', edition: 'US' },
+  { query: 'names new CIO OR CTO', edition: 'US' },
+  { query: 'appoints "Chief Financial Officer"', edition: 'US' },
+  { query: 'appoints "Chief Information Officer" OR "Chief Technology Officer" OR "Chief Financial Officer"', edition: 'GB' },
+  { query: 'appoints CIO OR CTO OR CFO (UAE OR Dubai OR "Abu Dhabi")', edition: 'AE' },
+];
+const ACQUISITION_NEWS = [
+  { query: '"completes acquisition of" OR "completed the acquisition of"', edition: 'US' },
+  { query: 'acquires (manufacturer OR distributor OR logistics OR healthcare OR insurance OR retailer)', edition: 'US' },
+  { query: '"completes acquisition of"', edition: 'GB' },
+];
+const MAX_TRIGGER_PROFILES = 25;
+const MAX_SEC_COMPANIES = 20;
+const SIGNAL_RECHECK_DAYS = 30;
+
+const TRIGGER_WHY = {
+  leadership: (role) => `New ${role}: new technology and finance leaders usually review vendors and start projects in their first months`,
+  acquirer: (acquired) => `Completed the acquisition of ${acquired}: systems (ERP, data, cloud) to combine`,
+  'carve-out': (acquirer) => `Bought by ${acquirer}: new owners usually fund system upgrades (ERP, reporting, cloud) after buying`,
+};
+
+/** Checks every trigger lead must pass; returns the reason it doesn't qualify, or the qualified details. */
+function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousCio = false }) {
+  const tooLarge = largeEnterpriseReason(name, profile?.employees);
+  if (tooLarge) return { skip: tooLarge };
+  const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, title });
+  if (publicBody) return { skip: `${publicBody}: public sector` };
+  if (isServicesFirm(profile?.linkedinIndustry)) return { skip: 'IT services / staffing firm: a competitor' };
+  if (ambiguousCio && INVESTMENT_FIRM.test(`${profile?.linkedinIndustry || ''} ${profile?.description || ''} ${industry}`)) {
+    return { skip: '"CIO" at an investment / real-estate firm means Chief Investment Officer' };
+  }
+  if (!geo || geo.region === 'Unknown') return { skip: 'location unknown' };
+  if (isOutsideRegion(geo.region)) return { skip: `outside target regions: ${geo.location || geo.region}` };
+  const allowed = regionAllows(geo.region, { lob, text: title });
+  if (!allowed.ok) return { skip: allowed.reason };
+  const icp = checkIcp({
+    companyName: name,
+    industry,
+    lob,
+    revenue: profile?.revenue ?? null,
+    employees: profile?.employees ?? null,
+    signals: { company: profile, sourceTitle: title, searchContext: title, geography: geo.region },
+  });
+  if (icp.status === 'outside') return { skip: `outside ICP: ${icp.summary}` };
+  if (icp.checks.size.status !== 'match') return { skip: `size not confirmed inside the ICP (${icp.checks.size.reason})` };
+  return { icp };
+}
+
+export async function discoverTriggerLeads(seenCompanies) {
+  const stats = { headlines: 0, candidates: 0, checked: 0, filings: 0, saved: 0 };
+  const recent = await prisma.signalCheck
+    .findMany({ where: { checkedAt: { gte: new Date(Date.now() - SIGNAL_RECHECK_DAYS * 86400000) } }, select: { key: true } })
+    .catch(() => []);
+  const checkedBefore = new Set(recent.map((row) => row.key));
+  const remember = (key, source, outcome) =>
+    prisma.signalCheck
+      .upsert({ where: { key }, create: { key, source, outcome: outcome.slice(0, 300) }, update: { source, outcome: outcome.slice(0, 300), checkedAt: new Date() } })
+      .catch(() => null);
+
+  const save = async ({ key, name, lob, industry, profile, geo, icp, website, hq, revenue, employees, intentSignal, why, trigger, requirement, url, postedAt, postedAtSource, source, title, score }) => {
+    seenCompanies.add(key);
+    await prisma.lead.create({
+      data: {
+        companyName: name,
+        industry,
+        website: website || null, // never guessed: Apollo confirms it from the lead page
+        employees: employees ?? null,
+        revenue: revenue ?? null,
+        hq: hq || null,
+        lob,
+        intentSignal,
+        recommendedService: LOB_SERVICES[lob],
+        leadScore: scoreLead(industry, score[0], score[1]),
+        source,
+        outreachEmail: null,
+        signals: {
+          leadType: 'trigger_event',
+          trigger,
+          techStack: [],
+          whyThisLead: [...why, `Size: ${icp.checks.size.reason}`, `Maps to: ${LOB_SERVICES[lob]}`],
+          searchContext: title,
+          dataSource: source,
+          tavilyUrl: url,
+          postedAt,
+          postedAtSource,
+          postedAtChecked: true,
+          company: profile,
+          companyChecked: true,
+          sourceTitle: title,
+          requirement,
+          requirementChecked: true,
+          geography: geo.region,
+          location: geo.location,
+        },
+      },
+    });
+    stats.saved++;
+    console.log(`      ✅ Saved ${name} (${LOB_SERVICES[lob]}): ${intentSignal}`);
+  };
+
+  // ---- news: new leaders and acquisitions ----
+  const fetchNews = (list, type) =>
+    Promise.all(
+      list.map((search) =>
+        searchNews(search.query, { days: LEAD_MAX_AGE_DAYS, edition: search.edition, max: 40 })
+          .then((items) => items.map((item) => ({ ...item, type, edition: search.edition })))
+          .catch((error) => {
+            console.error(`Trigger news error for "${search.query}":`, error.message);
+            return [];
+          })
+      )
+    ).then((lists) => lists.flat());
+  const news = [...(await fetchNews(LEADERSHIP_NEWS, 'leadership')), ...(await fetchNews(ACQUISITION_NEWS, 'acquisition'))];
+  stats.headlines = news.length;
+
+  const byCompany = new Map();
+  for (const item of news.sort((a, b) => String(b.published_date).localeCompare(String(a.published_date)))) {
+    if (!item.published_date || !isRecent(item.published_date, LEAD_MAX_AGE_DAYS)) continue;
+    const event = item.type === 'leadership' ? appointmentFromHeadline(item.title) : acquisitionFromHeadline(item.title);
+    if (!event) continue;
+    const key = companyKey(event.company);
+    if (!key || byCompany.has(key) || seenCompanies.has(key) || checkedBefore.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
+    if (largeEnterpriseReason(event.company) || publicSectorReason({ name: event.company, title: item.title })) continue;
+    byCompany.set(key, { key, item, event });
+  }
+  // USA first (first-priority region), newest first within each edition.
+  const candidates = [...byCompany.values()].sort((a, b) => (a.item.edition === 'US' ? 0 : 1) - (b.item.edition === 'US' ? 0 : 1)).slice(0, MAX_TRIGGER_PROFILES);
+  stats.candidates = candidates.length;
+  console.log(`\n📣 Trigger events: ${news.length} headlines, ${candidates.length} companies to check`);
+
+  await inBatches(candidates, 5, async ({ key, item, event }) => {
+    const name = event.company;
+    const lob = event.lob || 'ERP';
+    try {
+      let profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch(() => null);
+      stats.checked++;
+      // Listed US companies: exact revenue and head-office state from SEC filings (free),
+      // when the web profile didn't confirm them.
+      if (!profile?.revenue || !profile?.headquarters) {
+        const cik = await findCik(name).catch(() => null);
+        if (cik) {
+          const [details, revenue] = await Promise.all([companyDetails(cik).catch(() => null), annualRevenue(cik).catch(() => null)]);
+          if (details && US_STATES.has(details.state)) {
+            profile = {
+              ...(profile || { name }),
+              revenue: profile?.revenue || (isFreshRevenue(revenue) ? revenue.value : null),
+              headquarters: profile?.headquarters || [details.city, details.state, 'USA'].filter(Boolean).join(', '),
+              linkedinIndustry: profile?.linkedinIndustry || details.sicDescription,
+              secCik: cik,
+            };
+            if (isItServicesSic(details.sic)) profile.linkedinIndustry = 'IT Services and IT Consulting';
+          }
+        }
+      }
+      if (!profile) {
+        await remember(key, item.type, 'company profile not found');
+        console.log(`   ⏭️  Skipped: ${name} (company profile not found)`);
+        return;
+      }
+      const industry = classifyIndustry(`${name} ${item.title} ${profile.linkedinIndustry || ''} ${profile.description || ''}`, name);
+      const geo = classifyGeography({ locations: [profile.headquarters], text: item.title });
+      const result = triggerQualifies({ name, title: item.title, lob, profile, industry, geo, ambiguousCio: !!event.ambiguous });
+      if (result.skip) {
+        await remember(key, item.type, result.skip);
+        console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);
+        return;
+      }
+      const date = item.published_date.slice(0, 10);
+      const leadership = item.type === 'leadership';
+      const whyLine = leadership ? TRIGGER_WHY.leadership(event.role) : TRIGGER_WHY[event.role](event.role === 'acquirer' ? event.acquired : event.acquirer);
+      const intentSignal = leadership
+        ? `New ${event.role} appointed (${date})`
+        : event.role === 'acquirer'
+          ? `Completed acquisition of ${event.acquired} (${date})`
+          : `Acquired by ${event.acquirer} (${date})`;
+      await save({
+        key,
+        name,
+        lob,
+        industry,
+        profile,
+        geo,
+        icp: result.icp,
+        website: profile.website,
+        hq: profile.headquarters || geo.location,
+        revenue: profile.revenue,
+        employees: profile.employees,
+        intentSignal,
+        why: [`${whyLine} (${date})`],
+        trigger: leadership
+          ? { type: 'leadership', role: event.role, headline: item.title, url: item.url, date: item.published_date }
+          : { type: 'acquisition', role: event.role, acquirer: event.acquirer, acquired: event.acquired, headline: item.title, url: item.url, date: item.published_date },
+        requirement: {
+          kind: 'press',
+          headline: item.title,
+          summary: whyLine,
+          facts: [
+            { label: 'Event', value: leadership ? `New ${event.role}` : event.role === 'acquirer' ? `Acquired ${event.acquired}` : `Acquired by ${event.acquirer}` },
+            ...(item.publisher ? [{ label: 'Published by', value: item.publisher }] : []),
+          ],
+          sections: [],
+          from: 'News',
+        },
+        url: item.url,
+        postedAt: item.published_date,
+        postedAtSource: `News feed (${item.publisher || 'Google News'})`,
+        source: `${leadership ? 'New leader' : 'Acquisition'} news (${item.publisher || 'Google News'})`,
+        title: item.title,
+        score: leadership ? [60, 78] : [58, 75],
+      });
+    } catch (error) {
+      console.error(`      ❌ Error checking trigger lead ${name}:`, error.message);
+    }
+  });
+
+  // ---- SEC filings: a project stated in the company's own filing ----
+  // cik -> every (filing, phrase) match; a filing can say "completed phase one" in
+  // one place and "implementing a new ERP" in another, so each is read.
+  const filings = new Map();
+  for (const { phrase, lob } of FILING_PHRASES) {
+    const hits = await searchFilings(phrase, { days: LEAD_MAX_AGE_DAYS }).catch((error) => {
+      console.error(`SEC search error for "${phrase}":`, error.message);
+      return [];
+    });
+    for (const hit of hits) {
+      if (!hit.cik || !hit.url) continue;
+      if (!filings.has(hit.cik)) filings.set(hit.cik, { hit, matches: [] });
+      const entry = filings.get(hit.cik);
+      if (String(hit.fileDate) > String(entry.hit.fileDate)) entry.hit = hit;
+      entry.matches.push({ hit, phrase, lob });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150)); // SEC: at most 10 requests a second
+  }
+  stats.filings = filings.size;
+  console.log(`📄 SEC filings: ${filings.size} companies mention an ERP / cloud / modernization project`);
+
+  let secChecked = 0;
+  for (const { hit: latest, matches } of filings.values()) {
+    if (secChecked >= MAX_SEC_COMPANIES) break;
+    let hit = latest;
+    const name = tidyCompanyName(hit.name);
+    const key = companyKey(name);
+    if (!key || seenCompanies.has(key) || checkedBefore.has(key) || NON_BUYERS.has(key)) continue;
+    secChecked++;
+    try {
+      if (!hit.state || !US_STATES.has(hit.state)) {
+        await remember(key, 'sec_filing', `business address outside the USA (${hit.state || 'unknown'})`);
+        continue;
+      }
+      const [details, revenue] = await Promise.all([companyDetails(hit.cik).catch(() => null), annualRevenue(hit.cik).catch(() => null)]);
+      if (isItServicesSic(details?.sic)) {
+        await remember(key, 'sec_filing', `IT services / software company (${details.sicDescription})`);
+        console.log(`   ⏭️  Skipped: ${name} (IT services / software: ${details.sicDescription})`);
+        continue;
+      }
+      if (!revenue || !revenue.value || !isFreshRevenue(revenue)) {
+        const why = revenue?.end ? `latest reported revenue is from ${revenue.end}, too old to confirm size` : 'annual revenue not reported';
+        await remember(key, 'sec_filing', why);
+        console.log(`   ⏭️  Skipped: ${name} (${why})`);
+        continue;
+      }
+      // The first matching sentence that describes a project going on now.
+      let sentence = null;
+      let phrase = null;
+      let lob = null;
+      for (const match of matches.sort((a, b) => String(b.hit.fileDate).localeCompare(String(a.hit.fileDate)))) {
+        const found = await filingSentence(match.hit.url, match.phrase).catch(() => null);
+        if (isCurrentProject(found)) {
+          ({ hit, phrase, lob } = match);
+          sentence = found;
+          break;
+        }
+      }
+      if (!sentence) {
+        await remember(key, 'sec_filing', 'filing describes a finished or hypothetical project');
+        console.log(`   ⏭️  Skipped: ${name} (project finished or only hypothetical)`);
+        continue;
+      }
+      const industry = classifyIndustry(`${name} ${details?.sicDescription || ''}`, name);
+      const geo = { region: 'USA', location: [details?.city, hit.state].filter(Boolean).join(', ') || hit.state };
+      const profile = { name, revenue: revenue.value, headquarters: geo.location, linkedinIndustry: details?.sicDescription || null, website: details?.website || null, description: null };
+      const result = triggerQualifies({ name, title: sentence, lob, profile, industry, geo });
+      if (result.skip) {
+        await remember(key, 'sec_filing', result.skip);
+        console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);
+        continue;
+      }
+      const project = lob === 'ERP' ? 'a new ERP system' : lob === 'Cloud' ? 'a move to the cloud' : 'replacing legacy systems';
+      const date = hit.fileDate;
+      await save({
+        key,
+        name,
+        lob,
+        industry,
+        profile,
+        geo,
+        icp: result.icp,
+        website: details?.website,
+        hq: geo.location,
+        revenue: revenue.value,
+        employees: null,
+        intentSignal: `SEC ${hit.form} filing: working on ${project} (${date})`,
+        why: [`Says in its ${hit.form} filed ${date}: “${sentence}”`, `Annual revenue ${Math.round(revenue.value / 1e6)}M USD (fiscal year to ${revenue.end}, from its own filings)`],
+        trigger: { type: 'sec_filing', form: hit.form, phrase, sentence, url: hit.url, date, tickers: details?.tickers || [] },
+        requirement: {
+          kind: 'press',
+          headline: `${name}: ${project} (SEC ${hit.form}, ${date})`,
+          summary: sentence,
+          facts: [
+            { label: 'Filing', value: `${hit.form}, filed ${date}` },
+            ...(details?.tickers?.length ? [{ label: 'Ticker', value: details.tickers.join(', ') }] : []),
+            { label: 'Annual revenue', value: `$${Math.round(revenue.value / 1e6)}M (FY to ${revenue.end})` },
+            ...(details?.sicDescription ? [{ label: 'Industry (SEC)', value: details.sicDescription }] : []),
+          ],
+          sections: [],
+          from: 'SEC filing',
+        },
+        url: hit.url,
+        postedAt: date,
+        postedAtSource: `SEC filing date (${hit.form})`,
+        source: `SEC filing (${hit.form})`,
+        title: sentence,
+        score: [70, 88],
+      });
+    } catch (error) {
+      console.error(`      ❌ Error checking SEC filer ${name}:`, error.message);
+    }
+  }
+  console.log(`📣 Trigger events: ${stats.checked} news companies and ${secChecked} SEC filers checked, ${stats.saved} saved`);
+  return stats;
+}
+
 /**
  * @param {{ mode?: string, only?: string[] | null, startedBy?: string | null }} [options]
  *   startedBy: who started a manual scan ("Refresh results"), kept on the scan run.
@@ -1967,6 +2344,20 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       newLeadsFound += funded.saved;
       totalCompaniesScanned += funded.companies;
       sourcesBreakdown['Funding news + careers pages'] = funded.companies;
+    }
+  }
+
+  // Trigger events (new leaders, acquisitions, SEC filings): full (daily) scans, or when asked for.
+  const runTriggers = only ? only.includes('triggers') : mode !== 'linkedin';
+  if (runTriggers) {
+    const triggers = await discoverTriggerLeads(seenCompanies).catch((error) => {
+      console.error('Trigger-event search failed:', error.message);
+      return null;
+    });
+    if (triggers) {
+      newLeadsFound += triggers.saved;
+      totalCompaniesScanned += triggers.candidates + triggers.filings;
+      sourcesBreakdown['Trigger events (new leaders, acquisitions, SEC filings)'] = triggers.candidates + triggers.filings;
     }
   }
 

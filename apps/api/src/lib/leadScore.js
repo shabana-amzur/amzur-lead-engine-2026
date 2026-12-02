@@ -2,8 +2,9 @@
 // it follows the latest data (ICP checks, Apollo contacts, age). Every point
 // has a reason the lead page can show.
 //
-//   Buying intent        up to 30  website enquiry / open RFP / LinkedIn ask 30, job post 20 with a
-//                                  sign of outside help (contract, rollout, partners) else 10,
+//   Buying intent        up to 30  website enquiry / open RFP / LinkedIn ask 30, project stated in
+//                                  an SEC filing 25, new tech / finance leader or acquisition 15,
+//                                  job post 20 with a sign of outside help (contract, rollout, partners) else 10,
 //                                  other announcement 10, review required 5
 //   ICP                  up to 25  match 25, unverified 10
 //   Fit with Amzur       up to 15  5 per Amzur service area named in the need
@@ -74,6 +75,13 @@ function intentPoints(lead, signals) {
   }
   if (signals.vendorStatus === 'review') return [5, 'Vendor status unclear (review required)'];
   if (signals.leadType === 'linkedin_post') return [30, 'Asked publicly for a provider'];
+  // Trigger events (services/discoveryEngine.js discoverTriggerLeads).
+  if (signals.leadType === 'trigger_event') {
+    const trigger = signals.trigger || {};
+    if (trigger.type === 'sec_filing') return [25, `Says in an SEC ${trigger.form || 'filing'} it is doing this project`];
+    if (trigger.type === 'leadership') return [15, `New ${trigger.role || 'technology leader'} in post: vendor reviews and new projects are likely`];
+    if (trigger.type === 'acquisition') return [15, trigger.role === 'carve-out' ? 'New owner: system upgrades are likely' : 'Completed an acquisition: systems to combine'];
+  }
   // Just raised money and hiring several IT people: budget and a need now.
   if (signals.leadType === 'funded_hiring') {
     const roles = (signals.openItRoles && signals.openItRoles.itRoles) || 0;

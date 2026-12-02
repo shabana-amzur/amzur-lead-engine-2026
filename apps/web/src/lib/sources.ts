@@ -9,6 +9,7 @@ const NEWS_SITES: Record<string, string> = {
   'businesswire.com': 'Business Wire',
   'prnewswire.com': 'PR Newswire',
   'techcrunch.com': 'TechCrunch',
+  'news.google.com': 'Google News',
 };
 
 export function hostname(url?: string) {
@@ -20,7 +21,7 @@ export function hostname(url?: string) {
 }
 
 export type LeadSource = {
-  type: 'Job posting' | 'Press release' | 'Government RFP' | 'LinkedIn post' | 'Website form' | 'Web page';
+  type: 'Job posting' | 'Press release' | 'Government RFP' | 'SEC filing' | 'LinkedIn post' | 'Website form' | 'Web page';
   where: string;
   meaning: string;
 };
@@ -45,6 +46,9 @@ export function describeSource(url?: string): LeadSource {
   const news = match(NEWS_SITES);
   if (news) {
     return { type: 'Press release', where: news, meaning: 'Announced in the news. Check that the company is the one buying, not selling.' };
+  }
+  if (host.endsWith('sec.gov')) {
+    return { type: 'SEC filing', where: 'SEC EDGAR', meaning: 'The company said this in its own filing to the US regulator: a project with budget, stated publicly.' };
   }
   if (host.endsWith('contractsfinder.service.gov.uk')) {
     return { type: 'Government RFP', where: 'UK Contracts Finder', meaning: 'An official open call for tender from a UK public buyer.' };

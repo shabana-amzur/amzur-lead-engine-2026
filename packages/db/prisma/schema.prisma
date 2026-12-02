@@ -112,3 +112,15 @@ model VisitorContact {
 
   @@index([companyDomain])
 }
+
+// Companies found by a trigger-event source (new leader, acquisition, SEC
+// filing) that were checked and not saved, so the paid company-profile lookup
+// isn't repeated for them every day (services/discoveryEngine.js).
+model SignalCheck {
+  key       String   @id // companyKey of the company
+  source    String // leadership | acquisition | sec_filing
+  outcome   String // why it wasn't saved
+  checkedAt DateTime @default(now())
+
+  @@index([checkedAt])
+}
