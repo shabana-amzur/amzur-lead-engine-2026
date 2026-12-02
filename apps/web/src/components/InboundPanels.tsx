@@ -26,6 +26,7 @@ type Inbound = {
     source?: string | null;
     medium?: string | null;
     campaign?: string | null;
+    term?: string | null;
     referrer?: string | null;
     landingPage?: string | null;
     firstSeenAt?: string | null;
@@ -171,6 +172,7 @@ export function InboundJourney({ lead }: { lead: any }) {
           <dt className="text-xs text-gray-500">Came from</dt>
           <dd className="font-medium text-gray-900">{cameFromLabel(touch)}</dd>
           {touch?.campaign && <dd className="text-xs text-gray-500">Campaign: {touch.campaign}</dd>}
+          {touch?.term && <dd className="text-xs text-gray-700">Ad keyword: <span className="font-medium">{touch.term}</span></dd>}
         </div>
         <div>
           <dt className="text-xs text-gray-500">First visit</dt>

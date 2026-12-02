@@ -5,17 +5,29 @@
 //   POST /api/inbound/form              A contact-form fill: becomes (or updates) an inbound lead
 //   GET  /api/inbound/visitors          Recent visitors for the dashboard's Website visitors view
 //   GET  /api/inbound/leads/:id/journey The pages an inbound lead read, in order
+//   GET  /api/inbound/visitors/:visitorId/people  People at the visitor's company
+//                                       whose role fits the pages they read (free Apollo search)
+//   POST /api/inbound/visitors/:visitorId/people/:personId/reveal  Their email and
+//                                       LinkedIn profile (1 Apollo credit when found)
 //
 // Events arrive from visitors' browsers as text/plain JSON (navigator.sendBeacon),
 // so no CORS preflight is needed. Only pages on INBOUND_ALLOWED_HOSTS
 // (default amzur.com) are accepted. No IP address is stored: the visitor's
-// country and city come from the hosting provider's location headers.
+// country and city come from the hosting provider's location headers, and the
+// company they browse from is looked up from the IP and only the company kept
+// (lib/visitorCompany.js).
 import express, { Router, Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { trackerScript } from '../lib/trackerScript';
 import { inferLob, matchLob, classifyIndustry, LOB_SERVICES } from '../services/discoveryEngine.js';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const inbound = require('../lib/inbound');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const visitorCompany = require('../lib/visitorCompany');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const apollo = require('../lib/apollo');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const usageLimit = require('../lib/usageLimit');
 
 const router = Router();
 router.use(express.text({ type: 'text/plain', limit: '64kb' }));
@@ -82,6 +94,27 @@ router.get('/tracker.js', (req: Request, res: Response) => {
   res.send(trackerScript(apiBase));
 });
 
+/** The Google Ads keyword that brought this visitor, from any of their visits. */
+async function adKeywordOf(visitorId: string): Promise<string | null> {
+  const visit = await prisma.webVisit.findFirst({ where: { visitorId, term: { not: null } }, orderBy: { createdAt: 'asc' }, select: { term: true } });
+  return visit?.term || null;
+}
+
+/**
+ * The organisation this visitor browses from: reused from their visits in the
+ * last week, else looked up from the IP address (which is not stored).
+ */
+const ORG_REUSE_MS = 7 * 86400000;
+async function organisationFor(visitorId: string, req: Request): Promise<{ orgName?: string | null; orgDomain?: string | null; orgType?: string | null }> {
+  const known = await prisma.webVisit.findFirst({
+    where: { visitorId, orgType: { not: null }, createdAt: { gte: new Date(Date.now() - ORG_REUSE_MS) } },
+    orderBy: { createdAt: 'desc' },
+    select: { orgName: true, orgDomain: true, orgType: true },
+  });
+  if (known) return known;
+  return (await visitorCompany.lookupOrganisation(visitorCompany.clientIp(req.headers))) || {};
+}
+
 // ---- page views ----
 router.post('/event', async (req: Request, res: Response) => {
   res.set('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -109,6 +142,7 @@ router.post('/event', async (req: Request, res: Response) => {
     const { device, os, browser } = inbound.parseUserAgent(header(req, 'user-agent'));
     // A visitor who already filled in the form stays linked to their lead.
     const known = await prisma.webVisit.findFirst({ where: { visitorId: event.visitorId, leadId: { not: null } }, select: { leadId: true } });
+    const org = await organisationFor(event.visitorId, req);
     await prisma.webVisit.create({
       data: {
         id: event.viewId,
@@ -121,6 +155,10 @@ router.post('/event', async (req: Request, res: Response) => {
         source: where.source,
         medium: where.medium,
         campaign: where.campaign,
+        term: where.term,
+        orgName: org.orgName || null,
+        orgDomain: org.orgDomain || null,
+        orgType: org.orgType || null,
         country,
         city,
         device,
@@ -172,6 +210,7 @@ router.post('/form', async (req: Request, res: Response) => {
           source: firstVisit.source,
           medium: firstVisit.medium,
           campaign: firstVisit.campaign,
+          term: await adKeywordOf(visitorId!),
           referrer: firstVisit.referrer,
           landingPage: firstVisit.url,
           firstSeenAt: firstVisit.createdAt.toISOString(),
@@ -405,6 +444,10 @@ router.get('/visitors', async (req: Request, res: Response) => {
           source: v.source,
           medium: v.medium,
           campaign: v.campaign,
+          term: v.term,
+          orgName: v.orgName,
+          orgDomain: v.orgDomain,
+          orgType: v.orgType,
           landingPage: v.path,
           country: v.country,
           city: v.city,
@@ -424,6 +467,9 @@ router.get('/visitors', async (req: Request, res: Response) => {
       visitor.engagedSec += v.engagedSec || 0;
       if (v.leadId) visitor.leadId = v.leadId;
       if (!visitor.country && v.country) visitor.country = v.country;
+      // The keyword is on the ad's landing page only; keep it for the whole visitor.
+      if (!visitor.term && v.term) visitor.term = v.term;
+      if (!visitor.orgType && v.orgType) Object.assign(visitor, { orgName: v.orgName, orgDomain: v.orgDomain, orgType: v.orgType });
 
       const page = pageCounts.get(v.path) || { path: v.path, title: v.title, views: 0, visitors: new Set<string>() };
       page.views++;
@@ -450,6 +496,11 @@ router.get('/visitors', async (req: Request, res: Response) => {
         lastSeen: v.lastSeen,
         cameFrom: inbound.sourceLabel({ source: v.source, medium: v.medium }),
         campaign: v.campaign,
+        adKeyword: v.term,
+        // The company they browse from, when the network belongs to one; else
+        // network says what it was (isp, mobile, vpn, hosting, internal).
+        company: visitorCompany.isIdentified(v.orgType) ? { name: v.orgName, domain: v.orgDomain, type: v.orgType } : null,
+        network: v.orgType || null,
         landingPage: v.landingPage,
         country: v.country,
         region: inbound.regionOfCountry(v.country),
@@ -506,6 +557,122 @@ router.get('/visitors', async (req: Request, res: Response) => {
 });
 
 // ---- lead page: what an inbound lead read ----
+// ---- who at the company might it be ----
+// A visitor is anonymous: only their company is known. These are the people
+// there whose role fits what they read (e.g. NetSuite pages -> finance leaders),
+// the likeliest readers and the right people to contact, never a claim that
+// one of them is the visitor. Apollo people search is free (no credits); the
+// list is kept in memory for a day per company and service. Revealing a
+// person's email and LinkedIn profile costs 1 Apollo credit when found, runs
+// only on a click, at most VISITOR_REVEAL_DAILY_LIMIT a day (default 25), and
+// is saved (VisitorContact) so nobody is paid for twice.
+const peopleCache = new Map<string, { at: number; result: any }>();
+const PEOPLE_CACHE_MS = 24 * 3600000;
+const REVEAL_DAILY_LIMIT = Math.max(0, parseInt(process.env.VISITOR_REVEAL_DAILY_LIMIT || '25', 10) || 0);
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+/** The visitor's company and the people there whose role fits what they read. */
+async function likelyPeople(visitorId: string) {
+  if (!ID.test(visitorId)) throw new HttpError(400, 'Unknown visitor');
+  const visits = await prisma.webVisit.findMany({
+    where: { visitorId },
+    orderBy: { createdAt: 'asc' },
+    take: 200,
+    select: { path: true, title: true, term: true, orgName: true, orgDomain: true, orgType: true },
+  });
+  const org = visits.find((v) => v.orgType);
+  if (!org || !visitorCompany.isIdentified(org.orgType) || !(org.orgDomain || org.orgName)) {
+    throw new HttpError(404, "This visitor's company isn't known.");
+  }
+  // The service they were reading about: page titles, addresses and the ad keyword.
+  const reading = visits.map((v) => `${v.title || ''} ${v.path.replace(/[\/_-]+/g, ' ')} ${v.term || ''}`).join(' ');
+  const lob = matchLob(reading) || null;
+  const key = `${org.orgDomain || org.orgName}|${lob || 'any'}`;
+  const cached = peopleCache.get(key);
+  if (cached && cached.at > Date.now() - PEOPLE_CACHE_MS) return cached.result;
+
+  const found = await apollo.findDecisionMakers({ website: org.orgDomain, companyName: org.orgName || org.orgDomain, lob: lob || undefined });
+  const result = {
+    company: { name: org.orgName, domain: org.orgDomain },
+    service: lob ? (LOB_SERVICES as Record<string, string>)[lob] || lob : null,
+    people: found.candidates.map((c: any) => ({ id: c.id, firstName: c.firstName, name: c.name, title: c.title, hasEmail: c.hasEmail, fitsService: c.icpRank > 0 })),
+    matchedBy: found.matchedBy,
+  };
+  if (peopleCache.size > 500) peopleCache.clear();
+  peopleCache.set(key, { at: Date.now(), result });
+  return result;
+}
+
+const revealedView = (c: any) => ({ name: c.name, title: c.title, email: c.email, emailStatus: c.emailStatus, linkedinUrl: c.linkedinUrl, revealedAt: c.revealedAt });
+
+const peopleFailure = (res: Response, error: any) => {
+  const status = error?.status && error.status >= 400 && error.status < 600 ? error.status : 500;
+  if (status >= 500) console.error('Visitor people lookup failed:', error?.message);
+  res.status(status).json({ error: error?.message || 'Could not look up people at this company' });
+};
+
+router.get('/visitors/:visitorId/people', async (req: Request, res: Response) => {
+  try {
+    const result = await likelyPeople(req.params.visitorId);
+    // People already revealed (from any visitor's list) show their full details.
+    const ids = result.people.map((p: any) => p.id).filter(Boolean);
+    const revealed = ids.length ? await prisma.visitorContact.findMany({ where: { personId: { in: ids } } }) : [];
+    const byId = new Map(revealed.map((c) => [c.personId, c]));
+    res.json({
+      ...result,
+      people: result.people.map((p: any) => (byId.has(p.id) ? { ...p, revealed: revealedView(byId.get(p.id)) } : p)),
+      revealsLeftToday: await revealsLeftToday(),
+    });
+  } catch (error: any) {
+    peopleFailure(res, error);
+  }
+});
+
+async function revealsLeftToday(): Promise<number> {
+  const { used } = await usageLimit.usageCount('apollo-visitor-reveal', 'day');
+  return Math.max(0, REVEAL_DAILY_LIMIT - used);
+}
+
+// Reveal one of those people: email and LinkedIn profile (1 Apollo credit when found).
+router.post('/visitors/:visitorId/people/:personId/reveal', async (req: Request, res: Response) => {
+  try {
+    const personId = String(req.params.personId || '');
+    const saved = await prisma.visitorContact.findUnique({ where: { personId } });
+    if (saved) return res.json({ revealed: revealedView(saved), revealsLeftToday: await revealsLeftToday() });
+
+    // Only someone on this visitor's own list, so credits go only where the page offers it.
+    const result = await likelyPeople(req.params.visitorId);
+    if (!result.people.some((p: any) => p.id === personId)) throw new HttpError(404, 'This person is not on the list for this visitor.');
+    if (!(await usageLimit.reserveUsage('apollo-visitor-reveal', REVEAL_DAILY_LIMIT, 'day'))) {
+      throw new HttpError(429, `Today's limit of ${REVEAL_DAILY_LIMIT} reveals from the visitors page is used up. It resets at midnight UTC.`);
+    }
+    const contact = await apollo.revealContact(personId);
+    if (!contact) throw new HttpError(404, 'Apollo could not find this person (no credit used).');
+    const row = await prisma.visitorContact.upsert({
+      where: { personId },
+      create: {
+        personId,
+        companyDomain: result.company.domain || contact.organizationDomain || null,
+        companyName: result.company.name || contact.organization || null,
+        name: contact.name,
+        title: contact.title,
+        email: contact.email,
+        emailStatus: contact.emailStatus,
+        linkedinUrl: contact.linkedinUrl,
+      },
+      update: {},
+    });
+    res.json({ revealed: revealedView(row), revealsLeftToday: await revealsLeftToday() });
+  } catch (error: any) {
+    peopleFailure(res, error);
+  }
+});
+
 router.get('/leads/:id/journey', async (req: Request, res: Response) => {
   try {
     const visits = await prisma.webVisit.findMany({

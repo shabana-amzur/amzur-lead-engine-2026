@@ -4,6 +4,7 @@
 // All providers return the same shape:
 //   { title, url, content, published_date, provider }
 const axios = require('axios');
+const { reserveUsage, usageCount } = require('./usageLimit');
 
 const TIMEOUT_MS = 15000;
 const COOLDOWN_MS = 30 * 60 * 1000; // skip a failing provider for 30 minutes
@@ -43,18 +44,10 @@ let braveNextSlot = 0;
 
 // Brave charges past its free $5 monthly credit (about 1,000 searches), so at
 // most BRAVE_MONTHLY_LIMIT requests are sent per calendar month (UTC). The
-// count lives in the database (SearchUsage) so all server instances share it,
-// and every request is counted before it is sent, retries included. If the
+// count lives in the database (lib/usageLimit.js) so all server instances share
+// it, and every request is counted before it is sent, retries included. If the
 // count can't be checked, Brave is not used: better no search than a charge.
 const BRAVE_MONTHLY_LIMIT = Math.max(0, parseInt(process.env.BRAVE_MONTHLY_LIMIT || '1000', 10) || 0);
-
-let usageDb = null;
-function usageDatabase() {
-  // Reuse the app's client when it exists (src/lib/prisma.ts); plain-node
-  // scripts get their own.
-  if (!usageDb) usageDb = globalThis.prisma || new (require('@prisma/client').PrismaClient)();
-  return usageDb;
-}
 
 class SearchLimitReached extends Error {
   constructor(message) {
@@ -65,27 +58,19 @@ class SearchLimitReached extends Error {
 
 /** Count one Brave request this month, or throw when the monthly limit is used up. */
 async function reserveBraveRequest() {
-  const month = new Date().toISOString().slice(0, 7);
-  let rows;
+  let allowed;
   try {
-    rows = await usageDatabase().$queryRaw`
-      INSERT INTO "SearchUsage" ("provider", "month", "count", "updatedAt")
-      SELECT 'brave', ${month}, 1, NOW() WHERE ${BRAVE_MONTHLY_LIMIT} > 0
-      ON CONFLICT ("provider", "month") DO UPDATE
-        SET "count" = "SearchUsage"."count" + 1, "updatedAt" = NOW()
-        WHERE "SearchUsage"."count" < ${BRAVE_MONTHLY_LIMIT}
-      RETURNING "count"`;
+    allowed = await reserveUsage('brave', BRAVE_MONTHLY_LIMIT, 'month');
   } catch (error) {
     throw new SearchLimitReached(`Brave usage could not be checked (${error.message}); not using Brave`);
   }
-  if (!rows.length) throw new SearchLimitReached(`Brave monthly limit of ${BRAVE_MONTHLY_LIMIT} searches reached for ${month}`);
+  if (!allowed) throw new SearchLimitReached(`Brave monthly limit of ${BRAVE_MONTHLY_LIMIT} searches reached`);
 }
 
 /** Brave requests sent this calendar month (UTC) and the limit. */
 async function braveUsage() {
-  const month = new Date().toISOString().slice(0, 7);
-  const rows = await usageDatabase().$queryRaw`SELECT "count" FROM "SearchUsage" WHERE "provider" = 'brave' AND "month" = ${month}`;
-  return { month, used: rows.length ? rows[0].count : 0, limit: BRAVE_MONTHLY_LIMIT };
+  const { period, used } = await usageCount('brave', 'month');
+  return { month: period, used, limit: BRAVE_MONTHLY_LIMIT };
 }
 
 async function withBraveRetry(call) {

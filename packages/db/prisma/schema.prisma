@@ -51,12 +51,13 @@ model ScanRun {
   @@index([startedAt])
 }
 
-// Paid web-search requests sent per provider per calendar month (UTC), so a
-// provider with a free monthly allowance (Brave: 1,000) is never used past it.
+// Calls made to a capped outside service per period (lib/usageLimit.js), so a
+// free allowance is never exceeded: Brave per calendar month ("2026-12"),
+// ipapi.is per day ("2026-12-02", stored in the same column).
 // Counted in the database so every server instance shares one total.
 model SearchUsage {
   provider  String
-  month     String   // YYYY-MM, UTC
+  month     String   // period: YYYY-MM or YYYY-MM-DD, UTC
   count     Int      @default(0)
   updatedAt DateTime @updatedAt
 
@@ -76,6 +77,11 @@ model WebVisit {
   source      String?
   medium      String?
   campaign    String?
+  term        String? // Google Ads keyword (utm_term) when the visit came from an ad
+  // Organisation the visitor's network belongs to (lib/visitorCompany.js); the IP itself is never stored.
+  orgName     String?
+  orgDomain   String?
+  orgType     String? // business | education | government | banking, or isp | mobile | hosting | vpn | internal | unknown
   country     String?
   city        String?
   device      String?
@@ -89,4 +95,20 @@ model WebVisit {
   @@index([visitorId])
   @@index([createdAt])
   @@index([leadId])
+}
+
+// A person at a website visitor's company whose email was revealed in Apollo
+// (1 credit) from the Website visitors page, kept so it is never paid for twice.
+model VisitorContact {
+  personId      String   @id // Apollo person id
+  companyDomain String?
+  companyName   String?
+  name          String
+  title         String?
+  email         String?
+  emailStatus   String?
+  linkedinUrl   String?
+  revealedAt    DateTime @default(now())
+
+  @@index([companyDomain])
 }

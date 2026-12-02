@@ -2,7 +2,7 @@
 
 // Website visitors: who is browsing amzur.com, where they came from and what
 // they read. Visitors who filled in the form link to their inbound lead.
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { inboundAPI } from '@/lib/api';
@@ -44,6 +44,15 @@ const countryName = (code: string) => {
   }
 };
 
+// Why a visitor's company isn't shown: what their network belongs to.
+const NETWORK_LABELS: Record<string, string> = {
+  isp: 'Home / office broadband',
+  mobile: 'Mobile network',
+  vpn: 'VPN',
+  hosting: 'Cloud / hosting',
+  internal: 'Amzur (internal)',
+};
+
 const pageName = (title: string | null, path: string) => (title ? title.replace(/\s*[|–-]\s*Amzur.*$/i, '') : path) || path;
 
 // A ranked list with one thin bar per row (single series: one hue, value labelled).
@@ -82,6 +91,124 @@ function BarList({
   );
 }
 
+// People at a visitor's company whose role fits what they read: the likeliest
+// readers and the right people to contact. A visitor is anonymous, so this is
+// never "who it was". The list is a free Apollo search; revealing a person's
+// email and LinkedIn profile costs 1 Apollo credit and is saved for next time.
+type LikelyPerson = {
+  id: string;
+  firstName: string | null;
+  name: string;
+  title: string | null;
+  hasEmail: boolean;
+  fitsService: boolean;
+  revealed?: { name: string; title: string | null; email: string | null; emailStatus: string | null; linkedinUrl: string | null };
+};
+
+// Free: LinkedIn's people search for them (the exact profile comes with a reveal).
+const linkedInSearch = (person: LikelyPerson, company: string) =>
+  `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent([person.firstName || person.name.split(' ')[0], company].filter(Boolean).join(' '))}`;
+
+function LikelyPeople({ visitorId }: { visitorId: string }) {
+  const { data, error, isLoading, mutate } = useSWR(`/api/inbound/visitors/${visitorId}/people`, () => inboundAPI.people(visitorId));
+  const [revealing, setRevealing] = useState('');
+  const [revealError, setRevealError] = useState('');
+  if (isLoading) return <p className="text-sm text-gray-500">Looking up people at this company…</p>;
+  if (error) return <p className="text-sm text-red-600">{error.message || 'Could not look up people at this company.'}</p>;
+  const people: LikelyPerson[] = data?.people || [];
+  const company = data?.company?.name || data?.company?.domain || 'this company';
+  const left: number | undefined = data?.revealsLeftToday;
+
+  const reveal = async (person: LikelyPerson) => {
+    setRevealing(person.id);
+    setRevealError('');
+    try {
+      const result = await inboundAPI.revealPerson(visitorId, person.id);
+      await mutate(
+        {
+          ...data,
+          revealsLeftToday: result.revealsLeftToday,
+          people: people.map((p) => (p.id === person.id ? { ...p, revealed: result.revealed } : p)),
+        },
+        { revalidate: false }
+      );
+    } catch (e: any) {
+      setRevealError(e?.message || 'Could not reveal this person.');
+    } finally {
+      setRevealing('');
+    }
+  };
+
+  return (
+    <div className="text-sm">
+      <p className="text-gray-700">
+        {data?.service ? (
+          <>
+            They read about <span className="font-medium">{data.service}</span>. People at {company} in roles that look after it:
+          </>
+        ) : (
+          <>Senior technology and operations people at {company}:</>
+        )}
+      </p>
+      <p className="text-xs text-gray-500 mt-0.5">
+        Best guesses from their role, not who visited: the visitor stays anonymous until they fill in the contact form. Revealing an email and
+        LinkedIn profile uses 1 Apollo credit{typeof left === 'number' ? ` (${left} left today)` : ''}.
+      </p>
+      {revealError && <p className="mt-1 text-xs text-red-600">{revealError}</p>}
+      {people.length === 0 ? (
+        <p className="mt-2 text-gray-500">Apollo has no senior people listed at {company}.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-gray-200 rounded-md border border-gray-200 bg-white">
+          {people.map((p) => {
+            const r = p.revealed;
+            return (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
+                <div className="min-w-0">
+                  <span className="font-medium text-gray-900">{r?.name || p.name}</span>
+                  <span className="ml-2 text-gray-600">{r?.title || p.title || 'Title unknown'}</span>
+                  {r && (
+                    <div className="text-xs mt-0.5 flex flex-wrap gap-x-3">
+                      {r.email ? (
+                        <a href={`mailto:${r.email}`} className="text-blue-600 hover:text-blue-800">
+                          {r.email}
+                        </a>
+                      ) : (
+                        <span className="text-gray-500">No email found</span>
+                      )}
+                      {r.email && r.emailStatus && r.emailStatus !== 'verified' && <span className="text-amber-700">{r.emailStatus.replace(/_/g, ' ')}</span>}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 text-xs">
+                  {r?.linkedinUrl ? (
+                    <a href={r.linkedinUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-blue-600 hover:text-blue-800">
+                      LinkedIn profile
+                    </a>
+                  ) : (
+                    <a href={linkedInSearch(p, company)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800" title="Free: searches LinkedIn by first name and company">
+                      Find on LinkedIn
+                    </a>
+                  )}
+                  {!r && (
+                    <button
+                      type="button"
+                      onClick={() => reveal(p)}
+                      disabled={!!revealing || left === 0}
+                      className="rounded-md border border-blue-200 bg-blue-50 px-2 py-1 font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                    >
+                      {revealing === p.id ? 'Revealing…' : p.hasEmail ? 'Reveal email & LinkedIn (1 credit)' : 'Reveal LinkedIn (1 credit)'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function VisitorsPage() {
   const [days, setDays] = useState(30);
   const [includeAutomated, setIncludeAutomated] = useState(false);
@@ -89,6 +216,10 @@ export default function VisitorsPage() {
   // "Came from": a channel ("medium:paid") or one source ("label:Google (paid ad)").
   const [from, setFrom] = useState('');
   const [page, setPage] = useState(1);
+  // Only visitors whose network belongs to a company (lib/visitorCompany.js on the API).
+  const [companiesOnly, setCompaniesOnly] = useState(false);
+  // Visitor whose "Who might this be?" list is open.
+  const [peopleFor, setPeopleFor] = useState('');
   const { data, error } = useSWR(`/api/inbound/visitors?days=${days}&automated=${includeAutomated}&country=${country}&from=${from}`, () =>
     inboundAPI.visitors(days, { includeAutomated, country, from })
   );
@@ -101,7 +232,9 @@ export default function VisitorsPage() {
   };
   const countries: { code: string; visitors: number }[] = data?.countries || [];
   const totals = data?.totals;
-  const visitors: any[] = data?.visitors || [];
+  const allVisitors: any[] = data?.visitors || [];
+  const identifiedCount = allVisitors.filter((v) => v.company).length;
+  const visitors = companiesOnly ? allVisitors.filter((v) => v.company) : allVisitors;
   const pageCount = Math.max(1, Math.ceil(visitors.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const shown = visitors.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -172,6 +305,17 @@ export default function VisitorsPage() {
                 ))}
               </select>
             </label>
+            <button
+              type="button"
+              onClick={() => {
+                setCompaniesOnly(!companiesOnly);
+                setPage(1);
+              }}
+              aria-pressed={companiesOnly}
+              className={`rounded-md border px-3 py-1.5 text-sm ${companiesOnly ? 'border-blue-300 bg-blue-50 text-blue-800 font-medium' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}
+            >
+              Identified companies ({identifiedCount.toLocaleString('en-US')})
+            </button>
             <div className="flex rounded-md border border-gray-300 bg-white overflow-hidden text-sm">
               {RANGES.map((range) => (
                 <button
@@ -284,6 +428,7 @@ export default function VisitorsPage() {
               <thead className="bg-gray-50 text-xs text-gray-500 text-left">
                 <tr>
                   <th className="px-4 py-2 font-medium">Last seen</th>
+                  <th className="px-4 py-2 font-medium">Company</th>
                   <th className="px-4 py-2 font-medium">Came from</th>
                   <th className="px-4 py-2 font-medium">Location · device</th>
                   <th className="px-4 py-2 font-medium text-right">Visits</th>
@@ -296,19 +441,49 @@ export default function VisitorsPage() {
               <tbody className="divide-y divide-gray-100">
                 {data && visitors.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-6 text-center text-gray-500">
-                      {country
+                    <td colSpan={9} className="px-4 py-6 text-center text-gray-500">
+                      {companiesOnly
+                        ? 'No visitors from an identified company in this period. Visitors on home broadband, mobile data or a VPN can\'t be matched to a company.'
+                        : country
                         ? `No visitors from ${countryName(country)} in this period.`
                         : 'No visits recorded in this period. Once the tracker is added to amzur.com, visits appear here.'}
                     </td>
                   </tr>
                 )}
                 {shown.map((v) => (
-                  <tr key={v.visitorId} className="align-top">
+                  <Fragment key={v.visitorId}>
+                  <tr className="align-top">
                     <td className="px-4 py-3 whitespace-nowrap text-gray-700">{when(v.lastSeen)}</td>
+                    <td className="px-4 py-3 text-gray-700">
+                      {v.company ? (
+                        <>
+                          <div className="font-medium text-gray-900">{v.company.name || v.company.domain}</div>
+                          {v.company.domain && (
+                            <a href={`https://${v.company.domain}`} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:text-blue-800">
+                              {v.company.domain}
+                            </a>
+                          )}
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setPeopleFor(peopleFor === v.visitorId ? '' : v.visitorId)}
+                              aria-expanded={peopleFor === v.visitorId}
+                              className="mt-1 text-xs font-medium text-blue-600 hover:text-blue-800"
+                            >
+                              {peopleFor === v.visitorId ? 'Hide people' : 'Who might this be?'}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-gray-400" title="Their network belongs to an internet provider, mobile carrier, VPN or cloud host, not a company">
+                          {NETWORK_LABELS[v.network] || 'Not identified'}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-gray-700">
                       {v.cameFrom}
                       {v.campaign && <div className="text-xs text-gray-500">Campaign: {v.campaign}</div>}
+                      {v.adKeyword && <div className="text-xs text-gray-700">Ad keyword: <span className="font-medium">{v.adKeyword}</span></div>}
                     </td>
                     <td className="px-4 py-3 text-gray-700 whitespace-nowrap">
                       {v.country ? (
@@ -346,6 +521,14 @@ export default function VisitorsPage() {
                       )}
                     </td>
                   </tr>
+                  {peopleFor === v.visitorId && (
+                    <tr>
+                      <td colSpan={9} className="bg-gray-50 px-4 py-3">
+                        <LikelyPeople visitorId={v.visitorId} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

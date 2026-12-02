@@ -188,6 +188,11 @@ export const inboundAPI = {
       }${from ? `&from=${encodeURIComponent(from)}` : ''}`
     ),
   journey: async (leadId) => fetchAPI(`/api/inbound/leads/${leadId}/journey`),
+  // People at a visitor's company whose role fits the pages they read (free Apollo search).
+  people: async (visitorId) => fetchAPI(`/api/inbound/visitors/${encodeURIComponent(visitorId)}/people`),
+  // Their email and LinkedIn profile: 1 Apollo credit when found.
+  revealPerson: async (visitorId, personId) =>
+    fetchAPI(`/api/inbound/visitors/${encodeURIComponent(visitorId)}/people/${encodeURIComponent(personId)}/reveal`, { method: 'POST' }),
 };
 
 // Health check

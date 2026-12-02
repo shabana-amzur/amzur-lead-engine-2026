@@ -47,20 +47,32 @@ const SOCIAL = [
 ];
 
 /**
- * Where a visit came from, from its UTM tags or else its referrer.
- * @returns {{ source: string, medium: string, campaign: string|null }}
+ * Where a visit came from, from its UTM tags or else its referrer, plus the
+ * ad keyword when the link carries one (utm_term; Google Ads fills it from
+ * {keyword} in the ads' tracking template).
+ * @returns {{ source: string, medium: string, campaign: string|null, term: string|null }}
  *   medium: paid | organic | ai | social | email | referral | direct
  */
 function classifySource({ referrer, utm = {}, pageUrl }) {
   // UTM tags sent separately, else read from the page address.
-  if (!utm.source && !utm.medium) {
+  if (!utm.source && !utm.medium && !utm.term) {
     try {
       const params = new URL(pageUrl).searchParams;
-      utm = { source: params.get('utm_source'), medium: params.get('utm_medium'), campaign: params.get('utm_campaign') };
+      utm = { source: params.get('utm_source'), medium: params.get('utm_medium'), campaign: params.get('utm_campaign'), term: params.get('utm_term') };
     } catch {
       // not a URL
     }
   }
+  return { ...sourceFromUtmOrReferrer({ referrer, utm, pageUrl }), term: adKeyword(utm.term) };
+}
+
+// "{keyword}" left unfilled (the template was used outside Google Ads) is not a keyword.
+function adKeyword(term) {
+  const keyword = String(term || '').replace(/\s+/g, ' ').trim();
+  return keyword && !/^\{.*\}$/.test(keyword) ? keyword.slice(0, 200) : null;
+}
+
+function sourceFromUtmOrReferrer({ referrer, utm, pageUrl }) {
   const utmSource = (utm.source || '').trim();
   const utmMedium = (utm.medium || '').trim().toLowerCase();
   const campaign = (utm.campaign || '').trim() || null;
