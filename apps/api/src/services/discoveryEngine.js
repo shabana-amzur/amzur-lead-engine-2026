@@ -1725,12 +1725,27 @@ function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousC
 }
 
 export async function discoverTriggerLeads(seenCompanies) {
-  const stats = { headlines: 0, candidates: 0, checked: 0, filings: 0, saved: 0 };
+  const stats = { headlines: 0, candidates: 0, checked: 0, filings: 0, saved: 0, skips: {}, errors: [] };
+  // Why companies weren't saved (numbers dropped so reasons group), for the scan report.
+  const countSkip = (reason) => {
+    const group = String(reason).replace(/\$?\d[\d,.]*\d?[MBK]?\b/g, 'N').slice(0, 100);
+    stats.skips[group] = (stats.skips[group] || 0) + 1;
+  };
+  // A failed request is not a "no": it is reported and retried next scan, never remembered.
+  const noteError = (what, error) => {
+    const status = error?.response?.status;
+    if (stats.errors.length < 8) stats.errors.push(`${what}: ${status ? `HTTP ${status}` : error?.message || error}`.slice(0, 160));
+    console.error(`   ⚠️  ${what} failed (${status || error?.message}); not remembered, retried next scan`);
+  };
   const recent = await prisma.signalCheck
     .findMany({ where: { checkedAt: { gte: new Date(Date.now() - SIGNAL_RECHECK_DAYS * 86400000) } }, select: { key: true } })
     .catch(() => []);
   const checkedBefore = new Set(recent.map((row) => row.key));
-  const remember = (key, source, outcome) =>
+  const remember = (key, source, outcome) => {
+    countSkip(outcome);
+    return rememberCheck(key, source, outcome);
+  };
+  const rememberCheck = (key, source, outcome) =>
     prisma.signalCheck
       .upsert({ where: { key }, create: { key, source, outcome: outcome.slice(0, 300) }, update: { source, outcome: outcome.slice(0, 300), checkedAt: new Date() } })
       .catch(() => null);
@@ -1810,14 +1825,20 @@ export async function discoverTriggerLeads(seenCompanies) {
     const name = event.company;
     const lob = event.lob || 'ERP';
     try {
-      let profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch(() => null);
+      let profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch((error) => {
+        noteError(`Company profile for ${name}`, error);
+        return null;
+      });
       stats.checked++;
       // Listed US companies: exact revenue and head-office state from SEC filings (free),
       // when the web profile didn't confirm them.
       if (!profile?.revenue || !profile?.headquarters) {
-        const cik = await findCik(name).catch(() => null);
+        const cik = await findCik(name).catch((error) => (noteError('SEC company list', error), null));
         if (cik) {
-          const [details, revenue] = await Promise.all([companyDetails(cik).catch(() => null), annualRevenue(cik).catch(() => null)]);
+          const [details, revenue] = await Promise.all([
+            companyDetails(cik).catch((error) => (noteError(`SEC company details for ${name}`, error), null)),
+            annualRevenue(cik).catch((error) => (noteError(`SEC revenue for ${name}`, error), null)),
+          ]);
           if (details && US_STATES.has(details.state)) {
             profile = {
               ...(profile || { name }),
@@ -1831,7 +1852,8 @@ export async function discoverTriggerLeads(seenCompanies) {
         }
       }
       if (!profile) {
-        await remember(key, item.type, 'company profile not found');
+        // Not remembered: "not found" can also mean the search providers were unavailable.
+        countSkip('company profile not found');
         console.log(`   ⏭️  Skipped: ${name} (company profile not found)`);
         return;
       }
@@ -1897,7 +1919,7 @@ export async function discoverTriggerLeads(seenCompanies) {
   const filings = new Map();
   for (const { phrase, lob } of FILING_PHRASES) {
     const hits = await searchFilings(phrase, { days: LEAD_MAX_AGE_DAYS }).catch((error) => {
-      console.error(`SEC search error for "${phrase}":`, error.message);
+      noteError(`SEC search "${phrase}"`, error);
       return [];
     });
     for (const hit of hits) {
@@ -1925,7 +1947,12 @@ export async function discoverTriggerLeads(seenCompanies) {
         await remember(key, 'sec_filing', `business address outside the USA (${hit.state || 'unknown'})`);
         continue;
       }
-      const [details, revenue] = await Promise.all([companyDetails(hit.cik).catch(() => null), annualRevenue(hit.cik).catch(() => null)]);
+      let fetchFailed = false;
+      const [details, revenue] = await Promise.all([
+        companyDetails(hit.cik).catch((error) => ((fetchFailed = true), noteError(`SEC company details for ${name}`, error), null)),
+        annualRevenue(hit.cik).catch((error) => ((fetchFailed = true), noteError(`SEC revenue for ${name}`, error), null)),
+      ]);
+      if (fetchFailed) continue; // retried next scan
       if (isItServicesSic(details?.sic)) {
         await remember(key, 'sec_filing', `IT services / software company (${details.sicDescription})`);
         console.log(`   ⏭️  Skipped: ${name} (IT services / software: ${details.sicDescription})`);
@@ -1942,13 +1969,18 @@ export async function discoverTriggerLeads(seenCompanies) {
       let phrase = null;
       let lob = null;
       for (const match of matches.sort((a, b) => String(b.hit.fileDate).localeCompare(String(a.hit.fileDate)))) {
-        const found = await filingSentence(match.hit.url, match.phrase).catch(() => null);
+        const found = await filingSentence(match.hit.url, match.phrase).catch((error) => {
+          fetchFailed = true;
+          noteError(`SEC filing text for ${name}`, error);
+          return null;
+        });
         if (isCurrentProject(found)) {
           ({ hit, phrase, lob } = match);
           sentence = found;
           break;
         }
       }
+      if (!sentence && fetchFailed) continue; // couldn't read the filing: retried next scan
       if (!sentence) {
         await remember(key, 'sec_filing', 'filing describes a finished or hypothetical project');
         console.log(`   ⏭️  Skipped: ${name} (project finished or only hypothetical)`);
@@ -2379,6 +2411,17 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       newLeadsFound += triggers.saved;
       totalCompaniesScanned += triggers.candidates + triggers.filings;
       sourcesBreakdown['Trigger events (new leaders, acquisitions, SEC filings)'] = triggers.candidates + triggers.filings;
+      // What happened to them, readable in the scan history (/api/scan/history).
+      sourcesBreakdown.__triggers = {
+        newsCompanies: triggers.candidates,
+        secCompanies: triggers.filings,
+        saved: triggers.saved,
+        skipped: Object.entries(triggers.skips)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 12)
+          .map(([reason, count]) => `${count}× ${reason}`),
+        errors: triggers.errors,
+      };
     }
   }
 

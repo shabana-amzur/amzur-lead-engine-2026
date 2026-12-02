@@ -30,6 +30,8 @@ const FILING_PHRASES = [
 const US_STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
 
 const sec = (url) => axios.get(url, { headers: { 'User-Agent': UA(), 'Accept-Encoding': 'gzip, deflate' }, timeout: TIMEOUT_MS });
+// SEC has no record (a filer without XBRL data): null, unlike a failed request, which throws.
+const secOrNull = (url) => sec(url).catch((error) => (error?.response?.status === 404 ? { data: null } : Promise.reject(error)));
 
 /** "ORION ENERGY SYSTEMS, INC.  (OESX)  (CIK 0001409375)" -> "ORION ENERGY SYSTEMS, INC." */
 const filerName = (display) => String(display || '').replace(/\s*\(CIK[^)]*\)\s*$/, '').replace(/\s*\([A-Z0-9., -]+\)\s*$/, '').trim();
@@ -75,7 +77,7 @@ async function searchFilings(phrase, { days = 30 } = {}) {
 
 /** Latest full-year revenue (USD) from the company's XBRL filings, or null. */
 async function annualRevenue(cik) {
-  const { data } = await sec(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(cik).padStart(10, '0')}.json`);
+  const { data } = await secOrNull(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(cik).padStart(10, '0')}.json`);
   const gaap = (data && data.facts && data.facts['us-gaap']) || {};
   let best = null;
   for (const tag of ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet']) {
@@ -119,7 +121,8 @@ async function findCik(name) {
 
 /** Company details SEC keeps: website (often blank), industry (SIC) and business address. */
 async function companyDetails(cik) {
-  const { data } = await sec(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`);
+  const { data } = await secOrNull(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`);
+  if (!data) return null;
   const address = (data && data.addresses && data.addresses.business) || {};
   return {
     name: data?.name || null,
