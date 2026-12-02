@@ -208,10 +208,17 @@ const TEST_MESSAGE = /^(test(ing)?|this is a test|test (message|enquiry|inquiry|
 const SALES_PITCH =
   /\b(seo (services|agency|expert)|backlinks?|link[- ]building|guest post(ing)?|rank (your|on) (website|google|the first page)|first page of google|increase your (traffic|sales|leads)|lead generation services|web design services|white[- ]label|we (offer|provide) (affordable|cheap|dedicated|skilled|top)|(i|we) (am|are) reaching out to offer|our company (offers|provides)|hire (our )?(dedicated )?developers from us|outsourc\w+ partner for your|crypto|casino|forex|loan offer|(partner|partnership) (opportunit(y|ies)|program(me)?)|potential partnership|referral partner(ship)?|partner to support (opportunities|our clients)|within our client network|best person to speak (with|to) regarding (a |an )?(potential )?partnership|(just )?want(s|ed)? to (sell|introduce|show) (you )?our)\b/i;
 
+// People asking Amzur for a job, not buying from it (score 0, decided
+// 2026-12-02): "im searching beter opportunity in hyderabad and vizag. please
+// any requirements are there please send me my mail id" (Tumbali Narendra Kumar).
+// A buyer's "open positions to fill" or "staffing" request is not caught.
+const JOB_SEEKER =
+  /\b((searching|looking|seeking|search) (for )?(a |an |any |some )?(\w+ )?(job|jobs|opportunit(y|ies)|openings?|vacanc(y|ies)|employment|career)|(job|career|employment) opportunit(y|ies) (for me|in|at)|(my|attached|updated|enclosed) (resume|cv|biodata|profile for)|(please |kindly )?(send|share|forward) me (any |the )?(job|jobs|openings?|requirements?|vacanc(y|ies))|(any|if) (job )?(requirements?|openings?|vacanc(y|ies)) (are |is )?(there|available)|(i am|i'm|im) (a )?fresher|apply(ing)? for (a |the |any )?(job|position|post|role|internship)|internship|hire me|work from home job)\b/i;
+
 /**
  * Judge a website enquiry: an internal test, a test / junk message, a vendor
- * selling to Amzur, or a genuine enquiry.
- * @returns {{ status: 'internal'|'junk'|'pitch'|'not_buyer'|'out_of_scope'|'genuine', reason: string }}
+ * selling to Amzur, a job seeker, or a genuine enquiry.
+ * @returns {{ status: 'internal'|'junk'|'pitch'|'job_seeker'|'not_buyer'|'out_of_scope'|'genuine', reason: string }}
  */
 function assessEnquiry(signals = {}) {
   const inbound = signals.inbound || {};
@@ -225,6 +232,7 @@ function assessEnquiry(signals = {}) {
     return { status: 'junk', reason: message ? 'Message too short to be a real request; looks like a test or spam' : 'No message' };
   }
   if (SALES_PITCH.test(message)) return { status: 'pitch', reason: 'Reads like a vendor or partner pitching to Amzur, not a buyer' };
+  if (JOB_SEEKER.test(message)) return { status: 'job_seeker', reason: 'Someone asking Amzur for a job, not a buyer' };
   // Churches / religious bodies / non-profits (2026 MQL sheet) aren't buyers.
   const organisation = `${inbound.company || ''} ${domain} ${(signals.company && signals.company.linkedinIndustry) || ''}`;
   if (NON_PROFIT_NAME.test(organisation) || NON_PROFIT_INDUSTRY.test(organisation)) {

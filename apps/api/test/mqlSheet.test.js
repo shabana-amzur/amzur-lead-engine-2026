@@ -58,3 +58,21 @@ test('Procurement, finance managers and IT admins count as NetSuite contacts', (
   const role = checkIcp({ companyName: 'X', lob: 'ERP', signals: { leadType: 'inbound_form', inbound: { jobTitle: 'Procurement Officer' } } }).checks.role;
   assert.equal(role.status, 'match');
 });
+
+test('Website enquiries from job seekers score 0 (Tumbali Narendra Kumar, 2026-12-02)', () => {
+  const { scoreLead } = require('../src/lib/leadScore');
+  const jobSeeker = enquiry('hi this is narendra kumar im working at kgn technologies . im searching beter opportunity in hyderabad and vizag. please any requirements are there please send me my mail id tumbalinare12@outlook.com. and contract me +919542714782');
+  assert.equal(assessEnquiry(jobSeeker).status, 'job_seeker');
+  assert.equal(scoreLead({ lob: 'Cloud', intentSignal: '', signals: jobSeeker }, { status: 'unverified' }).score, 0);
+  for (const message of [
+    'I am looking for a job as a Java developer, please find my updated resume attached',
+    'Kindly share me any openings for freshers. I am a fresher with B.Tech',
+    'I would like to apply for the position of QA engineer',
+  ]) assert.equal(assessEnquiry(enquiry(message)).status, 'job_seeker', message);
+  // Buyers who mention jobs or openings are still genuine.
+  for (const message of [
+    'We have 5 open positions for Java developers and need a staffing partner to fill them on contract',
+    'We are looking for a partner to build a job portal for our recruitment business',
+    'Our team is searching for a NetSuite implementation partner for our US entity',
+  ]) assert.equal(assessEnquiry(enquiry(message)).status, 'genuine', message);
+});
