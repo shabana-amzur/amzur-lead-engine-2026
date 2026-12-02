@@ -285,6 +285,28 @@ const PROVIDERS = [
   },
 ];
 
+// Pages that are never a lead, dropped from every provider's results. Brave in
+// particular reads "site:greenhouse.io" loosely and returns them; a scan then
+// saved e.g. "Greenhouse AI features" (a help article) or "Latest Cloud" (a
+// tender directory's listing page) as if they were companies.
+//  - Job-board sites other than their job postings: Greenhouse / Lever / Ashby
+//    help centres, blogs and marketing pages.
+//  - Tender directories that list many buyers' RFPs on one page.
+const JOB_POSTING_HOSTS = /^(job-boards|boards)(\.eu)?\.greenhouse\.io$|^jobs(\.eu)?\.lever\.co$|^jobs\.ashbyhq\.com$/;
+const JOB_BOARD_SITES = /(^|\.)(greenhouse\.io|greenhouse\.com|lever\.co|ashbyhq\.com)$/;
+const TENDER_DIRECTORIES = /(^|\.)(globaltenders\.com|tenderbulletins\.co\.za|tendersinfo\.com|tendersontime\.com|tenderimpulse\.com|tendertiger\.com)$/;
+
+function isNotALeadPage(url) {
+  let host;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return false;
+  }
+  if (JOB_BOARD_SITES.test(host) && !JOB_POSTING_HOSTS.test(host)) return true;
+  return TENDER_DIRECTORIES.test(host);
+}
+
 // Errors that mean "this provider can't serve us right now" (limits, bad key).
 function isProviderUnavailable(error) {
   const status = error.response && error.response.status;
@@ -317,7 +339,7 @@ async function searchWeb(query, options = {}) {
       continue;
     }
     try {
-      const results = await provider.search(query, options);
+      const results = (await provider.search(query, options)).filter((r) => !isNotALeadPage(r.url));
       return { results: results.map((r) => ({ ...r, provider: provider.name })), provider: provider.name, errors };
     } catch (error) {
       const info = describeError(error);
@@ -336,4 +358,4 @@ async function searchWeb(query, options = {}) {
 
 const configuredProviders = () => PROVIDERS.filter((p) => p.key()).map((p) => p.name);
 
-module.exports = { searchWeb, configuredProviders, braveUsage };
+module.exports = { searchWeb, configuredProviders, braveUsage, isNotALeadPage };
