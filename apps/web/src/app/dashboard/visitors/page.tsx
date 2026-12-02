@@ -420,14 +420,9 @@ export default function VisitorsPage() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              Visitors who haven’t filled in the form are anonymous; when their network belongs to a company, the company is shown.
-            </p>
             {(hiddenAutomated > 0 || includeAutomated) && (
               <p className="text-xs text-gray-500 mt-1">
-                {includeAutomated
-                  ? 'Showing likely automated visits too. '
-                  : `${hiddenAutomated} likely automated visit${hiddenAutomated === 1 ? '' : 's'} hidden: no referrer and only the privacy policy or other legal pages, typical of email link scanners. `}
+                {includeAutomated ? 'Including likely automated visits (email link scanners). ' : `${hiddenAutomated.toLocaleString('en-US')} automated visits hidden. `}
                 <button
                   type="button"
                   onClick={() => {
@@ -436,7 +431,7 @@ export default function VisitorsPage() {
                   }}
                   className="text-blue-600 hover:text-blue-800"
                 >
-                  {includeAutomated ? 'Hide them' : 'Show them'}
+                  {includeAutomated ? 'Hide them' : 'Show'}
                 </button>
               </p>
             )}
@@ -445,21 +440,16 @@ export default function VisitorsPage() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-2 font-medium whitespace-nowrap">Last seen</th>
-                  <th className="px-4 py-2 font-medium whitespace-nowrap">Company</th>
-                  <th className="px-4 py-2 font-medium whitespace-nowrap">Came from</th>
-                  <th className="px-4 py-2 font-medium whitespace-nowrap">Location · device</th>
-                  <th className="px-4 py-2 font-medium text-right whitespace-nowrap">Visits</th>
-                  <th className="px-4 py-2 font-medium text-right whitespace-nowrap">Pages</th>
-                  <th className="px-4 py-2 font-medium text-right whitespace-nowrap">Reading</th>
-                  <th className="px-4 py-2 font-medium whitespace-nowrap">Pages read (latest first)</th>
-                  <th className="px-4 py-2 font-medium whitespace-nowrap">Lead</th>
+                  <th className="px-5 py-2 font-medium whitespace-nowrap">Visitor</th>
+                  <th className="px-5 py-2 font-medium whitespace-nowrap">Came from</th>
+                  <th className="px-5 py-2 font-medium whitespace-nowrap">What they read</th>
+                  <th className="px-5 py-2 font-medium text-right whitespace-nowrap">Last seen</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {data && visitors.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-6 text-center text-gray-500">
+                    <td colSpan={4} className="px-4 py-6 text-center text-gray-500">
                       {show === 'returning'
                         ? 'No returning visitors in this period.'
                         : show === 'contacted'
@@ -474,31 +464,22 @@ export default function VisitorsPage() {
                 )}
                 {shown.map((v) => (
                   <Fragment key={v.visitorId}>
-                  <tr className="align-top">
-                    <td className="px-4 py-3 whitespace-nowrap text-gray-700">{when(v.lastSeen)}</td>
-                    <td className="px-4 py-3 text-gray-700">
+                  <tr className="align-top hover:bg-gray-50/60">
+                    {/* Visitor: who (company or network), where, and what to do next. */}
+                    <td className="px-5 py-3.5">
                       {v.company ? (
-                        <>
-                          <div className="font-medium text-gray-900">{v.company.name || v.company.domain}</div>
-                          {v.company.domain && (
-                            <a href={`https://${v.company.domain}`} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:text-blue-800">
-                              {v.company.domain}
+                        <div className="font-medium text-gray-900">
+                          {v.company.domain ? (
+                            <a href={`https://${v.company.domain}`} target="_blank" rel="noopener noreferrer" className="hover:text-blue-700" title={v.company.domain}>
+                              {v.company.name || v.company.domain}
                             </a>
+                          ) : (
+                            v.company.name
                           )}
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => setPeopleFor(peopleFor === v.visitorId ? '' : v.visitorId)}
-                              aria-expanded={peopleFor === v.visitorId}
-                              className="mt-1 text-xs font-medium text-blue-600 hover:text-blue-800"
-                            >
-                              {peopleFor === v.visitorId ? 'Hide people' : 'Who might this be?'}
-                            </button>
-                          </div>
-                        </>
+                        </div>
                       ) : (
-                        <span
-                          className="text-gray-400"
+                        <div
+                          className="text-gray-500"
                           title={
                             v.network
                               ? 'Their network belongs to an internet provider, mobile carrier, VPN or cloud host, not a company'
@@ -506,53 +487,69 @@ export default function VisitorsPage() {
                           }
                         >
                           {v.network ? NETWORK_LABELS[v.network] || 'Not identified' : 'Not checked'}
-                        </span>
+                        </div>
                       )}
+                      <div
+                        className="text-xs text-gray-500 mt-0.5"
+                        title={[v.device, [v.browser, v.os].filter(Boolean).join(' on ')].filter(Boolean).join(' · ') || undefined}
+                      >
+                        {v.country ? [regionLabel(v.region), v.city].filter(Boolean).join(' · ') : 'Location unknown'}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                        {v.leadId && (
+                          <Link href={`/dashboard/leads/${v.leadId}`} className="font-medium text-green-700 hover:text-green-900">
+                            Contacted Amzur: {v.leadName || 'open lead'} →
+                          </Link>
+                        )}
+                        {v.company && (
+                          <button
+                            type="button"
+                            onClick={() => setPeopleFor(peopleFor === v.visitorId ? '' : v.visitorId)}
+                            aria-expanded={peopleFor === v.visitorId}
+                            className="font-medium text-blue-600 hover:text-blue-800"
+                          >
+                            {peopleFor === v.visitorId ? 'Hide people' : 'Who might this be?'}
+                          </button>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-gray-700">
+                    {/* Came from: the source, and the ad keyword when they clicked an ad. */}
+                    <td className="px-5 py-3.5 text-gray-800">
                       {v.cameFrom}
-                      {v.campaign && <div className="text-xs text-gray-500">Campaign: {v.campaign}</div>}
-                      {v.adKeyword && <div className="text-xs text-gray-700">Ad keyword: <span className="font-medium">{v.adKeyword}</span></div>}
-                    </td>
-                    <td className="px-4 py-3 text-gray-700 whitespace-nowrap">
-                      {v.country ? (
-                        <>
-                          {regionLabel(v.region)}
-                          <div className="text-xs text-gray-500">{[v.city, v.country].filter(Boolean).join(', ')}</div>
-                        </>
-                      ) : (
-                        <span className="text-gray-400">Unknown</span>
+                      {v.adKeyword && (
+                        <div className="mt-1">
+                          <span className="inline-block rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-800" title={v.campaign ? `Campaign: ${v.campaign}` : undefined}>
+                            “{v.adKeyword}”
+                          </span>
+                        </div>
                       )}
-                      {(v.device || v.browser) && (
-                        <div className="text-xs text-gray-500">{[v.device, [v.browser, v.os].filter(Boolean).join(' on ')].filter(Boolean).join(' · ')}</div>
-                      )}
+                      {!v.adKeyword && v.campaign && <div className="text-xs text-gray-500 mt-0.5">{v.campaign}</div>}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-gray-700">{v.sessions}</td>
-                    <td className="px-4 py-3 text-right font-mono text-gray-700">{v.pageViews}</td>
-                    <td className="px-4 py-3 text-right font-mono text-gray-700">{duration(v.engagedSec)}</td>
-                    <td className="px-4 py-3 text-gray-600">
-                      <ul className="space-y-0.5">
-                        {v.pages.slice(0, 3).map((p: any) => (
-                          <li key={p.path} className="truncate max-w-[260px]" title={p.path}>
-                            {pageName(p.title, p.path)}
-                          </li>
-                        ))}
-                        {v.pages.length > 3 && <li className="text-xs text-gray-400">+{v.pages.length - 3} more</li>}
-                      </ul>
-                    </td>
-                    <td className="px-4 py-3">
-                      {v.leadId ? (
-                        <Link href={`/dashboard/leads/${v.leadId}`} className="text-blue-600 hover:text-blue-800 font-medium">
-                          {v.leadName || 'Open lead'}
-                        </Link>
+                    {/* What they read: the latest page, how much more, and how engaged. */}
+                    <td className="px-5 py-3.5 text-gray-800">
+                      {v.pages[0] ? (
+                        <div className="truncate max-w-[360px]" title={v.pages.map((p: any) => pageName(p.title, p.path)).join('\n')}>
+                          {pageName(v.pages[0].title, v.pages[0].path)}
+                          {v.pages.length > 1 && <span className="text-gray-500"> +{v.pages.length - 1} more</span>}
+                        </div>
                       ) : (
                         <span className="text-gray-400">–</span>
                       )}
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        {[
+                          `${v.sessions} visit${v.sessions === 1 ? '' : 's'}`,
+                          `${v.pageViews} page${v.pageViews === 1 ? '' : 's'}`,
+                          v.engagedSec ? `${duration(v.engagedSec)} reading` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
                     </td>
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap text-gray-600">{when(v.lastSeen)}</td>
                   </tr>
                   {peopleFor === v.visitorId && (
                     <tr>
-                      <td colSpan={9} className="bg-gray-50 px-4 py-3">
+                      <td colSpan={4} className="bg-gray-50 px-4 py-3">
                         <LikelyPeople visitorId={v.visitorId} />
                       </td>
                     </tr>
