@@ -218,6 +218,8 @@ export default function VisitorsPage() {
   const [page, setPage] = useState(1);
   // Only visitors whose network belongs to a company (lib/visitorCompany.js on the API).
   const [companiesOnly, setCompaniesOnly] = useState(false);
+  // A stat tile picked: only returning visitors, or only those who contacted Amzur.
+  const [show, setShow] = useState<'' | 'returning' | 'contacted'>('');
   // Visitor whose "Who might this be?" list is open.
   const [peopleFor, setPeopleFor] = useState('');
   const { data, error } = useSWR(`/api/inbound/visitors?days=${days}&automated=${includeAutomated}&country=${country}&from=${from}`, () =>
@@ -234,7 +236,19 @@ export default function VisitorsPage() {
   const totals = data?.totals;
   const allVisitors: any[] = data?.visitors || [];
   const identifiedCount = allVisitors.filter((v) => v.company).length;
-  const visitors = companiesOnly ? allVisitors.filter((v) => v.company) : allVisitors;
+  // Same rules as the tiles' counts (API totals): returning = more than one visit;
+  // contacted = filled in the form, internal test enquiries left out.
+  const contacted = (v: any) => !!v.leadId && !/\(internal test enquiry\)$/.test(v.leadName || '');
+  const visitors = allVisitors.filter(
+    (v) => (!companiesOnly || v.company) && (show !== 'returning' || v.sessions > 1) && (show !== 'contacted' || contacted(v))
+  );
+  const pickTile = (tile: '' | 'returning' | 'contacted' | 'pages') => {
+    if (tile !== 'pages') {
+      setShow(tile);
+      setPage(1);
+    }
+    document.getElementById(tile === 'pages' ? 'most-read-pages' : 'recent-visitors')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const pageCount = Math.max(1, Math.ceil(visitors.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const shown = visitors.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -353,18 +367,32 @@ export default function VisitorsPage() {
         )}
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-          {[
-            { label: 'Visitors', value: totals?.visitors, note: `in the last ${days} days${country ? ` · ${countryName(country)}` : ''}${from ? ` · ${fromLabel}` : ''}` },
-            { label: 'Returning visitors', value: totals?.returning, note: 'came back more than once' },
-            { label: 'Pages read', value: totals?.pageViews, note: 'page views' },
-            { label: 'Contacted Amzur', value: totals?.formFills, note: 'filled in the form' },
-          ].map(({ label, value, note }) => (
-            <div key={label} className="bg-gray-100 rounded-lg p-4">
-              <div className="text-xs text-gray-600 mb-2">{label}</div>
-              <div className="text-2xl font-medium text-blue-700 font-mono">{data ? (value ?? 0).toLocaleString('en-US') : '…'}</div>
-              <div className="text-xs mt-1 text-gray-500">{note}</div>
-            </div>
-          ))}
+          {(
+            [
+              { tile: '', label: 'Visitors', value: totals?.visitors, note: `in the last ${days} days${country ? ` · ${countryName(country)}` : ''}${from ? ` · ${fromLabel}` : ''}`, action: 'Show all visitors' },
+              { tile: 'returning', label: 'Returning visitors', value: totals?.returning, note: 'came back more than once', action: 'Show returning visitors' },
+              { tile: 'pages', label: 'Pages read', value: totals?.pageViews, note: 'page views', action: 'Show the most-read pages' },
+              { tile: 'contacted', label: 'Contacted Amzur', value: totals?.formFills, note: 'filled in the form', action: 'Show visitors who contacted Amzur' },
+            ] as const
+          ).map(({ tile, label, value, note, action }) => {
+            const selected = tile !== 'pages' && tile !== '' && show === tile;
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={() => pickTile(selected ? '' : tile)}
+                aria-pressed={tile === 'pages' || tile === '' ? undefined : selected}
+                title={action}
+                className={`text-left rounded-lg p-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  selected ? 'bg-blue-50 ring-1 ring-blue-300' : 'bg-gray-100 hover:bg-gray-200'
+                }`}
+              >
+                <div className="text-xs text-gray-600 mb-2">{label}</div>
+                <div className="text-2xl font-medium text-blue-700 font-mono">{data ? (value ?? 0).toLocaleString('en-US') : '…'}</div>
+                <div className="text-xs mt-1 text-gray-500">{note}</div>
+              </button>
+            );
+          })}
         </div>
 
         <div className="grid md:grid-cols-2 gap-4 mb-5">
@@ -381,7 +409,7 @@ export default function VisitorsPage() {
               <p className="text-sm text-gray-500">Loading…</p>
             )}
           </section>
-          <section className="bg-white border border-gray-200 rounded-lg p-5">
+          <section id="most-read-pages" className="scroll-mt-4 bg-white border border-gray-200 rounded-lg p-5">
             <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Most-read pages</h2>
             {data ? (
               <BarList
@@ -399,11 +427,21 @@ export default function VisitorsPage() {
           </section>
         </div>
 
-        <section className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+        <section id="recent-visitors" className="scroll-mt-4 bg-white border border-gray-200 rounded-lg overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100">
-            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Recent visitors</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Recent visitors</h2>
+              {show && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-blue-800">
+                  {show === 'returning' ? 'Returning visitors' : 'Contacted Amzur'}
+                  <button type="button" onClick={() => pickTile('')} aria-label="Show all visitors" className="flex h-4 w-4 items-center justify-center rounded-full text-blue-500 hover:bg-blue-100">
+                    ×
+                  </button>
+                </span>
+              )}
+            </div>
             <p className="text-xs text-gray-500 mt-1">
-              Visitors who haven’t filled in the form are anonymous here; company identification isn’t connected yet.
+              Visitors who haven’t filled in the form are anonymous; when their network belongs to a company, the company is shown.
             </p>
             {(hiddenAutomated > 0 || includeAutomated) && (
               <p className="text-xs text-gray-500 mt-1">
@@ -442,7 +480,11 @@ export default function VisitorsPage() {
                 {data && visitors.length === 0 && (
                   <tr>
                     <td colSpan={9} className="px-4 py-6 text-center text-gray-500">
-                      {companiesOnly
+                      {show === 'returning'
+                        ? 'No returning visitors in this period.'
+                        : show === 'contacted'
+                        ? 'Nobody filled in the contact form in this period.'
+                        : companiesOnly
                         ? 'No visitors from an identified company in this period. Visitors on home broadband, mobile data or a VPN can\'t be matched to a company.'
                         : country
                         ? `No visitors from ${countryName(country)} in this period.`
