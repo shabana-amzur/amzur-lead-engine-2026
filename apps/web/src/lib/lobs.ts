@@ -10,8 +10,10 @@ export const LOB_OPTIONS = [
   { value: 'Process Automation', label: 'Process Automation', icon: '⚙️', badge: 'bg-indigo-100 text-indigo-800' },
   // AI implementation, integration, automation and support.
   { value: 'AI', label: 'AI Services', icon: '✨', badge: 'bg-violet-100 text-violet-800' },
-  // Stored value stays 'Offshore'; shown as the Extended Team service.
-  { value: 'Offshore', label: 'Extended Team (Offshore)', icon: '🌍', badge: 'bg-pink-100 text-pink-800' },
+  // Extended Team: a dedicated team working as part of the client's (on-site,
+  // remote or hybrid); Offshore Extended Team: the same, from another country.
+  { value: 'Extended', label: 'Extended Team', icon: '🤝', badge: 'bg-rose-100 text-rose-800' },
+  { value: 'Offshore', label: 'Offshore Extended Team', icon: '🌍', badge: 'bg-pink-100 text-pink-800' },
   { value: 'Staffing', label: 'IT Staffing', icon: '👥', badge: 'bg-green-100 text-green-800' },
 ];
 

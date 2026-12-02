@@ -137,24 +137,26 @@ const SEARCHES = [
   // and postings for hard-to-staff legacy skills.
   {
     query: 'site:greenhouse.io OR site:lever.co (healthcare OR "health tech" OR insurance OR insurtech) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
-    lob: 'Offshore',
-    service: 'Extended Team (Offshore)',
+    lob: 'Extended',
+    service: 'Extended Team',
     intent: 'Healthcare / insurance company hiring several IT roles',
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
   {
     query: 'site:greenhouse.io OR site:lever.co (energy OR cleantech OR climate OR solar OR utility) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
-    lob: 'Offshore',
-    service: 'Extended Team (Offshore)',
+    lob: 'Extended',
+    service: 'Extended Team',
     intent: 'Energy / cleantech company hiring several IT roles',
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
   {
     query: 'site:greenhouse.io OR site:lever.co ("Visual Basic" OR "VB.NET" OR VB6 OR "Ruby on Rails" OR "Oracle Forms")',
-    lob: 'Offshore',
-    service: 'Extended Team (Offshore)',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    // One specialist is IT Staffing; three or more open IT roles is a team.
+    teamFromOpenItRoles: 3,
     intent: 'Hiring for hard-to-staff legacy skills',
     prefer: 'serper',
   },
@@ -551,7 +553,7 @@ const SEARCHES = [
     depth: 'basic',
     // Vendors / RFP / offshore
     query: 'site:linkedin.com/posts ("looking for a vendor" OR "seeking proposals" OR "request for proposal" OR "outsource our development" OR "looking for an offshore" OR "dedicated development team" OR "offshore development partner")' + LINKEDIN_EXCLUDE,
-    lob: 'Offshore',
+    lob: 'Extended', // the post's own words decide; Offshore when it asks for offshore
     intent: 'Looking on LinkedIn for a vendor or offshore team',
   },
   // ---- Free sources (no search credits) ----
@@ -676,7 +678,8 @@ const LOB_SERVICES = {
   'Application Development': 'Application Development',
   'Legacy Modernization': 'Legacy Modernization',
   'Process Automation': 'Process Automation',
-  Offshore: 'Extended Team (Offshore)',
+  Offshore: 'Offshore Extended Team',
+  Extended: 'Extended Team',
   Staffing: 'IT Staffing',
   AI: 'AI Services',
 };
@@ -2182,7 +2185,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         continue;
       }
       seenCompanies.add(key);
-      const lob = search.lob === 'auto' ? inferLob(sourceText) : search.lob;
+      const lob =
+        search.teamFromOpenItRoles && itOpen && itOpen.itRoles >= search.teamFromOpenItRoles
+          ? 'Extended'
+          : search.lob === 'auto'
+            ? inferLob(sourceText)
+            : search.lob;
       console.log(`   ➡️  ${companyName} (${lob}, ${industry}): ${intentSignal}`);
 
       const careerDomain =

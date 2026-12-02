@@ -90,6 +90,9 @@ function intentPoints(lead, signals) {
   const text = `${lead.intentSignal || ''} ${signals.sourceTitle || ''}`;
   if (signals.vendorStatus === 'open' || /\b(rfp|rfq|rfi|tender|bids?|proposals?)\b/i.test(text)) return [30, 'Open RFP / tender: vendor not chosen'];
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {
+    // IT Staffing: supplying the people a company is hiring IS the service,
+    // so a plain hire (permanent or contract) is real intent.
+    if (lead.lob === 'Staffing') return [20, 'Hiring IT roles that IT Staffing can fill'];
     const hint = jobOutsideHelp(lead, signals);
     return hint ? [20, `Hiring with a sign of outside help (${hint})`] : [10, 'Hiring an employee (no sign they want outside help)'];
   }
@@ -151,7 +154,7 @@ function scoreLead(lead, icp) {
   const inRegion = isTargetRegion(region);
   const africaTier2 = region === 'Africa' && isAfricaTier2(signals.location);
   // Extended Teams: UK, Nordics, Benelux (and Iceland) come first in Europe.
-  const etPriorityEurope = lead.lob === 'Offshore' && region === 'Europe' && isExtendedTeamsPriorityEurope(`${signals.location || ''} ${lead.hq || ''}`);
+  const etPriorityEurope = (lead.lob === 'Offshore' || lead.lob === 'Extended') && region === 'Europe' && isExtendedTeamsPriorityEurope(`${signals.location || ''} ${lead.hq || ''}`);
   // Solutions / Software: UAE is a secondary region.
   const uaeSecondary = region === 'UAE' && ['Solution', 'Application Development', 'Legacy Modernization', 'Cloud'].includes(lead.lob);
   breakdown.push({

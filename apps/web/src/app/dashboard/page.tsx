@@ -340,7 +340,7 @@ function DateRangeFilter({
 const SIDEBAR_SHORT: Record<string, string> = {
   'Cloud & Managed Services': 'Cloud & Managed',
   'Application Development': 'App Development',
-  'Extended Team (Offshore)': 'Extended Team',
+  'Offshore Extended Team': 'Offshore Team',
   'Pharma & Life Sciences': 'Pharma & Life Sci.',
   'MedTech & Diagnostics': 'MedTech',
   'Distribution & Wholesale': 'Distribution',

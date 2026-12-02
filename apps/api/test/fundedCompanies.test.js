@@ -39,7 +39,7 @@ test('Open IT roles map to Amzur services', () => {
   ]);
   assert.equal(jobs.length, 3);
   // Three engineers at once: an extended team.
-  assert.equal(f.servicesForRoles(jobs).lob, 'Offshore');
+  assert.equal(f.servicesForRoles(jobs).lob, 'Extended');
   // Two NetSuite roles: NetSuite & ERP services.
   assert.equal(f.servicesForRoles([{ title: 'NetSuite Developer' }, { title: 'NetSuite Administrator' }, { title: 'Software Engineer' }]).lob, 'ERP');
   assert.equal(f.servicesForRoles([{ title: 'Software Engineer' }, { title: 'Mobile Developer' }]).lob, 'Application Development');

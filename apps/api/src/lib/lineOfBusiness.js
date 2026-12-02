@@ -21,12 +21,18 @@ const LOB_KEYWORDS = [
   ['Cloud', /\b(cloud|cloud[- ]native|serverless|aws|azure|gcp|google cloud|migration|managed (it )?services?|msp|managed service provider|service desk|help ?desk|application support|managed testing|testing services|qa outsourcing|software testing|test automation partner|24 ?x ?7 (support|monitoring)|noc)\b/gi],
   // Includes how buyers ask for a builder: "custom EMR dev company", "dev shop", "build our platform".
   ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation|custom (\w+ )?dev(elopment)? (company|team|partner|firm|shop|agency)|dev (company|shop|team|partner|agency|firm)|(software|app|application|platform|product) development (company|partner|firm|team|agency)|custom software|build (a|an|our|the) (new )?(platform|app|application|portal|product|mvp|emr|ehr|marketplace)|telehealth platform|patient portal)\b/gi],
-  // IT Staffing: contract / contract-to-hire IT people.
-  ['Staffing', /\b(it staffing|contract staffing|staffing (partner|vendor|agency|firm)|contract[- ]to[- ]hire|c2h|contract (developers?|engineers?|resources|roles?|positions?))\b/gi],
-  // Extended Team (Offshore): a team that works as part of the client's. A
-  // place name alone ("Digital India Corporation", "New Delhi, India") is not
-  // a request for an offshore team.
-  ['Offshore', /\b(offshore|nearshore|team in india|india[- ]based (team|developers|engineers)|global capability cent(er|re)|extended team|team augmentation|staff augmentation|dedicated (team|developers)|extension of (our|the|your) (in-house )?team)\b/gi],
+  // IT Staffing: individual IT professionals the client manages (contract,
+  // contract-to-hire or long-term), including staff augmentation.
+  ['Staffing', /\b(it staffing|contract staffing|staffing (partner|vendor|agency|firm)|staff augmentation|contract[- ]to[- ]hire|c2h|contract (developers?|engineers?|resources|roles?|positions?))\b/gi],
+  // Offshore Extended Team: a dedicated team in another country (Amzur's
+  // offshore delivery). Listed before Extended Team so it wins a tie
+  // ("offshore dedicated team"). A place name alone ("Digital India
+  // Corporation", "New Delhi, India") is not a request for an offshore team.
+  ['Offshore', /\b(offshore|nearshore|team in india|india[- ]based (team|developers|engineers)|global capability cent(er|re)|offshore development cent(er|re)|odc)\b/gi],
+  // Extended Team: a dedicated team that works as part of the client's
+  // (on-site, remote or hybrid). The default for a team need that names no
+  // offshore or location preference (decided 2026-12-02).
+  ['Extended', /\b(extended team|team augmentation|dedicated (team|developers|engineers|pod)|extension of (our|the|your) (in-house )?team)\b/gi],
 ];
 
 /**

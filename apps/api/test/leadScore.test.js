@@ -55,3 +55,10 @@ test('Region: USA scores 10, other target regions 5', () => {
   assert.equal(points(us, /USA/), 10);
   assert.equal(points(uk, /target region/), 5);
 });
+
+test('IT Staffing: a plain hire is real intent (supplying the people is the service)', () => {
+  const lead = { lob: 'Staffing', intentSignal: 'Hiring Java Developer', signals: { tavilyUrl: 'https://job-boards.greenhouse.io/acme/jobs/1' } };
+  assert.equal(scoreLead(lead, { status: 'match' }).breakdown[0].points, 20);
+  const other = { ...lead, lob: 'Application Development' };
+  assert.equal(scoreLead(other, { status: 'match' }).breakdown[0].points, 10);
+});

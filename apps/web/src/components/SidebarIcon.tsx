@@ -205,6 +205,7 @@ export const SERVICE_ICONS: Record<string, string> = {
   'Legacy Modernization': 'legacy',
   'Process Automation': 'automation',
   Offshore: 'globe',
+  Extended: 'briefcase',
   Staffing: 'user',
   AI: 'ai',
 };

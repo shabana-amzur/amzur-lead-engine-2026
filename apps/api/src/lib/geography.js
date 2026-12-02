@@ -17,6 +17,7 @@ const ERP_TEXT =
 const SERVICE_REGIONS = {
   Staffing: ['USA'],
   Offshore: ['USA', 'Europe'],
+  Extended: ['USA', 'Europe'],
   // Solutions / Software and Cloud & Managed Services: USA primary, UAE secondary (ICP sheet).
   Cloud: ['USA', 'UAE'],
   Solution: ['USA', 'UAE'],
@@ -217,7 +218,7 @@ function linkedInGeography({ author, text = '', lob } = {}) {
 function regionAllows(region, lead = {}) {
   const r = normalizeRegion(region);
   const onlyIn = SERVICE_REGIONS[lead.lob];
-  const serviceName = { Staffing: 'IT Staffing', Offshore: 'Extended Teams', Solution: 'Solution Engineering', Cloud: 'Cloud & Managed Services' }[lead.lob] || lead.lob;
+  const serviceName = { Staffing: 'IT Staffing', Offshore: 'Offshore Extended Teams', Extended: 'Extended Teams', Solution: 'Solution Engineering', Cloud: 'Cloud & Managed Services' }[lead.lob] || lead.lob;
   if (onlyIn && r && r !== 'Unknown' && !onlyIn.includes(r)) return { ok: false, reason: `${serviceName}: ${onlyIn.join(' / ')} only` };
   const rule = REGION_RULES[r];
   if (!rule || rule.allows(lead)) return { ok: true };

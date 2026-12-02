@@ -54,6 +54,7 @@ const ICP_TITLES = {
   'Process Automation': ['COO', 'Chief Operating Officer', 'Head of Digital Transformation', 'CIO', 'VP Operations'],
   // Extended Teams: technology / engineering / product leaders, Talent Acquisition, CEO / Founder at small companies.
   Offshore: ['CTO', 'Chief Technology Officer', 'VP Engineering', 'Director of Engineering', 'Head of Engineering', 'VP Product', 'Engineering Manager', 'Head of Talent Acquisition', 'CEO', 'Founder', 'COO'],
+  Extended: ['CTO', 'Chief Technology Officer', 'VP Engineering', 'Director of Engineering', 'Head of Engineering', 'VP Product', 'Engineering Manager', 'Head of Talent Acquisition', 'CEO', 'Founder', 'COO'],
   // USA IT Staffing: IT leaders and the Talent Acquisition / Recruiting leaders who own technical hiring.
   Staffing: ['VP of IT', 'Director of IT', 'IT Director', 'VP Engineering', 'Director of Engineering', 'Head of Talent Acquisition', 'Director of Talent Acquisition', 'Recruiting Manager', 'CTO', 'CIO'],
 };
@@ -65,12 +66,12 @@ function icpRank(title, lob) {
   // Not a current decision maker there.
   if (/\b(former|ex-|retired|independent|freelance|advisor|adviser|consultant|board member|investor)\b/.test(t)) return 0;
   // IT Staffing: Talent Acquisition / Recruiting leaders own technical hiring.
-  if ((lob === 'Staffing' || lob === 'Offshore') && /\b(talent acquisition|recruiting|recruitment|technical recruit)/.test(t)) {
+  if ((lob === 'Staffing' || lob === 'Offshore' || lob === 'Extended') && /\b(talent acquisition|recruiting|recruitment|technical recruit)/.test(t)) {
     return /\b(head|director|vp|vice president|chief)\b/.test(t) ? 3 : 2;
   }
   // Solutions / Software: product leaders are buyers too.
   if (['Solution', 'Application Development', 'Legacy Modernization'].includes(lob) && /\b(chief product officer|cpo)\b/.test(t)) return 4;
-  if (['Solution', 'Application Development', 'Legacy Modernization', 'Offshore'].includes(lob) && /\b(vp|vice president|head|director)\b,?\s*(of\s+)?product\b/.test(t)) return 3;
+  if (['Solution', 'Application Development', 'Legacy Modernization', 'Offshore', 'Extended'].includes(lob) && /\b(vp|vice president|head|director)\b,?\s*(of\s+)?product\b/.test(t)) return 3;
   // Cloud & Managed Services: IT operations, infrastructure and QA heads are buyers.
   if (lob === 'Cloud' && /\b(vp|vice president|head|director)\b,?\s*(of\s+)?(it operations|infrastructure|qa|quality)\b|\b(qa director|it director)\b/.test(t)) return 3;
   // NetSuite ERP: finance leaders are the buyers (CEO / MD approves).

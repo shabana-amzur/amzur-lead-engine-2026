@@ -23,7 +23,8 @@ const SERVICES = {
   'Application Development': 'Application Development',
   'Legacy Modernization': 'Legacy Modernization',
   'Process Automation': 'Process Automation',
-  Offshore: 'Extended Team (Offshore)',
+  Offshore: 'Offshore Extended Team',
+  Extended: 'Extended Team',
   Staffing: 'IT Staffing',
   AI: 'AI Services',
 };

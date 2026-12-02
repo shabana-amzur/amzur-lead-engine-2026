@@ -22,6 +22,11 @@ test('Extended Teams: USA and Europe only', () => {
   assert.equal(regionAllows('Europe', { lob: 'Offshore' }).ok, true);
   assert.equal(regionAllows('UAE', { lob: 'Offshore' }).ok, false);
   assert.equal(regionAllows('Africa', { lob: 'Offshore' }).ok, false);
+  // Extended Team (not offshore): the same regions and size band.
+  assert.equal(regionAllows('USA', { lob: 'Extended' }).ok, true);
+  assert.equal(regionAllows('Europe', { lob: 'Extended' }).ok, true);
+  assert.equal(regionAllows('UAE', { lob: 'Extended' }).ok, false);
+  assert.equal(checkIcp({ companyName: 'Acme Health', lob: 'Extended', employees: 400, signals: {} }).checks.size.status, 'match');
 });
 
 test('Extended Teams: UK / Nordics / Benelux score above the rest of Europe', () => {

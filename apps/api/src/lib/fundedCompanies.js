@@ -163,17 +163,18 @@ function servicesForRoles(jobs) {
   for (const job of jobs || []) {
     // The title says what the role is; the skills it lists can name a platform.
     const lob = matchLob(job.title) || SKILLS.find(([, pattern, skillLob]) => skillLob && pattern.test(job.title || ''))?.[2] || 'Application Development';
-    add(lob === 'Staffing' || lob === 'Offshore' ? 'Application Development' : lob);
+    add(lob === 'Staffing' || lob === 'Offshore' || lob === 'Extended' ? 'Application Development' : lob);
   }
   const itRoles = (jobs || []).length;
-  // Several engineers at once: an extended team can cover them.
-  if (itRoles >= 3) add('Offshore', itRoles);
+  // Several engineers at once: an extended team can cover them (no offshore
+  // preference is stated in a job board, so Extended Team, not Offshore).
+  if (itRoles >= 3) add('Extended', itRoles);
   const services = [...counts.entries()].map(([lob, roles]) => ({ lob, roles })).sort((a, b) => b.roles - a.roles);
   // A specific service wins when at least two roles (or half of them) need it.
   const specific = SPECIFIC_LOBS.map((lob) => ({ lob, roles: counts.get(lob) || 0 }))
     .filter(({ roles }) => roles >= 2 || (roles >= 1 && roles * 2 >= itRoles))
     .sort((a, b) => b.roles - a.roles)[0];
-  const lob = specific ? specific.lob : itRoles >= 3 ? 'Offshore' : 'Application Development';
+  const lob = specific ? specific.lob : itRoles >= 3 ? 'Extended' : 'Application Development';
   return { lob, services };
 }
 

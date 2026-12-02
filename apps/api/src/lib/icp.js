@@ -78,6 +78,20 @@ const SOLUTIONS_ICP = {
 const OPS_LEADER_ROLE =
   /\b((vp|vice president|head|director)(,? of)? (it operations|it ops|infrastructure|operations|qa|quality assurance|quality engineering|cloud|devops|platform)|qa director|head of qa|it director|engineering manager|ciso|head of security)\b/i;
 
+// Extended Teams (ICP sheet, 2026-12-01).
+const EXTENDED_TEAMS_ICP = {
+    label: 'Extended Teams',
+    allowFundedStartups: true,
+    minRevenue: 10e6,
+    maxRevenue: 500e6,
+    minEmployees: 50,
+    maxEmployees: 1000,
+    tooFewEmployees: 50,
+    tooManyEmployees: 2000,
+    role: new RegExp(`${IT_LEADER_ROLE.source}|${PRODUCT_LEADER_ROLE.source}|${TALENT_ROLE.source}|${ICP_ROLE.source}`, 'i'),
+    rolesText: 'CTO / CIO, VP / Head / Director of Engineering, Product, Software or IT, Engineering Manager, Talent Acquisition, or the CEO / Founder / COO at smaller companies',
+};
+
 const SERVICE_ICP = {
   Cloud: {
     label: 'Cloud & Managed Services',
@@ -93,22 +107,13 @@ const SERVICE_ICP = {
   Solution: SOLUTIONS_ICP,
   'Application Development': SOLUTIONS_ICP,
   'Legacy Modernization': SOLUTIONS_ICP,
-  // Extended Teams (stored as lob 'Offshore'; ICP sheet, 2026-12-01): growing
+  // Extended Teams (ICP sheet, 2026-12-01): growing
   // companies of 50-1,000 employees and $10M-$500M with a lean IT team;
   // buyers are technology / engineering / product leaders, Talent Acquisition
   // and, at small companies, the CEO / Founder or COO.
-  Offshore: {
-    label: 'Extended Teams',
-    allowFundedStartups: true,
-    minRevenue: 10e6,
-    maxRevenue: 500e6,
-    minEmployees: 50,
-    maxEmployees: 1000,
-    tooFewEmployees: 50,
-    tooManyEmployees: 2000,
-    role: new RegExp(`${IT_LEADER_ROLE.source}|${PRODUCT_LEADER_ROLE.source}|${TALENT_ROLE.source}|${ICP_ROLE.source}`, 'i'),
-    rolesText: 'CTO / CIO, VP / Head / Director of Engineering, Product, Software or IT, Engineering Manager, Talent Acquisition, or the CEO / Founder / COO at smaller companies',
-  },
+  Extended: EXTENDED_TEAMS_ICP,
+  // Offshore Extended Team: same buyers and size band, delivered from offshore.
+  Offshore: { ...EXTENDED_TEAMS_ICP, label: 'Offshore Extended Teams' },
   // USA IT Staffing (ICP sheet + discussion, 2026-12-01): end-client US
   // companies with live IT hiring; small / mid-sized first (50-3,000
   // employees, $10M-$100M); large enterprises are secondary, not excluded;
@@ -230,7 +235,7 @@ function checkIcp(lead) {
   const startupText = STARTUP.test(profileText) || STARTUP.test(sourceText);
   const fundedStartup =
     startupText && rules.allowFundedStartups && !TOO_EARLY.test(`${profileText} ${sourceText}`) && FUNDED.test(`${profileText} ${sourceText}`);
-  if (fundedStartup) maturity = { status: 'match', reason: `Funded startup: fits ${rules.label === 'Extended Teams' ? 'a dedicated pod' : 'MVP / product build work'}` };
+  if (fundedStartup) maturity = { status: 'match', reason: `Funded startup: fits ${/Extended Teams/.test(rules.label || '') ? 'a dedicated pod' : 'MVP / product build work'}` };
   else if (startupText) maturity = { status: 'outside', reason: 'Early-stage startup, not an established business' };
   else if (founded && year - founded < ICP.minYearsInBusiness)
     maturity = { status: 'outside', reason: `Founded ${founded}: under ${ICP.minYearsInBusiness} years in business` };

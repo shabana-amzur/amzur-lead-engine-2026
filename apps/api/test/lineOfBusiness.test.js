@@ -12,9 +12,15 @@ test('A place name alone is not an offshore / extended team need', () => {
   assert.equal(inferLob('Open technology tender in New Delhi, India for an ERP rollout'), 'ERP');
 });
 
-test('Extended Team (Offshore): asks for a team that works as part of theirs', () => {
-  assert.equal(matchLob('We are looking for a dedicated team of developers to work as an extension of our team'), 'Offshore');
+test('Extended Team vs Offshore Extended Team vs IT Staffing (definitions 2026-12-02)', () => {
+  // A team that works as part of theirs, no offshore or location preference: Extended Team.
+  assert.equal(matchLob('We are looking for a dedicated team of developers to work as an extension of our team'), 'Extended');
+  assert.equal(matchLob('We need team augmentation for our product roadmap'), 'Extended');
+  // Offshore / nearshore / a team abroad: Offshore Extended Team, even with "dedicated team".
   assert.equal(matchLob('Looking for an offshore development partner with a team in India'), 'Offshore');
+  assert.equal(matchLob('Looking for an offshore dedicated team'), 'Offshore');
+  // Individual professionals the client manages: IT Staffing.
+  assert.equal(matchLob('We need staff augmentation: two Java developers on contract'), 'Staffing');
 });
 
 test('Other services', () => {

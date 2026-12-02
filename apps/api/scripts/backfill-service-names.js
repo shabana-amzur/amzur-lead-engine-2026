@@ -1,6 +1,7 @@
 // Rename stored recommended services after services were renamed (2026-12-01):
 //   Cloud Migration Services -> Cloud & Managed Services
-//   India Dedicated Teams    -> Extended Team (Offshore)
+//   India Dedicated Teams    -> Offshore Extended Team
+//   IT Contract Staffing     -> IT Staffing (contract and long-term roles, 2026-12-02)
 // Safe to run on every deploy; does nothing once done. DRY_RUN=1 counts only.
 const { PrismaClient } = require('@prisma/client');
 
@@ -8,7 +9,8 @@ const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 const RENAMES = {
   'Cloud Migration Services': 'Cloud & Managed Services',
-  'India Dedicated Teams': 'Extended Team (Offshore)',
+  'India Dedicated Teams': 'Offshore Extended Team',
+  'IT Contract Staffing': 'IT Staffing',
 };
 
 async function main() {
