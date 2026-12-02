@@ -7,6 +7,18 @@ const LEAD_MAX_AGE_DAYS = Math.max(1, parseInt(process.env.LEAD_MAX_AGE_DAYS || 
 // Scans save finds up to this age. Nothing is deleted for being old.
 const LEAD_ARCHIVE_DAYS = Math.max(LEAD_MAX_AGE_DAYS, parseInt(process.env.LEAD_ARCHIVE_DAYS || '30', 10) || 30);
 
+// Hiring needs stay open for weeks (decided 2026-12-02): Extended Team,
+// Offshore Extended Team and IT Staffing leads stay in the current list for
+// HIRING_MAX_AGE_DAYS (default 45) and in Older leads up to HIRING_ARCHIVE_DAYS
+// (default 60). Closed job postings are still hidden (lib/jobStatus.js).
+const HIRING_LOBS = new Set(['Extended', 'Offshore', 'Staffing']);
+const HIRING_MAX_AGE_DAYS = Math.max(LEAD_MAX_AGE_DAYS, parseInt(process.env.HIRING_MAX_AGE_DAYS || '45', 10) || 45);
+const HIRING_ARCHIVE_DAYS = Math.max(HIRING_MAX_AGE_DAYS, parseInt(process.env.HIRING_ARCHIVE_DAYS || '60', 10) || 60);
+/** Days a lead of this service stays in the current list. */
+const maxAgeFor = (lob) => (HIRING_LOBS.has(lob) ? HIRING_MAX_AGE_DAYS : LEAD_MAX_AGE_DAYS);
+/** Days a lead of this service is kept and shown at all (current + Older leads). */
+const archiveFor = (lob) => (HIRING_LOBS.has(lob) ? HIRING_ARCHIVE_DAYS : LEAD_ARCHIVE_DAYS);
+
 const isRecent = (isoDate, days = LEAD_MAX_AGE_DAYS) => {
   if (!isoDate) return false;
   const time = new Date(isoDate).getTime();
@@ -20,4 +32,4 @@ const ageInDays = (isoDate) => {
   return Number.isNaN(time) ? null : (Date.now() - time) / 86400000;
 };
 
-module.exports = { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent, ageInDays };
+module.exports = { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, HIRING_MAX_AGE_DAYS, HIRING_ARCHIVE_DAYS, HIRING_LOBS, maxAgeFor, archiveFor, isRecent, ageInDays };

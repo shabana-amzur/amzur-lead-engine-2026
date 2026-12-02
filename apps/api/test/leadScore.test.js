@@ -62,3 +62,18 @@ test('IT Staffing: a plain hire is real intent (supplying the people is the serv
   const other = { ...lead, lob: 'Application Development' };
   assert.equal(scoreLead(other, { status: 'match' }).breakdown[0].points, 10);
 });
+
+test('hiring leads (Extended Team, IT Staffing) keep a longer window (decided 2026-12-02)', () => {
+  const { maxAgeFor, archiveFor } = require('../src/config/recency');
+  assert.equal(maxAgeFor('Staffing'), 45);
+  assert.equal(maxAgeFor('Extended'), 45);
+  assert.equal(maxAgeFor('Offshore'), 45);
+  assert.equal(archiveFor('Staffing'), 60);
+  assert.equal(maxAgeFor('ERP'), 20);
+  assert.equal(archiveFor('Cloud'), 30);
+  // A 25-day-old job ad still earns freshness points for IT Staffing, none for ERP.
+  const postedAt = new Date(Date.now() - 25 * 86400000).toISOString();
+  const recencyOf = (lob) => scoreLead({ lob, intentSignal: 'Hiring', signals: { postedAt } }, { status: 'match' }).breakdown.find((b) => b.max === 15 && /Posted/.test(b.label)).points;
+  assert.ok(recencyOf('Staffing') > 0);
+  assert.equal(recencyOf('ERP'), 0);
+});

@@ -908,7 +908,8 @@ export default function DashboardPage() {
 
           {olderView && (
             <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              These leads were posted {leadsData?.olderWindow?.from ?? 20}–{leadsData?.olderWindow?.to ?? 30} days ago. The need may already be filled or a
+              These leads were posted {leadsData?.olderWindow?.from ?? 20}–{leadsData?.olderWindow?.to ?? 30} days ago (hiring leads for Extended Team and IT
+              Staffing: {leadsData?.hiringWindow?.from ?? 45}–{leadsData?.hiringWindow?.to ?? 60} days). The need may already be filled or a
               vendor chosen, so confirm it&apos;s still open before outreach. Leads older than {leadsData?.olderWindow?.to ?? 30} days are kept in the
               database but no longer shown.{' '}
               <button type="button" onClick={() => selectView('dashboard')} className="font-medium text-blue-700 hover:text-blue-900">
@@ -967,7 +968,7 @@ export default function DashboardPage() {
                   title="Show all current opportunities in the table">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-sm text-gray-500">Opportunities · last {leadsData?.recentDays || 20} days</div>
+                      <div className="text-sm text-gray-500" title={`Extended Team and IT Staffing hiring leads: last ${leadsData?.hiringWindow?.current ?? 45} days, while the job is open`}>Opportunities · last {leadsData?.recentDays || 20} days</div>
                       <div className="mt-1 flex items-baseline gap-2">
                         <span className="text-3xl font-semibold tabular-nums text-gray-900">{totalLeads}</span>
                         <span className={`text-xs font-medium ${newThisWeek > 0 ? 'text-green-700' : 'text-gray-500'}`}>
@@ -1087,7 +1088,7 @@ export default function DashboardPage() {
                 ? 'Not relevant'
                 : olderView
                   ? `Posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
-                  : `Last ${leadsData?.recentDays ?? 20} days`;
+                  : `Last ${leadsData?.recentDays ?? 20} days (hiring leads: ${leadsData?.hiringWindow?.current ?? 45})`;
             return (
               <div className="mb-4 rounded-lg border border-gray-200 bg-white">
                 <div className="flex flex-wrap items-center gap-2 px-4 py-3">

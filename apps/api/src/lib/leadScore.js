@@ -15,7 +15,7 @@
 //   Target region        up to 10  USA 10 (first priority); UAE, Europe or Africa tier 1 5; Africa tier 2 3
 //   Contact found            5     a decision maker's email revealed
 // CommonJS so scripts can require it too.
-const { LEAD_MAX_AGE_DAYS } = require('../config/recency');
+const { maxAgeFor } = require('../config/recency');
 const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
 const { filingStage } = require('./triggerEvents');
@@ -146,7 +146,7 @@ function scoreLead(lead, icp) {
   });
 
   const days = signals.postedAt ? (Date.now() - new Date(signals.postedAt).getTime()) / 86400000 : null;
-  const recency = days === null ? 0 : Math.max(0, Math.round(15 * (1 - Math.max(0, days) / LEAD_MAX_AGE_DAYS)));
+  const recency = days === null ? 0 : Math.max(0, Math.round(15 * (1 - Math.max(0, days) / maxAgeFor(lead.lob))));
   breakdown.push({
     label: days === null ? 'Posting date unknown' : `Posted ${Math.max(0, Math.floor(days))} day${Math.floor(days) === 1 ? '' : 's'} ago`,
     points: recency,

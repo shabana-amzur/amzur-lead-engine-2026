@@ -3,7 +3,7 @@ import prisma from '../lib/prisma';
 import { AuthRequest, authenticateToken } from '../middleware/auth';
 import { signedInUser } from '../lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent, ageInDays } = require('../config/recency');
+const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, HIRING_MAX_AGE_DAYS, HIRING_ARCHIVE_DAYS, maxAgeFor, archiveFor, isRecent, ageInDays } = require('../config/recency');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { checkIcp } = require('../lib/icp');
 const { regionAllows, isOutsideRegion } = require('../lib/geography');
@@ -91,7 +91,10 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const search = req.query.search as string;
     // Only leads posted online within the recency window, unless includeOlder=true.
     const includeOlder = req.query.includeOlder === 'true';
-    const recentDays = parseInt(req.query.recentDays as string) || LEAD_MAX_AGE_DAYS;
+    // A date range picked on the dashboard applies to every lead; otherwise each
+    // service has its own window (hiring leads: longer, config/recency.js).
+    const pickedDays = parseInt(req.query.recentDays as string) || null;
+    const recentDays = pickedDays || LEAD_MAX_AGE_DAYS;
     // view=older: the "Older leads" tab, posted LEAD_MAX_AGE_DAYS-LEAD_ARCHIVE_DAYS days ago.
     const olderView = req.query.view === 'older';
     // An RFP whose deadline hasn't passed stays in the current view however old
@@ -105,7 +108,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const inOlderWindow = (lead: any) => {
       if (openDeadline(lead)) return false;
       const age = ageInDays(lead.signals?.postedAt);
-      return age !== null && age > LEAD_MAX_AGE_DAYS && age <= LEAD_ARCHIVE_DAYS;
+      return age !== null && age > maxAgeFor(lead.lob) && age <= archiveFor(lead.lob);
     };
     // Only target regions (USA, UAE, Europe, Africa) or unknown location, unless includeOtherRegions=true.
     // Some regions only want some work (Africa: ERP / NetSuite only).
@@ -160,6 +163,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         verifiedCount,
         notRelevantCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
+      hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
         pagination: { total: verified.length, page, limit, totalPages: Math.ceil(verified.length / limit) },
       });
     }
@@ -179,6 +183,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         notRelevantCount,
         verifiedCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
+      hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
         olderCount: matching.filter(
           (lead: any) =>
             !isNotRelevant(lead) &&
@@ -194,7 +199,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       ? matching
       : olderView
         ? matching.filter(inOlderWindow)
-        : matching.filter((lead: any) => isRecent(lead.signals?.postedAt, recentDays) || openDeadline(lead));
+        : matching.filter((lead: any) => isRecent(lead.signals?.postedAt, pickedDays || maxAgeFor(lead.lob)) || openDeadline(lead));
     const inRegion = includeOtherRegions ? recent : recent.filter(inTargetRegion);
     // Not worth contacting: job postings found to be closed, and LinkedIn posts
     // that were deleted or whose full text shows they aren't a request
@@ -238,6 +243,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       notRelevantCount,
       verifiedCount,
       olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
+      hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
       // For the sidebar: leads in the Older tab (same region / closed-job rules).
       olderCount: matching.filter(
         (lead: any) => inOlderWindow(lead) &&

@@ -10,7 +10,7 @@ import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
 import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
-import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, isRecent } from '../config/recency';
+import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
@@ -1371,12 +1371,12 @@ export async function enrichExistingLeads(limit = 15) {
  * checked in the last 12 hours, up to `limit` per scan. Free.
  */
 export async function recheckJobPostings(limit = 25) {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
+  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, signals: true } });
   const due = leads
     .filter((lead) => {
       const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
       if (!jobApiUrl(signals.tavilyUrl) || signals.jobOpen === false) return false;
-      if (!isRecent(signals.postedAt, LEAD_ARCHIVE_DAYS)) return false;
+      if (!isRecent(signals.postedAt, archiveFor(lead.lob))) return false;
       const last = signals.jobCheckedAt ? new Date(signals.jobCheckedAt).getTime() : 0;
       return Date.now() - last > 12 * 3600000;
     })
@@ -2231,9 +2231,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         }
         // Only recent needs: skip sources older than the window or without a date,
         // before spending a search credit on the company profile.
-        // Up to LEAD_ARCHIVE_DAYS old: 20-30 day old finds go to the Older leads tab.
-        if (!published || !isRecent(published.date, LEAD_ARCHIVE_DAYS)) {
-          console.log(`   ⏭️  Skipped: ${companyName} (${published ? `posted ${published.date.slice(0, 10)}` : 'no posting date'}, older than ${LEAD_ARCHIVE_DAYS} days or unknown)`);
+        // Up to the service's archive window: 20-30 day old finds go to the Older
+        // leads tab; hiring leads (Extended Team, IT Staffing) stay longer.
+        if (!published || !isRecent(published.date, archiveFor(lob))) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${published ? `posted ${published.date.slice(0, 10)}` : 'no posting date'}, older than ${archiveFor(lob)} days or unknown)`);
           return;
         }
         // Only genuine open requirements: vendor not yet chosen. Unclear ones
