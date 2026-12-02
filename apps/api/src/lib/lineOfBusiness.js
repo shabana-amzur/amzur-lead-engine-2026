@@ -7,7 +7,9 @@ const LOB_KEYWORDS = [
   // Includes buyers' own words (2026 MQL sheet): outgrowing QuickBooks / Tally /
   // Zoho Books, AP automation, 3-way match, WMS, eTIMS, M-Pesa reconciliation.
   ['ERP', /\b(netsuite|erp|sap|oracle financials|dynamics 365|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking|quickbooks|tally( prime)?|zoho books|ap automation|accounts payable automation|(2|3|two|three)[- ]way match(ing)?|wms|warehouse management system|bin locations?|etims|kra integration|m-pesa reconciliation|oneworld|multi[- ]subsidiary|suiteapps?|suitescript|suitecloud)\b/gi],
-  ['Legacy Modernization', /\b(mainframe|cobol|legacy|core banking|core system|ehr|emr|meditech|expanse|epic|cerner|oracle health|app modernization|application modernization)\b/gi],
+  // An EHR / EMR is legacy work when it is being replaced or migrated; building
+  // a new one ("custom EMR dev company", Phil Vella 2026-12-02) is Application Development.
+  ['Legacy Modernization', /\b(mainframe|cobol|legacy|core banking|core system|(ehr|emr) (migration|modernization|modernisation|replacement|upgrade|conversion)|(migrat\w*|moderni[sz]\w*|replac\w*|upgrad\w*|switch\w*) (from |off )?(our |the |an? |existing |current )?(ehr|emr)|meditech|expanse|epic|cerner|oracle health|app modernization|application modernization)\b/gi],
   // AI Services: AI implementation, integration, automation and support
   // ("Digital India Corporation seeks AI platform for citizen services").
   ['AI', /\b(ai (implementation|integration|automation|support|solutions?|platform|agents?|consult\w*|development|strategy|adoption|use cases?|engineers?|models?)|artificial intelligence|machine learning|ml engineers?|computer vision|deep learning|mlops|generative ai|gen ?ai|llms?|large language models?|agentic|chatbots?|copilot|openai|chatgpt|rag|implement(ing)? ai|integrat(e|ing) ai|ai[- ](powered|based|driven|enabled|native))\b/gi],
@@ -17,7 +19,8 @@ const LOB_KEYWORDS = [
   // Cloud & Managed Services: cloud plus running it (managed infrastructure,
   // application support, managed testing, service desk).
   ['Cloud', /\b(cloud|cloud[- ]native|serverless|aws|azure|gcp|google cloud|migration|managed (it )?services?|msp|managed service provider|service desk|help ?desk|application support|managed testing|testing services|qa outsourcing|software testing|test automation partner|24 ?x ?7 (support|monitoring)|noc)\b/gi],
-  ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation)\b/gi],
+  // Includes how buyers ask for a builder: "custom EMR dev company", "dev shop", "build our platform".
+  ['Application Development', /\b(software engineer|full[- ]stack|mobile app|application development|product engineer|digital transformation|custom (\w+ )?dev(elopment)? (company|team|partner|firm|shop|agency)|dev (company|shop|team|partner|agency|firm)|(software|app|application|platform|product) development (company|partner|firm|team|agency)|custom software|build (a|an|our|the) (new )?(platform|app|application|portal|product|mvp|emr|ehr|marketplace)|telehealth platform|patient portal)\b/gi],
   // IT Staffing: contract / contract-to-hire IT people.
   ['Staffing', /\b(it staffing|contract staffing|staffing (partner|vendor|agency|firm)|contract[- ]to[- ]hire|c2h|contract (developers?|engineers?|resources|roles?|positions?))\b/gi],
   // Extended Team (Offshore): a team that works as part of the client's. A

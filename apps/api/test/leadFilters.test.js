@@ -14,6 +14,8 @@ const POST_URL = 'https://www.linkedin.com/posts/someone_looking-for-activity-75
 const BUYERS = {
   'software development company (Aziz Kasem Mozumder, UAE)':
     'Looking for a Professional Software Development Company! I am looking to connect with a well-established and experienced software development company capable of developing a high-end, next-generation application with integrated AI-powered features. The project will require strong expertise in: Custom software and application development, AI/ML integration and intelligent automation, Modern UI/UX design. If you represent a software development company or have recommendations for a capable technology partner, please feel free to connect or share your company profile, portfolio, and relevant experience via DM. Serious and experienced companies only.',
+  'custom EMR build for a telehealth company (Phil Vella, USA, marked good 2026-12-02)':
+    "LinkedIn family - Looking for Recommendations for a custom EMR dev company: National tele-health company in 48 states Full AI lab reviews Full payment processing Automated prescribing, refills and pharmacy routing for all patients via SOAP notes and provider pre-approvals and previous Rxing. Automated message routing Cash pay, no insurance or insurance coding needed. Only a handful of pharmacy integration needed and we have full APIs ready, sub 20. etc etc. I have reviewed 20+ companies in this space and not impressed by most. Who do you have top of mind that you have experience with?",
   'CRM / ERP for real estate (Mehul Patel)':
     'Looking for recommendations for a reliable CRM / ERP solution for a real estate and construction business. We’re exploring software solutions that can streamline our sales, project operations, resource management and day-to-day business activities under one platform.',
   'CRM for a real estate firm (Allwin M.)':
@@ -54,6 +56,10 @@ const NOT_LEADS = {
   'guide to 7 companies (Kevin Greene)': [
     'Looking for the right mobile app development company? Choosing a development partner is about more than cost. Our latest guide covers 7 mobile app development companies to consider, including what each one specializes in.',
     /content marketing/,
+  ],
+  'managed IT provider marketing post opening with a statistic (DutchE LLC, flagged 2026-12-02)': [
+    "Three in five companies looking for a managed IT provider are worried about the same two things: AI-generated phishing, and employees using AI tools nobody approved. That second one is the quiet one. No attacker needed. An employee pastes a customer list into a tool that was never vetted, and sensitive data leaves your controlled environment without a single alert. Security teams have a name for the unapproved software that creeps in like this: shadow IT. Shadow AI is the same problem, moving much faster. The answer isn't banning AI. It's making sure identity, device, and access controls cover what your people actually use, not just what was on the official list. When every login runs through one managed identity layer, an unvetted tool can't quietly become an open door. If you're not sure which AI tools your team is using right now, that uncertainty is the finding. DutchE LLC dutchellc.com",
+    /other companies look for/,
   ],
   'vendor article (BrightLink Technologies)': [
     'Custom Software Development in Kigali: Costs, Services, and What Businesses Should Know. Looking for custom software development in Kigali? Discover what influences software development costs in Rwanda. Read the full article: https://lnkd.in/dPYB3QuG',

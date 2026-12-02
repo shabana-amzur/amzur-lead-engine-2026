@@ -45,6 +45,12 @@ const CONTENT_MARKETING =
 const NOT_A_REAL_ASK =
   /\b(how (can|could|do|would) (anyone|you|i) recommend|why (would|do) (anyone|you) recommend|better off looking for recommendations|instead of looking for recommendations|recommendations from [^.?!]{0,40}(customers|users|peers)|posts like|(noticed|seeing|seen) a (growing |new )?trend|i('ve| have) (noticed|seen) (a lot of|many|more)|a lot of (companies|founders|people) (are|keep)|here'?s (why|how|what)|lessons? (learned|from))\b/i;
 
+// Statistics or general statements about what OTHER companies look for, used
+// to open a provider's own marketing post ("Three in five companies looking for
+// a managed IT provider are worried about...", DutchE LLC, flagged 2026-12-02).
+const THIRD_PARTY_ASK =
+  /\b((\d+|one|two|three|four|five|six|seven|eight|nine|ten|half|most|many|some) (in|of|out of) (\d+|two|three|four|five|ten|every|all) (companies|businesses|organi[sz]ations|firms|leaders|smbs|teams|buyers|ctos|cios|cfos|executives)|(most|many) (companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders)|(companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders) (that are |who are |that |who )?(looking for|searching for|shopping for|evaluating|choosing) (a|an|their|the right)|when (companies|businesses|organi[sz]ations|teams|leaders|you) (look|are looking|start looking|go looking) for)\b/i;
+
 // Awareness / thought-leadership posts that quote a request as an example
 // ("Posts like: 'We're looking for a software development partner'") and then
 // give advice. Checked over the whole post: the giveaway is often far below
@@ -129,6 +135,9 @@ function classifyLinkedInPost(url, text) {
   if (!ask) return { ok: false, reason: SELF_PROMOTION.test(text || '') ? 'self-promotion' : 'not asking for a provider' };
   // Only the author's own text up to the ask: replies from vendors come after it.
   if (SELF_PROMOTION.test(ask.before)) return { ok: false, reason: 'self-promotion' };
+  if (THIRD_PARTY_ASK.test(`${ask.before.slice(-120)} ${ask.around}`)) {
+    return { ok: false, reason: 'statement about what other companies look for (a provider’s marketing post)' };
+  }
   if (NOT_A_REAL_ASK.test(ask.around) || AWARENESS.test(cleanPostText(text))) {
     return { ok: false, reason: 'rhetorical or second-hand' };
   }

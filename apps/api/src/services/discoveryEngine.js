@@ -298,6 +298,25 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
+    // How buyers actually ask for a builder: "Looking for recommendations for a
+    // custom EMR dev company ... Who do you have top of mind?" (Phil Vella,
+    // telehealth, 2026-12-02: marked a good lead).
+    query: 'site:linkedin.com/posts ("looking for recommendations" OR "can anyone recommend" OR "any recommendations for" OR "who do you recommend" OR "who would you recommend" OR "top of mind") ("dev company" OR "dev team" OR "dev partner" OR "dev agency" OR "development firm" OR "development team" OR "custom software")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Asked on LinkedIn for a development company',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    dailyOnly: true,
+    // Custom builds in Amzur's priority industries (healthcare, insurance, logistics, fintech).
+    query: 'site:linkedin.com/posts ("looking for recommendations" OR "can anyone recommend" OR "any recommendations for" OR "looking for a" OR "who do you recommend") (EMR OR EHR OR telehealth OR "patient portal" OR HIPAA OR insurtech OR "claims system" OR "logistics platform" OR "fintech app") ("dev company" OR "development company" OR developer OR "development partner" OR "build")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Asked on LinkedIn for a custom build in a priority industry',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
     dailyOnly: true,
     // Outgrown or end-of-support ERP: QuickBooks, SAP ECC, Dynamics GP.
     query: 'site:linkedin.com/posts ("outgrown QuickBooks" OR "outgrowing QuickBooks" OR "moving off QuickBooks" OR "replace QuickBooks" OR "SAP ECC" OR "S/4HANA migration" OR "Dynamics GP") ("looking for" OR recommend OR partner OR consultant)' + LINKEDIN_EXCLUDE,
@@ -1039,7 +1058,9 @@ async function saveLinkedInLead(search, result, seenCompanies) {
 
   // Classify on the post as written, not on the search snippet.
   const postText = `${result.title || ''} ${post.body}`;
-  const lob = search.lob === 'auto' ? inferLob(postText) : search.lob;
+  // The service the post itself asks for; the search's own label only when the
+  // post doesn't say (a CRM search can find a custom-software ask).
+  const lob = matchLob(postText) || (search.lob === 'auto' ? inferLob(postText) : search.lob);
   const industry = classifyIndustry(postText);
   const slug = linkedInSlug(url);
   // Region: where the work is needed (places named in the post, free) and where

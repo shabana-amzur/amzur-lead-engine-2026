@@ -32,3 +32,11 @@ test('AI Services: AI implementation, integration, automation and support', () =
   // RPA stays Process Automation.
   assert.equal(matchLob('Looking for a UiPath RPA partner for process automation'), 'Process Automation');
 });
+
+test('building a new EMR is application development; replacing one is modernization', () => {
+  const { matchLob } = require('../src/lib/lineOfBusiness');
+  assert.equal(matchLob('Looking for Recommendations for a custom EMR dev company: National tele-health company in 48 states'), 'Application Development');
+  assert.equal(matchLob('We need a partner for our EMR migration from a legacy system'), 'Legacy Modernization');
+  assert.equal(matchLob('Planning to replace our EHR next year'), 'Legacy Modernization');
+  assert.equal(matchLob('Can anyone recommend a dev shop to build our platform?'), 'Application Development');
+});
