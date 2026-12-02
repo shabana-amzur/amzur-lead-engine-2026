@@ -517,8 +517,15 @@ export default function VisitorsPage() {
                           </div>
                         </>
                       ) : (
-                        <span className="text-gray-400" title="Their network belongs to an internet provider, mobile carrier, VPN or cloud host, not a company">
-                          {NETWORK_LABELS[v.network] || 'Not identified'}
+                        <span
+                          className="text-gray-400"
+                          title={
+                            v.network
+                              ? 'Their network belongs to an internet provider, mobile carrier, VPN or cloud host, not a company'
+                              : 'No company lookup was made: the visit was before lookups were switched on, or the lookup could not run'
+                          }
+                        >
+                          {v.network ? NETWORK_LABELS[v.network] || 'Not identified' : 'Not checked'}
                         </span>
                       )}
                     </td>
