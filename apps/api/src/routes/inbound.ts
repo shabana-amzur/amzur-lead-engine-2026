@@ -272,7 +272,9 @@ router.post('/form', async (req: Request, res: Response) => {
       // When their message names no service, the page's service is the best guess
       // ("NetSuite ERP Services in Kenya" -> ERP); else the old default.
       const text = `${fields.message} ${fields.company}`;
-      const lob = matchLob(text) || matchLob(submission.pageTitle || '') || inferLob(text);
+      // Someone asking Amzur for a job gets no service (decided 2026-12-02).
+      const jobSeeker = inbound.assessEnquiry({ inbound: { email: fields.email, message: fields.message, company: fields.company } }).status === 'job_seeker';
+      const lob = jobSeeker ? null : matchLob(text) || matchLob(submission.pageTitle || '') || inferLob(text);
       const industry = classifyIndustry(text, company || '');
       const region = inbound.regionOfCountry(country);
       const facts = [
@@ -293,8 +295,8 @@ router.post('/form', async (req: Request, res: Response) => {
           revenue: null,
           hq: [city, country].filter(Boolean).join(', ') || null,
           lob,
-          intentSignal: 'Contacted Amzur through the website',
-          recommendedService: (LOB_SERVICES as Record<string, string>)[lob],
+          intentSignal: jobSeeker ? 'Job seeker: asked Amzur for a job' : 'Contacted Amzur through the website',
+          recommendedService: lob ? (LOB_SERVICES as Record<string, string>)[lob] : null,
           leadScore: 90,
           source: `amzur.com contact form (${cameFrom})`,
           outreachEmail: fields.email,

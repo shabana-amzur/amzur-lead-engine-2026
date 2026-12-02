@@ -31,6 +31,11 @@ function withChecks(lead: any) {
   // Website enquiries: internal test, junk, sales pitch or genuine.
   const enquiry = lead.signals?.leadType === 'inbound_form' ? assessEnquiry(lead.signals) : undefined;
   // The amzur.com service the need maps to ("NetSuite Data Migration").
+  // A job seeker is not a lead for any service (decided 2026-12-02): no service,
+  // shown as "Job seeker" on the dashboard.
+  if (enquiry?.status === 'job_seeker') {
+    return { ...lead, lob: null, recommendedService: null, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService: null, enquiry };
+  }
   const websiteService = websiteServiceOf(lead);
   return { ...lead, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, ...(enquiry ? { enquiry } : {}) };
 }

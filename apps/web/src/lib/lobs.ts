@@ -23,3 +23,9 @@ export const lobLabel = (lob: string) => LOB_OPTIONS.find((option) => option.val
 
 export const lobBadge = (lob: string) =>
   LOB_OPTIONS.find((option) => option.value === lob)?.badge ?? 'bg-gray-100 text-gray-800';
+
+// A website enquiry from someone asking Amzur for a job: not a lead for any
+// service, so it is tagged "Job seeker" instead (the API sends enquiry.status).
+export const isJobSeeker = (lead: any) => lead?.enquiry?.status === 'job_seeker';
+export const serviceLabel = (lead: any) => (isJobSeeker(lead) ? 'Job seeker' : lead?.lob ? lobLabel(lead.lob) : 'Service to be confirmed');
+export const serviceBadge = (lead: any) => (isJobSeeker(lead) ? 'bg-gray-100 text-gray-600' : lobBadge(lead?.lob));

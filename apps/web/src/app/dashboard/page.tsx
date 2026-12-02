@@ -2,7 +2,7 @@
 
 import useSWR from 'swr';
 import { leadsAPI, scanAPI } from '@/lib/api';
-import { LOB_OPTIONS, lobBadge, lobLabel } from '@/lib/lobs';
+import { LOB_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '@/lib/lobs';
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isLinkedInLead, leadSource } from '@/lib/sources';
 import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
@@ -673,7 +673,6 @@ export default function DashboardPage() {
     return 'bg-red-100 text-red-800';
   };
 
-  const getLobBadge = lobBadge;
 
   const latestScan = scanData?.scan;
   const scanHistory = historyData?.scans || [];
@@ -1080,7 +1079,8 @@ export default function DashboardPage() {
               for (const lead of filteredLeads) counts.set(key(lead), (counts.get(key(lead)) || 0) + 1);
               return [...counts.entries()].sort((a, b) => b[1] - a[1]);
             };
-            const byService = tally((lead) => lead.lob || 'Other');
+            // Job seekers are no service's lead: left out of the services summary.
+            const byService = tally((lead) => (isJobSeeker(lead) ? '' : lead.lob || 'Other')).filter(([key]) => key);
             const bySource = tally((lead) => sourceType(lead));
             const windowLabel = dateRangeActive
               ? dateRangeLabel(filters.dateFrom, filters.dateTo)
@@ -1262,7 +1262,7 @@ export default function DashboardPage() {
                       </div>
                       <p className="mt-2 text-sm text-gray-700">{lead.intentSignal || 'N/A'}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${getLobBadge(lead.lob)}`}>{lobLabel(lead.lob)}</span>
+                        <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
                           {lead.industry || 'Other'}
                           {isPriorityIndustry(lead.industry) && <SidebarIcon name="star" className="ml-1 h-3 w-3 fill-current" />}
@@ -1377,8 +1377,8 @@ export default function DashboardPage() {
                           </span>
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${getLobBadge(lead.lob)}`}>
-                            {lobLabel(lead.lob)}
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${serviceBadge(lead)}`}>
+                            {serviceLabel(lead)}
                           </span>
                           {/* Laptops: the service column is folded in here. */}
                           {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (

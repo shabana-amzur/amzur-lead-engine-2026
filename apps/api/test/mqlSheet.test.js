@@ -76,3 +76,10 @@ test('Website enquiries from job seekers score 0 (Tumbali Narendra Kumar, 2026-1
     'Our team is searching for a NetSuite implementation partner for our US entity',
   ]) assert.equal(assessEnquiry(enquiry(message)).status, 'genuine', message);
 });
+
+test('Job-seeker enquiries carry no service (decided 2026-12-02)', () => {
+  const { assessEnquiry } = require('../src/lib/inbound');
+  const signals = enquiry('im searching beter opportunity in hyderabad and vizag. please any requirements are there please send me my mail id');
+  // The API (routes/leads.ts withChecks) sends these with lob and service cleared.
+  assert.equal(assessEnquiry(signals).status, 'job_seeker');
+});

@@ -3,7 +3,7 @@
 import { use } from 'react';
 import useSWR from 'swr';
 import { apolloAPI, leadsAPI } from '@/lib/api';
-import { lobBadge, lobLabel } from '@/lib/lobs';
+import { serviceBadge, serviceLabel } from '@/lib/lobs';
 import { industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isInboundLead, isLinkedInLead, leadSource } from '@/lib/sources';
 import { regionLabel } from '@/lib/regions';
@@ -285,8 +285,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
-                <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${lobBadge(lead.lob)}`}>
-                  {lobLabel(lead.lob)}
+                <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${serviceBadge(lead)}`}>
+                  {serviceLabel(lead)}
                 </span>
                 <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
                   {lead.industry || 'Other'}{isPriorityIndustry(lead.industry) && (
@@ -529,7 +529,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <div className="mt-5 pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="text-gray-600">
                   <span className="text-gray-400">Amzur fit:</span>{' '}
-                  <span className="font-medium text-gray-900">{lead.recommendedService || lobLabel(lead.lob)}</span>
+                  <span className="font-medium text-gray-900">{lead.recommendedService || serviceLabel(lead)}</span>
                   {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
                     <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
                   )}
