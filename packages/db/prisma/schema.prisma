@@ -51,6 +51,18 @@ model ScanRun {
   @@index([startedAt])
 }
 
+// Paid web-search requests sent per provider per calendar month (UTC), so a
+// provider with a free monthly allowance (Brave: 1,000) is never used past it.
+// Counted in the database so every server instance shares one total.
+model SearchUsage {
+  provider  String
+  month     String   // YYYY-MM, UTC
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([provider, month])
+}
+
 // One page view on amzur.com, from the website tracker (apps/api/src/routes/inbound.ts).
 // visitorId is a random first-party id; no IP address is stored.
 model WebVisit {

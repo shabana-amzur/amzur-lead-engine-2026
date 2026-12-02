@@ -1,4 +1,4 @@
-// Web search with automatic fallback: Tavily -> Serper (Google results) -> You.com.
+// Web search with automatic fallback: Tavily -> Serper (Google results) -> You.com -> Brave.
 // A provider is used when its API key is set; when one fails with a
 // limit/auth error it is skipped for a while so a scan doesn't keep hitting it.
 // All providers return the same shape:
@@ -31,6 +31,76 @@ async function withSerperRetry(call) {
       const status = error.response && error.response.status;
       if (status !== 429 || attempt >= 3) throw error;
       await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+  }
+}
+
+// Brave's credit plans cap requests per second (1/s on the lowest), so calls
+// are spaced BRAVE_GAP_MS apart and a rate-limited call (429) is retried after
+// a pause. A 429 that keeps coming back (e.g. credit used up) fails the call.
+const BRAVE_GAP_MS = 1100;
+let braveNextSlot = 0;
+
+// Brave charges past its free $5 monthly credit (about 1,000 searches), so at
+// most BRAVE_MONTHLY_LIMIT requests are sent per calendar month (UTC). The
+// count lives in the database (SearchUsage) so all server instances share it,
+// and every request is counted before it is sent, retries included. If the
+// count can't be checked, Brave is not used: better no search than a charge.
+const BRAVE_MONTHLY_LIMIT = Math.max(0, parseInt(process.env.BRAVE_MONTHLY_LIMIT || '1000', 10) || 0);
+
+let usageDb = null;
+function usageDatabase() {
+  // Reuse the app's client when it exists (src/lib/prisma.ts); plain-node
+  // scripts get their own.
+  if (!usageDb) usageDb = globalThis.prisma || new (require('@prisma/client').PrismaClient)();
+  return usageDb;
+}
+
+class SearchLimitReached extends Error {
+  constructor(message) {
+    super(message);
+    this.response = { status: 402, data: { message } }; // treated as "provider unavailable"
+  }
+}
+
+/** Count one Brave request this month, or throw when the monthly limit is used up. */
+async function reserveBraveRequest() {
+  const month = new Date().toISOString().slice(0, 7);
+  let rows;
+  try {
+    rows = await usageDatabase().$queryRaw`
+      INSERT INTO "SearchUsage" ("provider", "month", "count", "updatedAt")
+      SELECT 'brave', ${month}, 1, NOW() WHERE ${BRAVE_MONTHLY_LIMIT} > 0
+      ON CONFLICT ("provider", "month") DO UPDATE
+        SET "count" = "SearchUsage"."count" + 1, "updatedAt" = NOW()
+        WHERE "SearchUsage"."count" < ${BRAVE_MONTHLY_LIMIT}
+      RETURNING "count"`;
+  } catch (error) {
+    throw new SearchLimitReached(`Brave usage could not be checked (${error.message}); not using Brave`);
+  }
+  if (!rows.length) throw new SearchLimitReached(`Brave monthly limit of ${BRAVE_MONTHLY_LIMIT} searches reached for ${month}`);
+}
+
+/** Brave requests sent this calendar month (UTC) and the limit. */
+async function braveUsage() {
+  const month = new Date().toISOString().slice(0, 7);
+  const rows = await usageDatabase().$queryRaw`SELECT "count" FROM "SearchUsage" WHERE "provider" = 'brave' AND "month" = ${month}`;
+  return { month, used: rows.length ? rows[0].count : 0, limit: BRAVE_MONTHLY_LIMIT };
+}
+
+async function withBraveRetry(call) {
+  for (let attempt = 0; ; attempt++) {
+    const now = Date.now();
+    const wait = Math.max(0, braveNextSlot - now);
+    braveNextSlot = Math.max(now, braveNextSlot) + BRAVE_GAP_MS;
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    await reserveBraveRequest();
+    try {
+      return await call();
+    } catch (error) {
+      const status = error.response && error.response.status;
+      if (status !== 429 || attempt >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
     }
   }
 }
@@ -186,6 +256,33 @@ const PROVIDERS = [
       }));
     },
   },
+  {
+    // Brave Search API: GET https://api.search.brave.com/res/v1/web/search, key in
+    // X-Subscription-Token. Last fallback: about 1,000 searches a month are free
+    // ($5 monthly credit), then requests are refused until credit is added.
+    name: 'brave',
+    key: () => process.env.BRAVE_API_KEY,
+    async search(query, { maxResults = 10, recentDays } = {}) {
+      const { data } = await withBraveRetry(() => axios.get('https://api.search.brave.com/res/v1/web/search', {
+        params: {
+          q: query,
+          count: Math.min(maxResults, 20), // Brave returns at most 20 web results per request
+          extra_snippets: true,
+          // Brave's past day/week/month filter; results are filtered by exact age afterwards.
+          ...(recentDays ? { freshness: recentDays <= 1 ? 'pd' : recentDays <= 7 ? 'pw' : 'pm' } : {}),
+        },
+        headers: { 'X-Subscription-Token': process.env.BRAVE_API_KEY, Accept: 'application/json' },
+        timeout: TIMEOUT_MS,
+      }));
+      const web = (data.web && data.web.results) || [];
+      return web.map((r) => ({
+        title: r.title,
+        url: r.url,
+        content: [r.description, ...(r.extra_snippets || [])].filter(Boolean).join(' ').replace(/<\/?strong>/g, ''),
+        published_date: r.page_age || r.age || null,
+      }));
+    },
+  },
 ];
 
 // Errors that mean "this provider can't serve us right now" (limits, bad key).
@@ -239,4 +336,4 @@ async function searchWeb(query, options = {}) {
 
 const configuredProviders = () => PROVIDERS.filter((p) => p.key()).map((p) => p.name);
 
-module.exports = { searchWeb, configuredProviders };
+module.exports = { searchWeb, configuredProviders, braveUsage };
