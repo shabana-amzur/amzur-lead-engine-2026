@@ -28,6 +28,7 @@ const visitorCompany = require('../lib/visitorCompany');
 const apollo = require('../lib/apollo');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const usageLimit = require('../lib/usageLimit');
+import { signedInUser } from '../lib/signedInUser';
 
 const router = Router();
 router.use(express.text({ type: 'text/plain', limit: '64kb' }));
@@ -610,7 +611,7 @@ async function likelyPeople(visitorId: string) {
   return result;
 }
 
-const revealedView = (c: any) => ({ name: c.name, title: c.title, email: c.email, emailStatus: c.emailStatus, linkedinUrl: c.linkedinUrl, revealedAt: c.revealedAt });
+const revealedView = (c: any) => ({ name: c.name, title: c.title, email: c.email, emailStatus: c.emailStatus, linkedinUrl: c.linkedinUrl, revealedBy: c.revealedBy || null, revealedAt: c.revealedAt });
 
 const peopleFailure = (res: Response, error: any) => {
   const status = error?.status && error.status >= 400 && error.status < 600 ? error.status : 500;
@@ -643,6 +644,9 @@ async function revealsLeftToday(): Promise<number> {
 // Reveal one of those people: email and LinkedIn profile (1 Apollo credit when found).
 router.post('/visitors/:visitorId/people/:personId/reveal', async (req: Request, res: Response) => {
   try {
+    // Credits are recorded against the person signed in with Google (2026-12-02).
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google first: Apollo credits are recorded against the person who uses them.', signInRequired: true });
     const personId = String(req.params.personId || '');
     const saved = await prisma.visitorContact.findUnique({ where: { personId } });
     if (saved) return res.json({ revealed: revealedView(saved), revealsLeftToday: await revealsLeftToday() });
@@ -666,6 +670,7 @@ router.post('/visitors/:visitorId/people/:personId/reveal', async (req: Request,
         email: contact.email,
         emailStatus: contact.emailStatus,
         linkedinUrl: contact.linkedinUrl,
+        revealedBy: user.email,
       },
       update: {},
     });

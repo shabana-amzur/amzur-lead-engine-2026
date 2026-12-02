@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import Icon from '@/components/SidebarIcon';
 import { apolloAPI } from '@/lib/api';
+import CreditSignIn from '@/components/CreditSignIn';
+import { SIGN_IN_FOR_CREDITS, signedInForCredits } from '@/lib/marketingUser';
 import { personaOutreach, type Brief } from '@/lib/leadBrief';
 
 type Candidate = { id: string; name: string; title: string | null; hasEmail: boolean; hasPhone: boolean; icpRank: number };
@@ -22,6 +24,7 @@ type Contact = {
   phones?: { number: string; type: string | null }[];
   phoneStatus?: 'pending' | 'found' | 'none';
   revealedAt?: string;
+  revealedBy?: string;
   location: string | null;
   icpRank: number;
   sequence?: { id: string; name: string | null; addedAt: string };
@@ -212,11 +215,13 @@ export default function ApolloContacts({ lead, onChange, brief }: { lead: any; o
   }
 
   const revealEmail = (candidate: Candidate) => {
+    if (!signedInForCredits()) return setError(SIGN_IN_FOR_CREDITS);
     if (window.confirm(`Reveal ${candidate.name}'s email? This uses 1 Apollo credit (no charge if not found).`)) {
       run(`${candidate.id}:email`, () => apolloAPI.revealContact(lead.id, candidate.id, 'email'));
     }
   };
   const revealPhone = (candidate: Candidate, contact?: Contact) => {
+    if (!signedInForCredits()) return setError(SIGN_IN_FOR_CREDITS);
     const cost = contact ? 'This uses extra Apollo credits if a number is found' : 'This uses 1 credit for the person plus extra credits if a number is found';
     if (window.confirm(`Reveal ${candidate.name}'s phone number? ${cost} (no charge if none is found).`)) {
       run(`${candidate.id}:phone`, () => apolloAPI.revealContact(lead.id, candidate.id, 'phone'));
@@ -225,6 +230,7 @@ export default function ApolloContacts({ lead, onChange, brief }: { lead: any; o
 
   return (
     <div className="space-y-3">
+      <CreditSignIn />
       {busy === 'search' && !candidates.length && <p className="text-sm text-gray-500">Finding decision makers in Apollo…</p>}
 
       {!saved.searchedAt && error && busy !== 'search' && (
@@ -293,6 +299,7 @@ export default function ApolloContacts({ lead, onChange, brief }: { lead: any; o
                       ) : (
                         <div className="text-gray-500">No email found in Apollo</div>
                       )}
+                      {contact.revealedBy && <div className="text-[11px] text-gray-400">Revealed by {contact.revealedBy}</div>}
                       {(contact.phones || []).map((phone) => (
                         <div key={phone.number} className="text-gray-700">
                           <Icon name="phone" className="inline-block -mt-0.5 mr-1 w-3.5 h-3.5" /><a href={`tel:${phone.number}`} className="hover:text-blue-700">{phone.number}</a>
@@ -398,6 +405,7 @@ export function ApolloCompanyButton({ lead, onChange }: { lead: any; onChange: (
           type="button"
           disabled={busy}
           onClick={async () => {
+            if (!signedInForCredits()) return setError(SIGN_IN_FOR_CREDITS);
             if (!window.confirm(`Look up ${lead.companyName}'s revenue and headcount in Apollo? This uses 1 credit (no charge if not found).`)) return;
             setBusy(true);
             setError('');

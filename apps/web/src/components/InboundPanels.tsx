@@ -3,6 +3,7 @@
 // Lead page panels for website enquiries (leads from the amzur.com form):
 // the person who got in touch, and what they read before writing.
 import useSWR from 'swr';
+import { SIGN_IN_FOR_CREDITS, signedInForCredits } from '@/lib/marketingUser';
 import { useState } from 'react';
 import { apolloAPI, inboundAPI } from '@/lib/api';
 import CompanyIntelligence from '@/components/CompanyIntelligence';
@@ -468,6 +469,7 @@ function ContactCard({
   const found = enquirer && !enquirer.notFound;
 
   const lookUp = async () => {
+    if (!signedInForCredits()) return setError(SIGN_IN_FOR_CREDITS);
     if (!window.confirm(`Look up ${inbound.name || inbound.email} in Apollo? This uses 1 Apollo credit if they are found.`)) return;
     setBusy(true);
     setError(null);

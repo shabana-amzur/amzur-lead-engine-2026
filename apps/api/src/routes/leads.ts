@@ -49,7 +49,21 @@ const STATUSES = ['new', 'contacted', 'replied', 'meeting', 'won', 'lost', 'not_
 // Append to the lead's activity log (newest last, capped).
 function logActivity(signals: any, req: AuthRequest, type: string, detail: string) {
   const activity = Array.isArray(signals.activity) ? signals.activity : [];
-  return [...activity, { type, detail, by: req.user?.email || 'Lead Discovery Engine user', at: new Date().toISOString() }].slice(-200);
+  // The person signed in with Google (routes/auth.ts), when there is one.
+  const by = req.user?.email || signedInUser(req)?.email || 'Lead Discovery Engine user';
+  return [...activity, { type, detail, by, at: new Date().toISOString() }].slice(-200);
+}
+
+// Actions that spend Apollo credits need a Google sign-in, so every credit
+// used is recorded against a person (decided 2026-12-02).
+const SIGN_IN_FOR_CREDITS = 'Sign in with Google first: Apollo credits are recorded against the person who uses them.';
+function creditUser(req: AuthRequest, res: Response) {
+  const user = signedInUser(req);
+  if (!user) {
+    res.status(401).json({ error: SIGN_IN_FOR_CREDITS, signInRequired: true });
+    return null;
+  }
+  return user;
 }
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { searchNews } = require('../lib/freeSources');
@@ -446,6 +460,8 @@ function publicApiUrl(req: AuthRequest): string | null {
 // delivers to /api/leads/apollo/phone-webhook a few seconds later.
 router.post('/:id/contacts/reveal', async (req: AuthRequest, res: Response) => {
   try {
+    const user = creditUser(req, res);
+    if (!user) return;
     const { personId, type = 'email' } = req.body || {};
     if (!/^[a-f0-9]{24}$/.test(personId || '')) return res.status(400).json({ error: 'personId is required' });
     const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
@@ -467,7 +483,7 @@ router.post('/:id/contacts/reveal', async (req: AuthRequest, res: Response) => {
     }
     const contact = await apollo.revealContact(personId, { webhookUrl });
     if (!contact) return res.status(404).json({ error: 'Apollo could not find this person (no credit used).' });
-    const merged = existing ? { ...existing, ...contact, email: contact.email || existing.email } : contact;
+    const merged = { ...(existing || {}), ...contact, email: contact.email || existing?.email || null, revealedBy: user.email };
     const nextApollo = { ...saved, contacts: existing ? contacts.map((c) => (c.id === personId ? merged : c)) : [...contacts, merged] };
     // A revealed person's employer domain confirms the company's website.
     const verified = withVerifiedDomain(lead, { ...signals, apollo: nextApollo }, contact.organizationDomain, 'From an Apollo contact');
@@ -488,6 +504,8 @@ router.post('/:id/contacts/reveal', async (req: AuthRequest, res: Response) => {
 // Apollo also returns their title and employer, which identifies the company.
 router.post('/:id/linkedin/reveal-author', async (req: AuthRequest, res: Response) => {
   try {
+    const user = creditUser(req, res);
+    if (!user) return;
     const { type = 'email' } = req.body || {};
     const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
     if (!lead) return res.status(404).json({ error: 'Lead not found' });
@@ -530,6 +548,8 @@ router.post('/:id/linkedin/reveal-author', async (req: AuthRequest, res: Respons
 // employer's domain also confirms the company's website.
 router.post('/:id/inbound/lookup-person', async (req: AuthRequest, res: Response) => {
   try {
+    const user = creditUser(req, res);
+    if (!user) return;
     const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
     if (!lead) return res.status(404).json({ error: 'Lead not found' });
     const { signals, saved } = apolloSignals(lead);
@@ -614,6 +634,8 @@ router.post('/apollo/phone-webhook', async (req: any, res: Response) => {
 // 1 credit: company revenue, headcount and founding year for the ICP check.
 router.post('/:id/company/enrich', async (req: AuthRequest, res: Response) => {
   try {
+    const user = creditUser(req, res);
+    if (!user) return;
     const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
     if (!lead) return res.status(404).json({ error: 'Lead not found' });
     const { signals, saved } = apolloSignals(lead);

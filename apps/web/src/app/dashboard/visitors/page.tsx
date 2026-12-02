@@ -6,6 +6,8 @@ import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { inboundAPI } from '@/lib/api';
+import CreditSignIn from '@/components/CreditSignIn';
+import { SIGN_IN_FOR_CREDITS, signedInForCredits } from '@/lib/marketingUser';
 import { regionLabel } from '@/lib/regions';
 
 const RANGES = [7, 30, 90];
@@ -114,7 +116,7 @@ type LikelyPerson = {
   title: string | null;
   hasEmail: boolean;
   fitsService: boolean;
-  revealed?: { name: string; title: string | null; email: string | null; emailStatus: string | null; linkedinUrl: string | null };
+  revealed?: { name: string; title: string | null; email: string | null; emailStatus: string | null; linkedinUrl: string | null; revealedBy?: string | null };
 };
 
 // Free: LinkedIn's people search for them (the exact profile comes with a reveal).
@@ -132,6 +134,7 @@ function LikelyPeople({ visitorId }: { visitorId: string }) {
   const left: number | undefined = data?.revealsLeftToday;
 
   const reveal = async (person: LikelyPerson) => {
+    if (!signedInForCredits()) return setRevealError(SIGN_IN_FOR_CREDITS);
     setRevealing(person.id);
     setRevealError('');
     try {
@@ -166,6 +169,7 @@ function LikelyPeople({ visitorId }: { visitorId: string }) {
         Best guesses from their role, not who visited: the visitor stays anonymous until they fill in the contact form. Revealing an email and
         LinkedIn profile uses 1 Apollo credit{typeof left === 'number' ? ` (${left} left today)` : ''}.
       </p>
+      <div className="mt-2"><CreditSignIn /></div>
       {revealError && <p className="mt-1 text-xs text-red-600">{revealError}</p>}
       {people.length === 0 ? (
         <p className="mt-2 text-gray-500">Apollo has no senior people listed at {company}.</p>
@@ -188,6 +192,7 @@ function LikelyPeople({ visitorId }: { visitorId: string }) {
                         <span className="text-gray-500">No email found</span>
                       )}
                       {r.email && r.emailStatus && r.emailStatus !== 'verified' && <span className="text-amber-700">{r.emailStatus.replace(/_/g, ' ')}</span>}
+                      {r.revealedBy && <span className="text-gray-400">revealed by {r.revealedBy}</span>}
                     </div>
                   )}
                 </div>

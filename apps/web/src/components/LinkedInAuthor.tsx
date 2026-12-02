@@ -5,6 +5,7 @@
 // LinkedIn profile (credits, asked first), which also shows their title and
 // employer, i.e. the company behind the post.
 import { useEffect, useState } from 'react';
+import { SIGN_IN_FOR_CREDITS, signedInForCredits } from '@/lib/marketingUser';
 import Icon from '@/components/SidebarIcon';
 import { apolloAPI } from '@/lib/api';
 import { personaOutreach, type Brief } from '@/lib/leadBrief';
@@ -56,6 +57,7 @@ export default function LinkedInAuthor({ lead, brief, onChange }: { lead: any; b
         : author
           ? 'This uses extra Apollo credits if a number is found.'
           : 'This uses 1 credit for the person plus extra credits if a number is found.';
+    if (!signedInForCredits()) return setError(SIGN_IN_FOR_CREDITS);
     if (!window.confirm(`Look up ${name}'s ${type === 'email' ? 'email, title and company' : 'phone number'} in Apollo from their LinkedIn profile? ${cost}`)) return;
     setBusy(type);
     setError('');

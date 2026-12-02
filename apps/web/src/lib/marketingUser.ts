@@ -42,6 +42,10 @@ export function signOut() {
   changed();
 }
 
+// Apollo credits need a Google sign-in, so every credit is recorded against a person.
+export const SIGN_IN_FOR_CREDITS = 'Sign in with Google first: Apollo credits are recorded against the person who uses them.';
+export const signedInForCredits = () => !!getMarketingUser();
+
 export function useMarketingUser() {
   const [user, setUser] = useState<MarketingUser | null>(null);
   useEffect(() => {

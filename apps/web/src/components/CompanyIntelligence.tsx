@@ -4,6 +4,7 @@
 // Apollo's company record (size, growth, team sizes, funding, technology stack;
 // 1 credit, on click) and recent news (free, cached for a day).
 import { useEffect, useRef, useState } from 'react';
+import { SIGN_IN_FOR_CREDITS, signedInForCredits } from '@/lib/marketingUser';
 import useSWR from 'swr';
 import { apolloAPI } from '@/lib/api';
 import { hostname } from '@/lib/sources';
@@ -124,6 +125,7 @@ export default function CompanyIntelligence({
   }, {});
 
   const enrich = async () => {
+    if (!signedInForCredits()) return setError(SIGN_IN_FOR_CREDITS);
     if (!window.confirm(`Get ${company}'s company profile from Apollo (size, growth, funding, technology stack)? This uses 1 credit (no charge if not found).`)) return;
     setBusy(true);
     setError('');

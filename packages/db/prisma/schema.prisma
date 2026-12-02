@@ -108,6 +108,7 @@ model VisitorContact {
   email         String?
   emailStatus   String?
   linkedinUrl   String?
+  revealedBy    String? // email of the person signed in with Google who spent the credit
   revealedAt    DateTime @default(now())
 
   @@index([companyDomain])
