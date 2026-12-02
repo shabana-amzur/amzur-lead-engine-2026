@@ -22,6 +22,7 @@ import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
 import { checkIcp } from '../lib/icp';
+import { competitorKeys, competitorIn, competitorBatches, batchesForToday, isSwitching, competitorClientFromHeadline } from '../lib/competitors';
 import { appointmentFromHeadline, acquisitionFromHeadline, filingStage, STAGE_NOTE, INVESTMENT_FIRM } from '../lib/triggerEvents';
 import { FILING_PHRASES, US_STATES, searchFilings, annualRevenue, companyDetails, filingSentence, isCurrentProject, isItServicesSic, tidyCompanyName, findCik, isFreshRevenue } from '../lib/secFilings';
 
@@ -315,6 +316,25 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for recommendations" OR "can anyone recommend" OR "any recommendations for" OR "looking for a" OR "who do you recommend") (EMR OR EHR OR telehealth OR "patient portal" OR HIPAA OR insurtech OR "claims system" OR "logistics platform" OR "fintech app") ("dev company" OR "development company" OR developer OR "development partner" OR "build")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for a custom build in a priority industry',
+  },
+  // ---- Competitors group: companies leaving their current provider ----
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    dailyOnly: true,
+    competitorGroup: 'switching',
+    query: 'site:linkedin.com/posts ("new NetSuite partner" OR "new implementation partner" OR "NetSuite rescue" OR "failed NetSuite implementation" OR "replace our NetSuite partner" OR "switch NetSuite partners")' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    intent: 'Switching NetSuite / ERP partner',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    dailyOnly: true,
+    competitorGroup: 'switching',
+    query: 'site:linkedin.com/posts ("new development partner" OR "replace our current vendor" OR "project rescue" OR "rescue our project" OR "take over our project" OR "take over our app" OR "our previous developer")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Switching development partner',
   },
   {
     kind: 'linkedin',
@@ -790,7 +810,8 @@ const NOT_COMPANIES = new Set([
 ]);
 
 // Companies that sell rather than buy (IT services firms, vendors, job sites).
-const NON_BUYERS = new Set(nonBuyers.companies);
+// Competitors (config/competitors.json) are never leads either.
+const NON_BUYERS = new Set([...nonBuyers.companies, ...competitorKeys()]);
 
 // The source text describes the company itself as a seller, e.g.
 // "NEORIS ... is a Digital Accelerator that helps companies" or
@@ -820,6 +841,20 @@ function looksLikeJobTitle(name) {
 
 function isJobBoard(domain) {
   return !!domain && (domain.includes('greenhouse.io') || domain.includes('lever.co') || domain.startsWith('jobs.'));
+}
+
+// ---- Competitors group: posts leaving a named competitor ----
+// The ~250 names in config/competitors.json in batches of 8 (Google reads at
+// most 32 words), each batch searched once a week: about 5 searches a day.
+function competitorSwitchSearches() {
+  return batchesForToday(competitorBatches(8), 7).map((batch) => ({
+    kind: 'linkedin',
+    depth: 'basic',
+    competitorGroup: 'switching',
+    query: `site:linkedin.com/posts ("alternative to" OR "moving away from" OR "switching from") (${batch.map((name) => `"${name}"`).join(' OR ')})` + LINKEDIN_EXCLUDE,
+    lob: 'auto',
+    intent: 'Switching away from a competitor',
+  }));
 }
 
 /**
@@ -1061,6 +1096,9 @@ async function saveLinkedInLead(search, result, seenCompanies) {
 
   // Classify on the post as written, not on the search snippet.
   const postText = `${result.title || ''} ${post.body}`;
+  // Competitors group: leaving a provider, by the search or the post's own words.
+  const switching = search.competitorGroup === 'switching' || isSwitching(postText);
+  const switchingFrom = switching ? competitorIn(postText) : null;
   // The service the post itself asks for; the search's own label only when the
   // post doesn't say (a CRM search can find a custom-software ask).
   const lob = matchLob(postText) || (search.lob === 'auto' ? inferLob(postText) : search.lob);
@@ -1096,7 +1134,7 @@ async function saveLinkedInLead(search, result, seenCompanies) {
         requirement: requirementFromPost(post),
         lob,
         industry,
-        intent: search.intent,
+        intent: switching ? `Switching from ${switchingFrom ? switchingFrom.name : 'their current provider'}` : search.intent,
         score,
         source: `${search.query} (${result.provider || 'web search'} · LinkedIn)`,
         postedAt,
@@ -1104,6 +1142,8 @@ async function saveLinkedInLead(search, result, seenCompanies) {
         searchContext: text.substring(0, 500),
         title: result.title || null,
         geo,
+        // Competitors group: a company leaving its current provider (named or not).
+        extra: switching ? { competitorGroup: 'switching', competitor: switchingFrom ? switchingFrom.name : null } : {},
       }),
     });
     console.log(`   ✅ LinkedIn lead: ${author} (${lob}, ${industry}, ${geo.region}${geo.location ? `: ${geo.location}` : ''})`);
@@ -1690,7 +1730,7 @@ const ACQUISITION_NEWS = [
   { query: 'acquires (manufacturer OR distributor OR logistics OR healthcare OR insurance OR retailer)', edition: 'US' },
   { query: '"completes acquisition of"', edition: 'GB' },
 ];
-const MAX_TRIGGER_PROFILES = 25;
+const MAX_TRIGGER_PROFILES = 35;
 const MAX_SEC_COMPANIES = 20;
 const SIGNAL_RECHECK_DAYS = 30;
 
@@ -1772,6 +1812,7 @@ export async function discoverTriggerLeads(seenCompanies) {
         signals: {
           leadType: 'trigger_event',
           trigger,
+          ...(trigger.type === 'competitor_client' ? { competitorGroup: 'client', competitor: trigger.competitor } : {}),
           techStack: [],
           whyThisLead: [...why, `Size: ${icp.checks.size.reason}`, `Maps to: ${LOB_SERVICES[lob]}`],
           searchContext: title,
@@ -1806,13 +1847,28 @@ export async function discoverTriggerLeads(seenCompanies) {
           })
       )
     ).then((lists) => lists.flat());
-  const news = [...(await fetchNews(LEADERSHIP_NEWS, 'leadership')), ...(await fetchNews(ACQUISITION_NEWS, 'acquisition'))];
+  // Competitors group: companies that just announced work with a competitor
+  // (free news; every batch of names every other day).
+  const COMPETITOR_NEWS = batchesForToday(competitorBatches(8, { clientNews: true }), 2).map((batch) => ({
+    query: `(${batch.map((name) => `"${name}"`).join(' OR ')}) ("built with" OR selects OR "partners with" OR chooses OR "powered by" OR engages)`,
+    edition: 'US',
+  }));
+  const news = [
+    ...(await fetchNews(LEADERSHIP_NEWS, 'leadership')),
+    ...(await fetchNews(ACQUISITION_NEWS, 'acquisition')),
+    ...(await fetchNews(COMPETITOR_NEWS, 'competitor_client')),
+  ];
   stats.headlines = news.length;
 
   const byCompany = new Map();
   for (const item of news.sort((a, b) => String(b.published_date).localeCompare(String(a.published_date)))) {
     if (!item.published_date || !isRecent(item.published_date, LEAD_MAX_AGE_DAYS)) continue;
-    const event = item.type === 'leadership' ? appointmentFromHeadline(item.title) : acquisitionFromHeadline(item.title);
+    const event =
+      item.type === 'leadership'
+        ? appointmentFromHeadline(item.title)
+        : item.type === 'competitor_client'
+          ? competitorClientFromHeadline(item.title)
+          : acquisitionFromHeadline(item.title);
     if (!event) continue;
     const key = companyKey(event.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || checkedBefore.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
@@ -1826,7 +1882,9 @@ export async function discoverTriggerLeads(seenCompanies) {
 
   await inBatches(candidates, 5, async ({ key, item, event }) => {
     const name = event.company;
-    const lob = event.lob || 'ERP';
+    const competitorClient = item.type === 'competitor_client';
+    // A competitor's client: the service the news names, else the competitor's own service.
+    const lob = competitorClient ? matchLob(item.title) || (event.lobs && event.lobs[0]) || 'Application Development' : event.lob || 'ERP';
     try {
       let profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch((error) => {
         noteError(`Company profile for ${name}`, error);
@@ -1870,12 +1928,18 @@ export async function discoverTriggerLeads(seenCompanies) {
       }
       const date = item.published_date.slice(0, 10);
       const leadership = item.type === 'leadership';
-      const whyLine = leadership ? TRIGGER_WHY.leadership(event.role) : TRIGGER_WHY[event.role](event.role === 'acquirer' ? event.acquired : event.acquirer);
-      const intentSignal = leadership
-        ? `New ${event.role} appointed (${date})`
-        : event.role === 'acquirer'
-          ? `Completed acquisition of ${event.acquired} (${date})`
-          : `Acquired by ${event.acquirer} (${date})`;
+      const whyLine = competitorClient
+        ? `Announced work with ${event.competitor}, a competitor (${event.services.join(', ')}): that project's vendor is chosen, so offer other services or the next phase`
+        : leadership
+          ? TRIGGER_WHY.leadership(event.role)
+          : TRIGGER_WHY[event.role](event.role === 'acquirer' ? event.acquired : event.acquirer);
+      const intentSignal = competitorClient
+        ? `Works with ${event.competitor}, a competitor (${date})`
+        : leadership
+          ? `New ${event.role} appointed (${date})`
+          : event.role === 'acquirer'
+            ? `Completed acquisition of ${event.acquired} (${date})`
+            : `Acquired by ${event.acquirer} (${date})`;
       await save({
         key,
         name,
@@ -1890,15 +1954,17 @@ export async function discoverTriggerLeads(seenCompanies) {
         employees: profile.employees,
         intentSignal,
         why: [`${whyLine} (${date})`],
-        trigger: leadership
-          ? { type: 'leadership', role: event.role, headline: item.title, url: item.url, date: item.published_date }
-          : { type: 'acquisition', role: event.role, acquirer: event.acquirer, acquired: event.acquired, headline: item.title, url: item.url, date: item.published_date },
+        trigger: competitorClient
+          ? { type: 'competitor_client', competitor: event.competitor, services: event.services, headline: item.title, url: item.url, date: item.published_date }
+          : leadership
+            ? { type: 'leadership', role: event.role, headline: item.title, url: item.url, date: item.published_date }
+            : { type: 'acquisition', role: event.role, acquirer: event.acquirer, acquired: event.acquired, headline: item.title, url: item.url, date: item.published_date },
         requirement: {
           kind: 'press',
           headline: item.title,
           summary: whyLine,
           facts: [
-            { label: 'Event', value: leadership ? `New ${event.role}` : event.role === 'acquirer' ? `Acquired ${event.acquired}` : `Acquired by ${event.acquirer}` },
+            { label: 'Event', value: competitorClient ? `Works with ${event.competitor}` : leadership ? `New ${event.role}` : event.role === 'acquirer' ? `Acquired ${event.acquired}` : `Acquired by ${event.acquirer}` },
             ...(item.publisher ? [{ label: 'Published by', value: item.publisher }] : []),
           ],
           sections: [],
@@ -1907,9 +1973,9 @@ export async function discoverTriggerLeads(seenCompanies) {
         url: item.url,
         postedAt: item.published_date,
         postedAtSource: `News feed (${item.publisher || 'Google News'})`,
-        source: `${leadership ? 'New leader' : 'Acquisition'} news (${item.publisher || 'Google News'})`,
+        source: `${competitorClient ? 'Competitor client' : leadership ? 'New leader' : 'Acquisition'} news (${item.publisher || 'Google News'})`,
         title: item.title,
-        score: leadership ? [60, 78] : [58, 75],
+        score: competitorClient ? [45, 65] : leadership ? [60, 78] : [58, 75],
       });
     } catch (error) {
       console.error(`      ❌ Error checking trigger lead ${name}:`, error.message);
@@ -2054,12 +2120,15 @@ export async function discoverTriggerLeads(seenCompanies) {
  */
 export async function discoverLeads({ mode = 'full', only = null, startedBy = null } = {}) {
   // `only`: a list of search kinds to run (manual runs and tests, e.g. ['tender']).
-  const activeSearches = only
+  const baseSearches = only
     ? SEARCHES.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
     : mode === 'linkedin'
       ? // The 3-hourly LinkedIn refresh skips searches that only need a daily run.
         SEARCHES.filter((s) => s.kind === 'linkedin' && !s.dailyOnly)
       : SEARCHES;
+  // Competitors group: LinkedIn posts leaving a named competitor, on full scans.
+  const runCompetitors = only ? only.includes('competitors') : mode !== 'linkedin';
+  const activeSearches = runCompetitors ? [...baseSearches, ...competitorSwitchSearches()] : baseSearches;
   console.log(`🔍 Starting lead discovery (${mode === 'linkedin' ? 'LinkedIn only' : 'full scan'})...`);
 
   const scanRun = await prisma.scanRun.create({

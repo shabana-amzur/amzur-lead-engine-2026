@@ -561,7 +561,11 @@ export default function DashboardPage() {
   // Website opportunities → Enquiries, never in totals or other lists.
   const isInternalTest = (lead: any) => lead?.enquiry?.status === 'internal';
   const internalTests = (leadsData?.leads || []).filter(isInternalTest);
-  const leads = (leadsData?.leads || []).filter((lead: any) => !isInternalTest(lead));
+  // Competitors group (2026-12-02): companies leaving a provider and competitors'
+  // clients are kept apart, shown only from the sidebar's Competitors group.
+  const isCompetitorLead = (lead: any) => !!lead?.signals?.competitorGroup;
+  const competitorLeads = (leadsData?.leads || []).filter((lead: any) => !isInternalTest(lead) && isCompetitorLead(lead));
+  const leads = (leadsData?.leads || []).filter((lead: any) => !isInternalTest(lead) && !isCompetitorLead(lead));
   
   // Calculate metrics
   const totalLeads = leads.length;
@@ -657,7 +661,8 @@ export default function DashboardPage() {
       .toLowerCase();
     return searchTerms.every((term) => text.includes(term));
   };
-  const filteredLeads = (showingEnquiries ? [...leads, ...internalTests] : leads).filter(
+  const showingCompetitors = picked(filters.signal).some((value: string) => value === 'Switching providers' || value === 'Competitor client');
+  const filteredLeads = [...leads, ...(showingEnquiries ? internalTests : []), ...(showingCompetitors ? competitorLeads : [])].filter(
     (lead: any) => matchesFilters(lead, filters) && matchesSearch(lead)
   );
   const industryCount = (industry: string) => leads.filter((l: any) => (l.industry || 'Other') === industry).length;
@@ -788,6 +793,30 @@ export default function DashboardPage() {
                       title: 'People who contacted Amzur through the website form',
                     })}
                     {item({ id: 'visitors', icon: 'globe', label: 'Visitors', active: false, onClick: () => router.push('/dashboard/visitors'), title: 'Who is browsing amzur.com, where they came from and what they read' })}
+                  </>
+                )}
+                {section(
+                  'competitors',
+                  'Competitors',
+                  <>
+                    {item({
+                      id: 'switching',
+                      icon: 'refresh',
+                      label: 'Switching providers',
+                      count: competitorLeads.filter((l: any) => l.signals?.competitorGroup === 'switching').length,
+                      active: picked(filters.signal).includes('Switching providers'),
+                      onClick: () => toggleFilter('signal', 'Switching providers'),
+                      title: 'Companies leaving their current IT or NetSuite partner, including the competitors on our list',
+                    })}
+                    {item({
+                      id: 'competitor-clients',
+                      icon: 'briefcase',
+                      label: 'Competitor clients',
+                      count: competitorLeads.filter((l: any) => l.signals?.competitorGroup === 'client').length,
+                      active: picked(filters.signal).includes('Competitor client'),
+                      onClick: () => toggleFilter('signal', 'Competitor client'),
+                      title: 'Companies that just announced work with a competitor: offer other services or the next phase',
+                    })}
                   </>
                 )}
                 {section(

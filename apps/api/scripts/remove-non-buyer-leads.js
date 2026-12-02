@@ -8,7 +8,9 @@ const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
-const nonBuyers = new Set(require(path.join(__dirname, '..', 'src', 'config', 'non-buyers.json')).companies);
+const { competitorKeys } = require(path.join(__dirname, '..', 'src', 'lib', 'competitors.js'));
+// Non-buyers, and Amzur's competitors (config/competitors.json, 2026-12-02).
+const nonBuyers = new Set([...require(path.join(__dirname, '..', 'src', 'config', 'non-buyers.json')).companies, ...competitorKeys()]);
 
 // Must match companyKey() in src/services/discoveryEngine.js.
 function companyKey(name) {
