@@ -56,6 +56,8 @@ const NETWORK_LABELS: Record<string, string> = {
 const pageName = (title: string | null, path: string) => (title ? title.replace(/\s*[|–-]\s*Amzur.*$/i, '') : path) || path;
 
 // A ranked list with one thin bar per row (single series: one hue, value labelled).
+const TOP_ROWS = 5;
+
 function BarList({
   rows,
   unit,
@@ -67,11 +69,15 @@ function BarList({
   onSelect?: (key: string) => void;
   selected?: string;
 }) {
+  // Top rows only until asked, so the summaries stay short.
+  const [showAll, setShowAll] = useState(false);
   const max = Math.max(1, ...rows.map((r) => r.value));
   if (!rows.length) return <p className="text-sm text-gray-500">No visits in this period yet.</p>;
+  const shownRows = showAll ? rows : rows.slice(0, TOP_ROWS);
   return (
+    <>
     <ul className="space-y-2.5">
-      {rows.map((row) => (
+      {shownRows.map((row) => (
         <li
           key={row.key}
           title={`${row.label}: ${row.value.toLocaleString('en-US')} ${unit}${row.hint ? ` (${row.hint})` : ''}${onSelect ? ' · click to show only these visitors' : ''}`}
@@ -88,6 +94,12 @@ function BarList({
         </li>
       ))}
     </ul>
+    {rows.length > TOP_ROWS && (
+      <button type="button" onClick={() => setShowAll(!showAll)} className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-800">
+        {showAll ? 'Show top 5' : `Show all ${rows.length}`}
+      </button>
+    )}
+    </>
   );
 }
 
@@ -395,38 +407,6 @@ export default function VisitorsPage() {
           })}
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4 mb-5">
-          <section className="bg-white border border-gray-200 rounded-lg p-5">
-            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Where visitors came from</h2>
-            {data ? (
-              <BarList
-                unit="visitors"
-                rows={sources.slice(0, 10).map((s) => ({ key: s.value, label: s.label, value: s.visitors }))}
-                onSelect={(key) => pickFrom(from === key ? '' : key)}
-                selected={from}
-              />
-            ) : (
-              <p className="text-sm text-gray-500">Loading…</p>
-            )}
-          </section>
-          <section id="most-read-pages" className="scroll-mt-4 bg-white border border-gray-200 rounded-lg p-5">
-            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Most-read pages</h2>
-            {data ? (
-              <BarList
-                unit="visitors"
-                rows={(data.topPages || []).map((p: any) => ({
-                  key: p.path,
-                  label: pageName(p.title, p.path),
-                  value: p.visitors,
-                  hint: `${p.views} views`,
-                }))}
-              />
-            ) : (
-              <p className="text-sm text-gray-500">Loading…</p>
-            )}
-          </section>
-        </div>
-
         <section id="recent-visitors" className="scroll-mt-4 bg-white border border-gray-200 rounded-lg overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100">
             <div className="flex flex-wrap items-center gap-2">
@@ -465,15 +445,15 @@ export default function VisitorsPage() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-2 font-medium">Last seen</th>
-                  <th className="px-4 py-2 font-medium">Company</th>
-                  <th className="px-4 py-2 font-medium">Came from</th>
-                  <th className="px-4 py-2 font-medium">Location · device</th>
-                  <th className="px-4 py-2 font-medium text-right">Visits</th>
-                  <th className="px-4 py-2 font-medium text-right">Pages</th>
-                  <th className="px-4 py-2 font-medium text-right">Reading</th>
-                  <th className="px-4 py-2 font-medium">Pages read (latest first)</th>
-                  <th className="px-4 py-2 font-medium">Lead</th>
+                  <th className="px-4 py-2 font-medium whitespace-nowrap">Last seen</th>
+                  <th className="px-4 py-2 font-medium whitespace-nowrap">Company</th>
+                  <th className="px-4 py-2 font-medium whitespace-nowrap">Came from</th>
+                  <th className="px-4 py-2 font-medium whitespace-nowrap">Location · device</th>
+                  <th className="px-4 py-2 font-medium text-right whitespace-nowrap">Visits</th>
+                  <th className="px-4 py-2 font-medium text-right whitespace-nowrap">Pages</th>
+                  <th className="px-4 py-2 font-medium text-right whitespace-nowrap">Reading</th>
+                  <th className="px-4 py-2 font-medium whitespace-nowrap">Pages read (latest first)</th>
+                  <th className="px-4 py-2 font-medium whitespace-nowrap">Lead</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -627,6 +607,42 @@ export default function VisitorsPage() {
             </nav>
           )}
         </section>
+
+        {/* Summaries below the list: the list is what the team works from. */}
+        <div className="grid md:grid-cols-2 gap-4 mt-5">
+          <section className="bg-white border border-gray-200 rounded-lg p-5">
+            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Where visitors came from</h2>
+            {data ? (
+              <BarList
+                unit="visitors"
+                rows={sources.slice(0, 10).map((s) => ({ key: s.value, label: s.label, value: s.visitors }))}
+                onSelect={(key) => {
+                  pickFrom(from === key ? '' : key);
+                  document.getElementById('recent-visitors')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                selected={from}
+              />
+            ) : (
+              <p className="text-sm text-gray-500">Loading…</p>
+            )}
+          </section>
+          <section id="most-read-pages" className="scroll-mt-4 bg-white border border-gray-200 rounded-lg p-5">
+            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Most-read pages</h2>
+            {data ? (
+              <BarList
+                unit="visitors"
+                rows={(data.topPages || []).map((p: any) => ({
+                  key: p.path,
+                  label: pageName(p.title, p.path),
+                  value: p.visitors,
+                  hint: `${p.views} views`,
+                }))}
+              />
+            ) : (
+              <p className="text-sm text-gray-500">Loading…</p>
+            )}
+          </section>
+        </div>
       </main>
     </div>
   );
