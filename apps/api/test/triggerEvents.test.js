@@ -2,7 +2,7 @@
 // Headlines are real ones from Google News (2026-12-02).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { appointmentFromHeadline: appointment, acquisitionFromHeadline: acquisition } = require('../src/lib/triggerEvents');
+const { appointmentFromHeadline: appointment, acquisitionFromHeadline: acquisition, filingStage } = require('../src/lib/triggerEvents');
 const { tidyCompanyName, filerName, isCurrentProject, isItServicesSic } = require('../src/lib/secFilings');
 const { scoreLead } = require('../src/lib/leadScore');
 
@@ -59,7 +59,41 @@ test('SEC filers: names, current projects, IT services firms', () => {
 test('trigger leads are scored on their event', () => {
   const base = { industry: 'Manufacturing', lob: 'ERP', intentSignal: '' };
   const intentOf = (trigger) => scoreLead({ ...base, signals: { leadType: 'trigger_event', trigger } }, { status: 'match' }).breakdown[0];
-  assert.equal(intentOf({ type: 'sec_filing', form: '8-K' }).points, 25);
+  // SEC filings: by stage (a filing proves the project, not that a vendor is still needed).
+  assert.equal(intentOf({ type: 'sec_filing', form: '10-Q', sentence: 'the Company is in the process of formalizing a remediation plan that also includes implementing a new ERP system' }).points, 20);
+  assert.equal(intentOf({ type: 'sec_filing', form: '8-K', sentence: 'we are currently implementing a new ERP system' }).points, 10);
+  assert.equal(intentOf({ type: 'sec_filing', form: '8-K' }).points, 10); // stage unknown: cautious
   assert.equal(intentOf({ type: 'leadership', role: 'CFO' }).points, 15);
   assert.equal(intentOf({ type: 'acquisition', role: 'acquirer' }).points, 15);
+});
+
+test('trigger leads keep their intent score even if an old vendor flag is on them', () => {
+  const lead = { industry: 'Energy', lob: 'ERP', intentSignal: 'SEC 10-Q filing', signals: { leadType: 'trigger_event', vendorStatus: 'review', trigger: { type: 'sec_filing', form: '10-Q', stage: 'planning' } } };
+  assert.equal(scoreLead(lead, { status: 'match' }).breakdown[0].points, 20);
+});
+
+test('a company filing with the SEC counts as established (ICP maturity)', () => {
+  const { checkIcp } = require('../src/lib/icp');
+  // SUNation Energy (live, 2026-12-02): exact revenue from its filings, no founding year.
+  const icp = checkIcp({
+    companyName: 'SUNation Energy',
+    industry: 'Energy',
+    lob: 'ERP',
+    revenue: 72e6,
+    signals: { leadType: 'trigger_event', trigger: { type: 'sec_filing' }, company: { revenue: 72e6 }, geography: 'USA', sourceTitle: 'implementing a new ERP system' },
+  });
+  assert.equal(icp.checks.maturity.status, 'match');
+  assert.equal(icp.status, 'match');
+});
+
+test('SEC filing stage: planning vs underway (real sentences, 2026-12-02)', () => {
+  // SUNation Energy: still forming the plan.
+  assert.equal(filingStage('Remediation Plan To address the material weaknesses in our internal control over financial reporting, the Company is in the process of formalizing a remediation plan that will address our limited resources and also includes implementing a new Enterprise Resource Planning (ERP) system'), 'planning');
+  // Pioneer Power: being carried out.
+  assert.equal(filingStage('The Company is executing a comprehensive remediation plan centered on implementing a new enterprise resource planning (ERP) system designed to enhance automation'), 'underway');
+  // Orion Energy: being carried out.
+  assert.equal(filingStage('We are currently implementing a new ERP system, which will involve substantial cost and potential disruption to our normal operations.'), 'underway');
+  assert.equal(filingStage('We plan to implement a new ERP system in fiscal 2027.'), 'planning');
+  assert.equal(filingStage('We are evaluating the replacement of our legacy systems.'), 'planning');
+  assert.equal(filingStage(''), 'underway');
 });

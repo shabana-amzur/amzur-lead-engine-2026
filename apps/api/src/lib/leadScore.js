@@ -3,7 +3,8 @@
 // has a reason the lead page can show.
 //
 //   Buying intent        up to 30  website enquiry / open RFP / LinkedIn ask 30, project stated in
-//                                  an SEC filing 25, new tech / finance leader or acquisition 15,
+//                                  an SEC filing 20 while planned / 10 once underway, new tech /
+//                                  finance leader or acquisition 15,
 //                                  job post 20 with a sign of outside help (contract, rollout, partners) else 10,
 //                                  other announcement 10, review required 5
 //   ICP                  up to 25  match 25, unverified 10
@@ -17,6 +18,7 @@
 const { LEAD_MAX_AGE_DAYS } = require('../config/recency');
 const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
+const { filingStage } = require('./triggerEvents');
 const industryConfig = require('../config/industries.json');
 
 const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.priority).map((i) => i.name));
@@ -73,12 +75,15 @@ function intentPoints(lead, signals) {
       ? [30, 'Contacted Amzur about a service Amzur sells']
       : [20, 'Contacted Amzur (no specific service named)'];
   }
-  if (signals.vendorStatus === 'review') return [5, 'Vendor status unclear (review required)'];
-  if (signals.leadType === 'linkedin_post') return [30, 'Asked publicly for a provider'];
   // Trigger events (services/discoveryEngine.js discoverTriggerLeads).
   if (signals.leadType === 'trigger_event') {
     const trigger = signals.trigger || {};
-    if (trigger.type === 'sec_filing') return [25, `Says in an SEC ${trigger.form || 'filing'} it is doing this project`];
+    if (trigger.type === 'sec_filing') {
+      // A filing proves the project, not that a vendor is still needed: score by stage.
+      return (trigger.stage || filingStage(trigger.sentence)) === 'planning'
+        ? [20, `SEC ${trigger.form || 'filing'}: project being planned (may still be choosing a partner)`]
+        : [10, `SEC ${trigger.form || 'filing'}: project underway (partner likely chosen; add-on work)`];
+    }
     if (trigger.type === 'leadership') return [15, `New ${trigger.role || 'technology leader'} in post: vendor reviews and new projects are likely`];
     if (trigger.type === 'acquisition') return [15, trigger.role === 'carve-out' ? 'New owner: system upgrades are likely' : 'Completed an acquisition: systems to combine'];
   }
@@ -87,6 +92,8 @@ function intentPoints(lead, signals) {
     const roles = (signals.openItRoles && signals.openItRoles.itRoles) || 0;
     return roles >= 3 ? [25, `Recently funded and hiring ${roles} IT roles`] : [20, `Recently funded and hiring ${roles} IT roles`];
   }
+  if (signals.vendorStatus === 'review') return [5, 'Vendor status unclear (review required)'];
+  if (signals.leadType === 'linkedin_post') return [30, 'Asked publicly for a provider'];
   const text = `${lead.intentSignal || ''} ${signals.sourceTitle || ''}`;
   if (signals.vendorStatus === 'open' || /\b(rfp|rfq|rfi|tender|bids?|proposals?)\b/i.test(text)) return [30, 'Open RFP / tender: vendor not chosen'];
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {

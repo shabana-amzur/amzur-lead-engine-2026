@@ -22,7 +22,7 @@ import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
 import { classifyVendorIntent, headlineShowsVendorChosen } from '../lib/vendorIntent';
 import { largeEnterpriseReason } from '../lib/largeEnterprise';
 import { checkIcp } from '../lib/icp';
-import { appointmentFromHeadline, acquisitionFromHeadline, INVESTMENT_FIRM } from '../lib/triggerEvents';
+import { appointmentFromHeadline, acquisitionFromHeadline, filingStage, STAGE_NOTE, INVESTMENT_FIRM } from '../lib/triggerEvents';
 import { FILING_PHRASES, US_STATES, searchFilings, annualRevenue, companyDetails, filingSentence, isCurrentProject, isItServicesSic, tidyCompanyName, findCik, isFreshRevenue } from '../lib/secFilings';
 
 // Healthcare-targeted searches keep results from any of the health industries.
@@ -1991,7 +1991,7 @@ export async function discoverTriggerLeads(seenCompanies) {
       }
       const industry = classifyIndustry(`${name} ${details?.sicDescription || ''}`, name);
       const geo = { region: 'USA', location: [details?.city, hit.state].filter(Boolean).join(', ') || hit.state };
-      const profile = { name, revenue: revenue.value, headquarters: geo.location, linkedinIndustry: details?.sicDescription || null, website: details?.website || null, description: null };
+      const profile = { name, revenue: revenue.value, headquarters: geo.location, linkedinIndustry: details?.sicDescription || null, website: details?.website || null, description: null, listed: true, secCik: hit.cik };
       const result = triggerQualifies({ name, title: sentence, lob, profile, industry, geo });
       if (result.skip) {
         await remember(key, 'sec_filing', result.skip);
@@ -2000,6 +2000,7 @@ export async function discoverTriggerLeads(seenCompanies) {
       }
       const project = lob === 'ERP' ? 'a new ERP system' : lob === 'Cloud' ? 'a move to the cloud' : 'replacing legacy systems';
       const date = hit.fileDate;
+      const stage = filingStage(sentence);
       await save({
         key,
         name,
@@ -2012,9 +2013,13 @@ export async function discoverTriggerLeads(seenCompanies) {
         hq: geo.location,
         revenue: revenue.value,
         employees: null,
-        intentSignal: `SEC ${hit.form} filing: working on ${project} (${date})`,
-        why: [`Says in its ${hit.form} filed ${date}: “${sentence}”`, `Annual revenue ${Math.round(revenue.value / 1e6)}M USD (fiscal year to ${revenue.end}, from its own filings)`],
-        trigger: { type: 'sec_filing', form: hit.form, phrase, sentence, url: hit.url, date, tickers: details?.tickers || [] },
+        intentSignal: `SEC ${hit.form} filing: ${stage === 'planning' ? 'planning' : 'underway:'} ${project} (${date})`,
+        why: [
+          `Says in its ${hit.form} filed ${date}: “${sentence}”`,
+          STAGE_NOTE[stage],
+          `Annual revenue ${Math.round(revenue.value / 1e6)}M USD (fiscal year to ${revenue.end}, from its own filings)`,
+        ],
+        trigger: { type: 'sec_filing', stage, form: hit.form, phrase, sentence, url: hit.url, date, tickers: details?.tickers || [] },
         requirement: {
           kind: 'press',
           headline: `${name}: ${project} (SEC ${hit.form}, ${date})`,

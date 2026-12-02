@@ -3,8 +3,12 @@
 //   partnership, a go-live or a case study, or with no technology requirement;
 // - flag unclear ones as "Review required" (signals.vendorStatus = 'review');
 // - mark genuine open requirements (signals.vendorStatus = 'open').
-// Job postings and LinkedIn posts are left alone. Discovery applies the same
-// check going forward; this handles leads saved before it existed.
+// Job postings, LinkedIn posts, funded-company leads and trigger-event leads
+// (new leader, acquisition, SEC filing: their evidence is the event itself, not
+// a request to read for a vendor choice) are left alone; a "Review required"
+// flag this script put on trigger leads before 2026-12-02 is removed (it
+// deleted BitGo's new-CFO lead as "no technology requirement").
+// Discovery applies the same check going forward; this handles leads saved before it existed.
 // Safe to run repeatedly (already-checked leads are skipped unless RECHECK=1).
 // DRY_RUN=1 lists what would change.
 require('dotenv').config();
@@ -17,11 +21,21 @@ const recheck = process.env.RECHECK === '1';
 
 const isJobPosting = (url) => /greenhouse\.io|lever\.co|\/\/jobs\./i.test(url || '');
 
+const NOT_READ_FOR_VENDOR = new Set(['linkedin_post', 'funded_hiring', 'trigger_event']);
+
 async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, leadScore: true, signals: true } });
+  // Undo vendor flags put on trigger-event leads by earlier runs.
+  for (const lead of leads) {
+    const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
+    if (signals.leadType !== 'trigger_event' || (!signals.vendorStatus && !signals.vendorCheck)) continue;
+    const { vendorStatus, vendorCheck, ...rest } = signals;
+    console.log(`Vendor check: cleared "${vendorStatus || 'checked'}" on trigger lead ${lead.companyName}${dryRun ? ' (DRY RUN)' : ''}`);
+    if (!dryRun) await prisma.lead.update({ where: { id: lead.id }, data: { signals: rest } });
+  }
   const candidates = leads.filter((lead) => {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
-    if (signals.leadType === 'linkedin_post' || isJobPosting(signals.tavilyUrl)) return false;
+    if (NOT_READ_FOR_VENDOR.has(signals.leadType) || isJobPosting(signals.tavilyUrl)) return false;
     return recheck || !signals.vendorCheck;
   });
 
