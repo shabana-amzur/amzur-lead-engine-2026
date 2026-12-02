@@ -39,7 +39,8 @@ const RESELLER =
 // reader ("Looking for the right mobile app development company? Our latest
 // guide covers 7 ...") are content marketing, not requests.
 const CONTENT_MARKETING =
-  /\b(our (latest |new )?(guide|article|blog|list|report)|read the full (article|guide|post|blog|story)|here['’]?s what you['’]?ll learn|discover (what|how|the|why)|companies to consider|(top|best) [\w\s/-]{0,50}compan(y|ies) (in|for) \w+|in this (guide|article|post|blog)|check out (our|the) (guide|article|list|blog))\b/i;
+  // Research / report announcements (Gartner Magic Quadrant, James McCormick 2026-12-02).
+  /\b(announce (the )?publication|magic quadrant|forrester wave|idc marketscape|(co-?author(ed|ing)?|published) (the |our |a )?(latest |new )?(report|research|study|magic quadrant|wave|guide)|(access|download|read) the (full )?(report|research|study)|our (latest |new )?(guide|article|blog|list|report|research)|read the full (article|guide|post|blog|story)|here['’]?s what you['’]?ll learn|discover (what|how|the|why)|companies to consider|(top|best) [\w\s/-]{0,50}compan(y|ies) (in|for) \w+|in this (guide|article|post|blog)|check out (our|the) (guide|article|list|blog))\b/i;
 
 // Rhetorical or second-hand phrasing around the ask.
 const NOT_A_REAL_ASK =
@@ -47,9 +48,10 @@ const NOT_A_REAL_ASK =
 
 // Statistics or general statements about what OTHER companies look for, used
 // to open a provider's own marketing post ("Three in five companies looking for
-// a managed IT provider are worried about...", DutchE LLC, flagged 2026-12-02).
+// a managed IT provider are worried about...", DutchE LLC; "Organizations are
+// no longer just looking for a tech partner...", James McCormick; both flagged 2026-12-02).
 const THIRD_PARTY_ASK =
-  /\b((\d+|one|two|three|four|five|six|seven|eight|nine|ten|half|most|many|some) (in|of|out of) (\d+|two|three|four|five|ten|every|all) (companies|businesses|organi[sz]ations|firms|leaders|smbs|teams|buyers|ctos|cios|cfos|executives)|(most|many) (companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders)|(companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders) (that are |who are |that |who )?(looking for|searching for|shopping for|evaluating|choosing) (a|an|their|the right)|when (companies|businesses|organi[sz]ations|teams|leaders|you) (look|are looking|start looking|go looking) for)\b/i;
+  /\b((\d+|one|two|three|four|five|six|seven|eight|nine|ten|half|most|many|some) (in|of|out of) (\d+|two|three|four|five|ten|every|all) (companies|businesses|organi[sz]ations|firms|leaders|smbs|teams|buyers|ctos|cios|cfos|executives)|(most|many) (companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders)|(companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders|enterprises) (that are |who are |that |who |are |were )?(no longer |now |still |increasingly |often |always |typically |usually )?(just |only |simply )?(looking for|searching for|shopping for|evaluating|choosing) (a|an|their|the right)|when (companies|businesses|organi[sz]ations|teams|leaders|you) (look|are looking|start looking|go looking) for)\b/i;
 
 // Awareness / thought-leadership posts that quote a request as an example
 // ("Posts like: 'We're looking for a software development partner'") and then
