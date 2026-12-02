@@ -3,7 +3,6 @@ import { isInboundLead, isLinkedInLead, leadSource } from '@/lib/sources';
 // What kind of buying signal a lead is, for the "Signal type" filter.
 export const SIGNAL_TYPES = [
   { value: 'Website enquiry', label: 'Website enquiry' },
-  { value: 'Job seeker', label: 'Job seeker (not a lead)' },
   { value: 'Asked for a provider', label: 'Asked for a provider' },
   { value: 'Hiring', label: 'Hiring' },
   { value: 'Funding', label: 'Funding' },
@@ -16,7 +15,8 @@ export const SIGNAL_TYPES = [
 
 export function signalType(lead: any): string {
   const intent = (lead?.intentSignal || '').toLowerCase();
-  if (isInboundLead(lead)) return lead?.enquiry?.status === 'job_seeker' ? 'Job seeker' : 'Website enquiry';
+  // Job seekers stay among website enquiries, marked "Job seeker" (decided 2026-12-02).
+  if (isInboundLead(lead)) return 'Website enquiry';
   if (isLinkedInLead(lead)) return 'Asked for a provider';
   const trigger = lead?.signals?.trigger?.type;
   if (trigger === 'leadership') return 'New leader';

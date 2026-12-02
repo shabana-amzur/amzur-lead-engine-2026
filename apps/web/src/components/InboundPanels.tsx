@@ -293,7 +293,11 @@ export function InboundSummary({
       <section className="bg-white border border-gray-200 rounded-lg p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Website enquiry</div>
+            {lead.enquiry?.status === 'job_seeker' ? (
+              <div className="text-xs font-semibold uppercase tracking-wide"><span className="text-emerald-700">Website enquiry</span><span className="text-gray-500"> · Job seeker</span></div>
+            ) : (
+              <div className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Website enquiry</div>
+            )}
             <h1 className="text-2xl font-semibold text-gray-900 mt-1">
               {inbound.name || inbound.email}
               {company && <span className="text-gray-500 font-normal"> · {company}</span>}
@@ -304,7 +308,7 @@ export function InboundSummary({
           </div>
           {issue ? (
             <span className="text-xs px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 font-medium">
-              {{ internal: 'Internal test enquiry', junk: 'Looks like a test or spam', pitch: 'Sales pitch' }[issue.status as string] || 'Check first'}
+              {{ internal: 'Internal test enquiry', junk: 'Looks like a test or spam', pitch: 'Sales pitch', job_seeker: 'Job seeker', not_buyer: 'Not a buyer', out_of_scope: 'Not an Amzur service' }[issue.status as string] || 'Check first'}
             </span>
           ) : (
             <span className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-medium">Reply within a few hours</span>
