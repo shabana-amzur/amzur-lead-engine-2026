@@ -89,7 +89,8 @@ test('a company filing with the SEC counts as established (ICP maturity)', () =>
 test('SEC filing stage: planning vs underway (real sentences, 2026-12-02)', () => {
   // SUNation Energy: still forming the plan.
   assert.equal(filingStage('Remediation Plan To address the material weaknesses in our internal control over financial reporting, the Company is in the process of formalizing a remediation plan that will address our limited resources and also includes implementing a new Enterprise Resource Planning (ERP) system'), 'planning');
-  // Pioneer Power: being carried out.
+  // Pioneer Power: being carried out (as saved on live, with its section heading first).
+  assert.equal(filingStage('Management’s Plan to Remediate the Material Weaknesses The Company is executing a comprehensive remediation plan centered on implementing a new enterprise resource planning ( ERP ) system designed to enhance automation, improve process consistency and strengthen the reliability of financial reporting.'), 'underway');
   assert.equal(filingStage('The Company is executing a comprehensive remediation plan centered on implementing a new enterprise resource planning (ERP) system designed to enhance automation'), 'underway');
   // Orion Energy: being carried out.
   assert.equal(filingStage('We are currently implementing a new ERP system, which will involve substantial cost and potential disruption to our normal operations.'), 'underway');

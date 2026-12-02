@@ -129,7 +129,9 @@ const INVESTMENT_FIRM = /\b(investment management|asset management|venture capit
 //    the opening is add-on work (integrations, reporting, support, extra team).
 // Unclear wording counts as underway (the cautious reading).
 const PLANNING =
-  /\b(plans? to|planning to|intends? to|expects? to (begin|start|implement|transition|migrate)|will (begin|start|implement|transition|migrate|replace)|formaliz\w+|evaluat\w+|selecting|selection (of|process)|considering|in the early stages?|have not yet (selected|begun|started)|beginning to)\b/i;
+  // "plan to" only with someone planning ("we plan to", "the Company plans to"):
+  // a heading like "Management's Plan to Remediate" is not a stage (Pioneer Power).
+  /\b((we|the company|management|it) (also |currently )?(plans?|intends?) to|planning to|expects? to (begin|start|implement|transition|migrate)|will (begin|start|implement|transition|migrate|replace)|formaliz\w+|evaluat\w+|selecting|selection (of|process)|considering|in the early stages?|have not yet (selected|begun|started)|beginning to)\b/i;
 const UNDERWAY = /\b(currently implementing|executing|in the process of implementing|continu\w+ (to implement|the implementation)|implementation is (ongoing|underway|in progress)|ongoing implementation|completed the (initial|first) (phase|implementation))\b/i;
 
 /** @returns {'planning' | 'underway'} */
