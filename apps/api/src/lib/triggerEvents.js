@@ -121,33 +121,4 @@ function acquisitionFromHeadline(title) {
 // "CIO" is also "Chief Investment Officer" at investment firms.
 const INVESTMENT_FIRM = /\b(investment management|asset management|venture capital|private equity|capital markets|investment banking|pension|endowment|hedge fund|wealth management|family office|real estate|philanthropy|non-?profit)\b/i;
 
-// How far along a project stated in an SEC filing is (decided 2026-12-02):
-//  - planning: still forming the plan or choosing ("plan to", "formalizing",
-//    "evaluating", "will implement"): a partner may not be chosen yet;
-//  - underway: being carried out ("currently implementing", "executing",
-//    "in the process of implementing"): a partner is most likely in place, so
-//    the opening is add-on work (integrations, reporting, support, extra team).
-// Unclear wording counts as underway (the cautious reading).
-const PLANNING =
-  // "plan to" only with someone planning ("we plan to", "the Company plans to"):
-  // a heading like "Management's Plan to Remediate" is not a stage (Pioneer Power).
-  /\b((we|the company|management|it) (also |currently )?(plans?|intends?) to|planning to|expects? to (begin|start|implement|transition|migrate)|will (begin|start|implement|transition|migrate|replace)|formaliz\w+|evaluat\w+|selecting|selection (of|process)|considering|in the early stages?|have not yet (selected|begun|started)|beginning to)\b/i;
-const UNDERWAY = /\b(currently implementing|executing|in the process of implementing|continu\w+ (to implement|the implementation)|implementation is (ongoing|underway|in progress)|ongoing implementation|completed the (initial|first) (phase|implementation))\b/i;
-
-/** @returns {'planning' | 'underway'} */
-function filingStage(sentence) {
-  const text = String(sentence || '');
-  const planning = text.search(PLANNING);
-  const underway = text.search(UNDERWAY);
-  if (planning < 0) return 'underway';
-  // Both: the wording that comes first describes where they are now
-  // ("formalizing a plan that ... includes implementing" is planning).
-  return underway < 0 || planning < underway ? 'planning' : 'underway';
-}
-
-const STAGE_NOTE = {
-  planning: 'Planning stage: they may still be choosing a partner, so pitch the implementation',
-  underway: 'Underway: a partner is most likely in place, so pitch add-on work (integrations, reporting, support, extra team)',
-};
-
-module.exports = { appointmentFromHeadline, acquisitionFromHeadline, filingStage, STAGE_NOTE, LEADER_ROLES, INVESTMENT_FIRM, cleanName };
+module.exports = { appointmentFromHeadline, acquisitionFromHeadline, LEADER_ROLES, INVESTMENT_FIRM, cleanName };

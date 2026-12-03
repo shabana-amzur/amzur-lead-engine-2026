@@ -27,6 +27,6 @@ test('Runs, results and leads are counted per search; event leads by group', () 
   assert.deepEqual([row('a').runs, row('a').results, row('a').leads, row('a').verified, row('a').notRelevant], [2, 18, 2, 1, 1]);
   assert.deepEqual(row('a').notRelevantReasons, { 'IT company': 1 });
   assert.deepEqual([row('b').runs, row('b').results, row('b').emptyRuns, row('b').leads], [2, 3, 1, 0]);
-  assert.equal(rows.length, catalog.length + 4); // searches + funding, leader, acquisition, SEC groups
+  assert.equal(rows.length, catalog.length + 3); // searches + funding, leader, acquisition groups
   assert.equal(row('event-funding').leads, 1);
 });

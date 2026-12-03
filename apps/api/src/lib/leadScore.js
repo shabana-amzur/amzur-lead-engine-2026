@@ -2,8 +2,7 @@
 // it follows the latest data (ICP checks, Apollo contacts, age). Every point
 // has a reason the lead page can show.
 //
-//   Buying intent        up to 30  website enquiry / open RFP / LinkedIn ask 30, project stated in
-//                                  an SEC filing 20 while planned / 10 once underway, new tech /
+//   Buying intent        up to 30  website enquiry / open RFP / LinkedIn ask 30, new tech /
 //                                  finance leader or acquisition 15,
 //                                  job post 20 with a sign of outside help (contract, rollout, partners) else 10,
 //                                  other announcement 10, review required 5
@@ -18,7 +17,6 @@
 const { maxAgeFor, isHiringLead } = require('../config/recency');
 const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
-const { filingStage } = require('./triggerEvents');
 const industryConfig = require('../config/industries.json');
 
 const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.priority).map((i) => i.name));
@@ -78,12 +76,6 @@ function intentPoints(lead, signals) {
   // Trigger events (services/discoveryEngine.js discoverTriggerLeads).
   if (signals.leadType === 'trigger_event') {
     const trigger = signals.trigger || {};
-    if (trigger.type === 'sec_filing') {
-      // A filing proves the project, not that a vendor is still needed: score by stage.
-      return (trigger.stage || filingStage(trigger.sentence)) === 'planning'
-        ? [20, `SEC ${trigger.form || 'filing'}: project being planned (may still be choosing a partner)`]
-        : [10, `SEC ${trigger.form || 'filing'}: project underway (partner likely chosen; add-on work)`];
-    }
     if (trigger.type === 'leadership') return [15, `New ${trigger.role || 'technology leader'} in post: vendor reviews and new projects are likely`];
     if (trigger.type === 'acquisition') return [15, trigger.role === 'carve-out' ? 'New owner: system upgrades are likely' : 'Completed an acquisition: systems to combine'];
   }

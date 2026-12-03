@@ -25,6 +25,8 @@ const inbound = require('../lib/inbound');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const visitorCompany = require('../lib/visitorCompany');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { contactIntent } = require('../lib/askIntent');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const apollo = require('../lib/apollo');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const usageLimit = require('../lib/usageLimit');
@@ -296,7 +298,7 @@ router.post('/form', async (req: Request, res: Response) => {
           revenue: null,
           hq: [city, country].filter(Boolean).join(', ') || null,
           lob,
-          intentSignal: jobSeeker ? 'Job seeker: asked Amzur for a job' : 'Contacted Amzur through the website',
+          intentSignal: jobSeeker ? 'Job seeker: asked Amzur for a job' : contactIntent({ lob, message: fields.message, pageTitle: submission.pageTitle }),
           recommendedService: lob ? (LOB_SERVICES as Record<string, string>)[lob] : null,
           leadScore: 90,
           source: `amzur.com contact form (${cameFrom})`,

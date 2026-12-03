@@ -1,7 +1,7 @@
 // How each search has performed (Searches page): runs and results from the
 // scan history (ScanRun.sources: results per query), and the leads it saved
 // (Lead.source starts with the query) with what the team did with them.
-// Event searches (funding, new leaders, acquisitions, SEC filings) record a
+// Event searches (funding, new leaders, acquisitions) record a
 // fixed source label, so they are reported as groups.
 // CommonJS so scripts and tests can use it.
 const { shownInMainList } = require('./leadVisibility');
@@ -12,7 +12,6 @@ const EVENT_GROUPS = [
   { id: 'event-funding', intent: 'Recently funded and hiring IT roles', prefix: 'Funding news', kind: 'events' },
   { id: 'event-leader', intent: 'New CIO / CTO / CFO appointed', prefix: 'New leader news', kind: 'events' },
   { id: 'event-acquisition', intent: 'Completed acquisition', prefix: 'Acquisition news', kind: 'events' },
-  { id: 'event-sec', intent: 'New ERP project in an SEC filing', prefix: 'SEC filing', kind: 'events' },
 ];
 
 const PROGRESSED = new Set(['contacted', 'replied', 'meeting', 'won']);
@@ -28,7 +27,7 @@ function searchPerformance({ catalog, scanRuns, leads }) {
       const queries = [...new Set([search.query, search.defaultQuery].filter(Boolean))];
       return { ...search, queries, match: (source) => queries.some((query) => source.startsWith(`${query} (`)) };
     }),
-    ...EVENT_GROUPS.map((group) => ({ ...group, lob: 'auto', schedule: 'Daily', provider: 'Google News / SEC EDGAR, company lookups paid', paid: false, filters: [], match: (source) => source.startsWith(group.prefix) })),
+    ...EVENT_GROUPS.map((group) => ({ ...group, lob: 'auto', schedule: 'Daily', provider: 'Google News, company lookups paid', paid: false, filters: [], match: (source) => source.startsWith(group.prefix) })),
   ].map((row) => ({ ...row, runs: 0, results: 0, emptyRuns: 0, lastRunAt: null, leads: 0, shown: 0, verified: 0, notRelevant: 0, progressed: 0, lastLeadAt: null, notRelevantReasons: {} }));
 
   // Runs and results, from each scan's per-query result counts.

@@ -25,7 +25,9 @@ import { findRfpDeadline } from '../lib/rfpDeadline';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
 import { LOB_SERVICES } from '../config/lobServices';
-import { NETSUITE_TITLE, analyseNetSuiteJob } from '../lib/netsuiteHiring';
+import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsuiteHiring';
+import { hiringIntent } from '../lib/jobIntent';
+import { linkedInIntent } from '../lib/askIntent';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
@@ -37,8 +39,7 @@ import { checkIcp } from '../lib/icp';
 // Competitors are never leads (config/competitors.json). The Competitors group
 // (switching posts, competitor clients) was removed on 2026-12-03: no leads, paid searches.
 import { competitorKeys } from '../lib/competitors';
-import { appointmentFromHeadline, acquisitionFromHeadline, filingStage, STAGE_NOTE, INVESTMENT_FIRM } from '../lib/triggerEvents';
-import { FILING_PHRASES, US_STATES, searchFilings, annualRevenue, companyDetails, filingSentence, isCurrentProject, isItServicesSic, tidyCompanyName, findCik, isFreshRevenue } from '../lib/secFilings';
+import { appointmentFromHeadline, acquisitionFromHeadline, INVESTMENT_FIRM } from '../lib/triggerEvents';
 
 // Healthcare-targeted searches keep results from any of the health industries.
 const HEALTH_INDUSTRIES = ['Healthcare', 'Pharma & Life Sciences', 'Medical Devices & Diagnostics'];
@@ -1121,9 +1122,9 @@ async function saveLinkedInLead(search, result, seenCompanies) {
         requirement: requirementFromPost(post),
         lob,
         industry,
-        // The search's wording only when the post stayed in the search's line
-        // (a CRM search found a custom EMR ask: "Asked on LinkedIn for Application Development").
-        intent: lob === search.lob ? search.intent : `Asked on LinkedIn for ${LOB_SERVICES[lob] || lob}`,
+        // What the post asks for (lib/askIntent.js); the search's wording only as a
+        // fallback, and only when the post stayed in the search's line.
+        intent: linkedInIntent({ lob, text: postText, fallback: lob === search.lob ? search.intent : null }),
         score,
         source: `${search.query} (${result.provider || 'web search'} · LinkedIn)`,
         postedAt,
@@ -1270,7 +1271,7 @@ export async function addLinkedInPostByHand({ url = '', text = '', author: autho
   const structured = read || { ...structurePost(body), body, author, authorUrl, authorFollowers: null, likes: null, comments: null, postedAt: null };
   const requirement = requirementFromPost({ ...structured, author });
   if (!read) requirement.from = 'LinkedIn post (text pasted by hand)';
-  const intent = `Asked on LinkedIn for ${LOB_SERVICES[lob]}`;
+  const intent = linkedInIntent({ lob, text: body });
   const lead = await prisma.lead.create({
     data: linkedInLeadData({
       author,
@@ -1708,7 +1709,8 @@ export async function discoverFundedLeads(seenCompanies) {
   return stats;
 }
 
-// ---- Trigger events (daily): new tech / finance leaders, acquisitions, SEC filings ----
+// ---- Trigger events (daily): new tech / finance leaders, acquisitions ----
+// (SEC filings, as a lead source and a revenue lookup, were removed on 2026-12-03.)
 // Events that usually start an IT project. Quality first: a company becomes a
 // lead only when its size is CONFIRMED inside the ICP (revenue or headcount;
 // "unverified" is not enough), it is in a target region, private-sector, not a
@@ -1716,7 +1718,6 @@ export async function discoverFundedLeads(seenCompanies) {
 // each news candidate costs one company-profile lookup (about 1 search credit),
 // at most MAX_TRIGGER_PROFILES a scan, and companies that didn't qualify are
 // remembered (SignalCheck) for SIGNAL_RECHECK_DAYS so they aren't paid for daily.
-// SEC filings are free and carry exact revenue.
 const LEADERSHIP_NEWS = [
   { query: 'appoints "Chief Information Officer" OR "Chief Technology Officer" OR "Chief Digital Officer"', edition: 'US' },
   { query: 'names new CIO OR CTO', edition: 'US' },
@@ -1730,7 +1731,6 @@ const ACQUISITION_NEWS = [
   { query: '"completes acquisition of"', edition: 'GB' },
 ];
 const MAX_TRIGGER_PROFILES = 35;
-const MAX_SEC_COMPANIES = 20;
 const SIGNAL_RECHECK_DAYS = 30;
 
 const TRIGGER_WHY = {
@@ -1773,7 +1773,7 @@ async function triggerQualifies({ name, title, lob, profile, industry, geo, ambi
 }
 
 export async function discoverTriggerLeads(seenCompanies) {
-  const stats = { headlines: 0, candidates: 0, checked: 0, filings: 0, saved: 0, skips: {}, errors: [] };
+  const stats = { headlines: 0, candidates: 0, checked: 0, saved: 0, skips: {}, errors: [] };
   // Why companies weren't saved (numbers dropped so reasons group), for the scan report.
   const countSkip = (reason) => {
     const group = String(reason).replace(/\$?\d[\d,.]*\d?[MBK]?\b/g, 'N').slice(0, 100);
@@ -1877,32 +1877,11 @@ export async function discoverTriggerLeads(seenCompanies) {
     const name = event.company;
     const lob = event.lob || 'ERP';
     try {
-      let profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch((error) => {
+      const profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch((error) => {
         noteError(`Company profile for ${name}`, error);
         return null;
       });
       stats.checked++;
-      // Listed US companies: exact revenue and head-office state from SEC filings (free),
-      // when the web profile didn't confirm them.
-      if (!profile?.revenue || !profile?.headquarters) {
-        const cik = await findCik(name).catch((error) => (noteError('SEC company list', error), null));
-        if (cik) {
-          const [details, revenue] = await Promise.all([
-            companyDetails(cik).catch((error) => (noteError(`SEC company details for ${name}`, error), null)),
-            annualRevenue(cik).catch((error) => (noteError(`SEC revenue for ${name}`, error), null)),
-          ]);
-          if (details && US_STATES.has(details.state)) {
-            profile = {
-              ...(profile || { name }),
-              revenue: profile?.revenue || (isFreshRevenue(revenue) ? revenue.value : null),
-              headquarters: profile?.headquarters || [details.city, details.state, 'USA'].filter(Boolean).join(', '),
-              linkedinIndustry: profile?.linkedinIndustry || details.sicDescription,
-              secCik: cik,
-            };
-            if (isItServicesSic(details.sic)) profile.linkedinIndustry = 'IT Services and IT Consulting';
-          }
-        }
-      }
       if (!profile) {
         // Not remembered: "not found" can also mean the search providers were unavailable.
         countSkip('company profile not found');
@@ -1965,135 +1944,7 @@ export async function discoverTriggerLeads(seenCompanies) {
     }
   });
 
-  // ---- SEC filings: a project stated in the company's own filing ----
-  // cik -> every (filing, phrase) match; a filing can say "completed phase one" in
-  // one place and "implementing a new ERP" in another, so each is read.
-  const filings = new Map();
-  for (const { phrase, lob } of FILING_PHRASES) {
-    const hits = await searchFilings(phrase, { days: LEAD_MAX_AGE_DAYS }).catch((error) => {
-      noteError(`SEC search "${phrase}"`, error);
-      return [];
-    });
-    for (const hit of hits) {
-      if (!hit.cik || !hit.url) continue;
-      if (!filings.has(hit.cik)) filings.set(hit.cik, { hit, matches: [] });
-      const entry = filings.get(hit.cik);
-      if (String(hit.fileDate) > String(entry.hit.fileDate)) entry.hit = hit;
-      entry.matches.push({ hit, phrase, lob });
-    }
-    await new Promise((resolve) => setTimeout(resolve, 150)); // SEC: at most 10 requests a second
-  }
-  stats.filings = filings.size;
-  console.log(`📄 SEC filings: ${filings.size} companies mention an ERP / cloud / modernization project`);
-
-  let secChecked = 0;
-  for (const { hit: latest, matches } of filings.values()) {
-    if (secChecked >= MAX_SEC_COMPANIES) break;
-    let hit = latest;
-    const name = tidyCompanyName(hit.name);
-    const key = companyKey(name);
-    if (!key || seenCompanies.has(key) || checkedBefore.has(key) || NON_BUYERS.has(key)) continue;
-    secChecked++;
-    try {
-      if (!hit.state || !US_STATES.has(hit.state)) {
-        await remember(key, 'sec_filing', `business address outside the USA (${hit.state || 'unknown'})`);
-        continue;
-      }
-      let fetchFailed = false;
-      const [details, revenue] = await Promise.all([
-        companyDetails(hit.cik).catch((error) => ((fetchFailed = true), noteError(`SEC company details for ${name}`, error), null)),
-        annualRevenue(hit.cik).catch((error) => ((fetchFailed = true), noteError(`SEC revenue for ${name}`, error), null)),
-      ]);
-      if (fetchFailed) continue; // retried next scan
-      if (isItServicesSic(details?.sic)) {
-        await remember(key, 'sec_filing', `IT services / software company (${details.sicDescription})`);
-        console.log(`   ⏭️  Skipped: ${name} (IT services / software: ${details.sicDescription})`);
-        continue;
-      }
-      if (!revenue || !revenue.value || !isFreshRevenue(revenue)) {
-        const why = revenue?.end ? `latest reported revenue is from ${revenue.end}, too old to confirm size` : 'annual revenue not reported';
-        await remember(key, 'sec_filing', why);
-        console.log(`   ⏭️  Skipped: ${name} (${why})`);
-        continue;
-      }
-      // The first matching sentence that describes a project going on now.
-      let sentence = null;
-      let phrase = null;
-      let lob = null;
-      for (const match of matches.sort((a, b) => String(b.hit.fileDate).localeCompare(String(a.hit.fileDate)))) {
-        const found = await filingSentence(match.hit.url, match.phrase).catch((error) => {
-          fetchFailed = true;
-          noteError(`SEC filing text for ${name}`, error);
-          return null;
-        });
-        if (isCurrentProject(found)) {
-          ({ hit, phrase, lob } = match);
-          sentence = found;
-          break;
-        }
-      }
-      if (!sentence && fetchFailed) continue; // couldn't read the filing: retried next scan
-      if (!sentence) {
-        await remember(key, 'sec_filing', 'filing describes a finished or hypothetical project');
-        console.log(`   ⏭️  Skipped: ${name} (project finished or only hypothetical)`);
-        continue;
-      }
-      const industry = classifyIndustry(`${name} ${details?.sicDescription || ''}`, name);
-      const geo = { region: 'USA', location: [details?.city, hit.state].filter(Boolean).join(', ') || hit.state };
-      const profile = { name, revenue: revenue.value, headquarters: geo.location, linkedinIndustry: details?.sicDescription || null, website: details?.website || null, description: null, listed: true, secCik: hit.cik };
-      const result = await triggerQualifies({ name, title: sentence, lob, profile, industry, geo });
-      if (result.skip) {
-        await remember(key, 'sec_filing', result.skip);
-        console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);
-        continue;
-      }
-      const project = lob === 'ERP' ? 'a new ERP system' : lob === 'Cloud' ? 'a move to the cloud' : 'replacing legacy systems';
-      const date = hit.fileDate;
-      const stage = filingStage(sentence);
-      await save({
-        key,
-        name,
-        lob,
-        industry,
-        profile,
-        geo,
-        icp: result.icp,
-        website: details?.website,
-        hq: geo.location,
-        revenue: revenue.value,
-        employees: null,
-        intentSignal: `SEC ${hit.form} filing: ${stage === 'planning' ? 'planning' : 'underway:'} ${project} (${date})`,
-        why: [
-          `Says in its ${hit.form} filed ${date}: “${sentence}”`,
-          STAGE_NOTE[stage],
-          `Annual revenue ${Math.round(revenue.value / 1e6)}M USD (fiscal year to ${revenue.end}, from its own filings)`,
-        ],
-        trigger: { type: 'sec_filing', stage, form: hit.form, phrase, sentence, url: hit.url, date, tickers: details?.tickers || [] },
-        requirement: {
-          kind: 'press',
-          headline: `${name}: ${project} (SEC ${hit.form}, ${date})`,
-          summary: sentence,
-          facts: [
-            { label: 'Filing', value: `${hit.form}, filed ${date}` },
-            ...(details?.tickers?.length ? [{ label: 'Ticker', value: details.tickers.join(', ') }] : []),
-            { label: 'Annual revenue', value: `$${Math.round(revenue.value / 1e6)}M (FY to ${revenue.end})` },
-            ...(details?.sicDescription ? [{ label: 'Industry (SEC)', value: details.sicDescription }] : []),
-          ],
-          sections: [],
-          from: 'SEC filing',
-        },
-        url: hit.url,
-        postedAt: date,
-        postedAtSource: `SEC filing date (${hit.form})`,
-        source: `SEC filing (${hit.form})`,
-        title: sentence,
-        score: [70, 88],
-      });
-    } catch (error) {
-      console.error(`      ❌ Error checking SEC filer ${name}:`, error.message);
-    }
-  }
-  console.log(`📣 Trigger events: ${stats.checked} news companies and ${secChecked} SEC filers checked, ${stats.saved} saved`);
+  console.log(`📣 Trigger events: ${stats.checked} news companies checked, ${stats.saved} saved`);
   return stats;
 }
 
@@ -2223,12 +2074,8 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         continue;
       }
 
-      // Hiring posts: name the role; otherwise use the search's signal.
+      // Job posts get their own intent once the LOB is known (lib/jobIntent.js).
       let intentSignal = search.intent;
-      if (isJobBoard(domain)) {
-        const role = result.title.match(ROLE_PATTERN);
-        if (role) intentSignal = `Hiring ${role[0].trim()}`;
-      }
       // How many IT roles the company has open on its job board (free). 3+ is
       // the main Extended Teams trigger; searches can require a minimum.
       const itOpen = isJobBoard(domain) ? await openItRoles(result.url) : null;
@@ -2236,7 +2083,6 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         console.log(`   ⏭️  Skipped: ${companyName} (${itOpen ? itOpen.itRoles : 'unknown'} open IT roles, need ${search.requireOpenItRoles}+)`);
         continue;
       }
-      if (itOpen && itOpen.itRoles >= 3) intentSignal = `${intentSignal} · ${itOpen.itRoles} open IT roles`;
 
       const sourceText = `${companyName} ${result.title || ''} ${result.content || ''}`;
       const classified = classifyIndustry(sourceText, companyName);
@@ -2280,6 +2126,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           : search.lob === 'auto'
             ? inferLob(sourceText)
             : search.lob;
+      // NetSuite hiring signal: the full NetSuite job title and the NetSuite
+      // roles open, not the company's IT roles.
+      // Job posts: the full job title and, for a team, the open IT roles
+      // ("Hiring QA Automation Engineer · 9 open IT roles"), never the search's wording.
+      if (netsuiteHire) intentSignal = netsuiteIntent(result.title || '', companyName, itOpen?.netsuiteRoles || 1);
+      else if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null });
       // Every other job posting is only an IT Staffing / Extended Team lead (2026-12-03).
       if (isJobBoard(domain) && !HIRING_LOBS.has(lob) && !netsuiteHire) {
         console.log(`   ⏭️  Skipped: ${companyName} (job posting filed as ${lob}: hiring, not a requirement)`);
@@ -2546,7 +2398,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     }
   }
 
-  // Trigger events (new leaders, acquisitions, SEC filings): full (daily) scans, or when asked for.
+  // Trigger events (new leaders, acquisitions): full (daily) scans, or when asked for.
   const runTriggers = only ? only.includes('triggers') : mode !== 'linkedin';
   if (runTriggers) {
     const triggers = await discoverTriggerLeads(seenCompanies).catch((error) => {
@@ -2555,12 +2407,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     });
     if (triggers) {
       newLeadsFound += triggers.saved;
-      totalCompaniesScanned += triggers.candidates + triggers.filings;
-      sourcesBreakdown['Trigger events (new leaders, acquisitions, SEC filings)'] = triggers.candidates + triggers.filings;
+      totalCompaniesScanned += triggers.candidates;
+      sourcesBreakdown['Trigger events (new leaders, acquisitions)'] = triggers.candidates;
       // What happened to them, readable in the scan history (/api/scan/history).
       sourcesBreakdown.__triggers = {
         newsCompanies: triggers.candidates,
-        secCompanies: triggers.filings,
         saved: triggers.saved,
         skipped: Object.entries(triggers.skips)
           .sort((a, b) => b[1] - a[1])

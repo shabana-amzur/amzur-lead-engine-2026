@@ -4,7 +4,7 @@
 // - flag unclear ones as "Review required" (signals.vendorStatus = 'review');
 // - mark genuine open requirements (signals.vendorStatus = 'open').
 // Job postings, LinkedIn posts, funded-company leads and trigger-event leads
-// (new leader, acquisition, SEC filing: their evidence is the event itself, not
+// (new leader, acquisition: their evidence is the event itself, not
 // a request to read for a vendor choice) are left alone; a "Review required"
 // flag this script put on trigger leads before 2026-12-02 is removed (it
 // deleted BitGo's new-CFO lead as "no technology requirement").

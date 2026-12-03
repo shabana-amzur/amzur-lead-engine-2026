@@ -119,7 +119,7 @@ model VisitorContact {
 // isn't repeated for them every day (services/discoveryEngine.js).
 model SignalCheck {
   key       String   @id // companyKey of the company
-  source    String // leadership | acquisition | sec_filing
+  source    String // leadership | acquisition (sec_filing until 2026-12-03)
   outcome   String // why it wasn't saved
   checkedAt DateTime @default(now())
 

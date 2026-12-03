@@ -43,16 +43,8 @@ const EXISTING =
 // Words about the candidate, not the company.
 const CANDIDATE_EXPERIENCE = /\b(experience|experienced|preferabl[ey]|background|familiar(ity)?|track record|proven|years)\b/i;
 
-// "Job Application for NetSuite Administrator at Acme", "Acme - NetSuite Developer",
-// "Netsuite Systems Manager | EST United States | Remote" -> the job title.
-function cleanJobTitle(title, company = '') {
-  let value = String(title || '').replace(/^job application for /i, '').replace(/\s*\|.*$/, '');
-  if (company) {
-    const name = company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    value = value.replace(new RegExp(`^${name}\\s*[-–:]\\s*`, 'i'), '').replace(new RegExp(`\\s+(at|@)\\s+${name}[\\w\\s.,-]*$`, 'i'), '');
-  }
-  return value.replace(/\s+at\s+[A-Z][\w&.,' -]*$/, '').trim().slice(0, 140);
-}
+// The job title without the company or location (shared with other job leads).
+const { cleanJobTitle } = require('./jobIntent');
 
 function statusByRules(text) {
   const clean = String(text || '').replace(/\s+/g, ' ');
@@ -154,6 +146,16 @@ async function analyseNetSuiteJob({ company, title, text = '', openRoles = null 
   };
 }
 
+/**
+ * The intent line for a NetSuite hiring signal: the full NetSuite job title and
+ * the NetSuite roles open (not the company's IT roles), e.g.
+ * "Hiring Senior Software Engineer, NetSuite · 2 open NetSuite roles".
+ */
+function netsuiteIntent(title, company, netsuiteRoles = 1) {
+  const job = cleanJobTitle(title, company) || 'a NetSuite role';
+  return `Hiring ${job}${netsuiteRoles >= 2 ? ` · ${netsuiteRoles} open NetSuite roles` : ''}`;
+}
+
 /** Whether a saved lead is a NetSuite hiring signal (a NetSuite-titled job filed under ERP). */
 function isNetSuiteHiringLead(lead) {
   const s = (lead && lead.signals) || {};
@@ -161,4 +163,4 @@ function isNetSuiteHiringLead(lead) {
   return !!s.netsuiteHiring || NETSUITE_TITLE.test([s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '));
 }
 
-module.exports = { NETSUITE_TITLE, cleanJobTitle, netsuiteRole, statusByRules, analyseNetSuiteJob, isNetSuiteHiringLead, nextAction };
+module.exports = { NETSUITE_TITLE, cleanJobTitle, netsuiteIntent, netsuiteRole, statusByRules, analyseNetSuiteJob, isNetSuiteHiringLead, nextAction };

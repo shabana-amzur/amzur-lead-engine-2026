@@ -389,7 +389,7 @@ export default function SearchesPage() {
               )}
             </div>
             <p className="mt-3 text-xs text-gray-500">
-              Event searches (funding, new leaders, acquisitions, SEC filings, competitor news) read free news and filings, then use paid company
+              Event searches (funding, new leaders, acquisitions) read free news, then use paid company
               lookups for the companies they find; their runs aren't counted per search. Highlighted rows: paid searches that found no lead in this period.
             </p>
           </>

@@ -8,7 +8,6 @@ export const SIGNAL_TYPES = [
   { value: 'Funding', label: 'Funding' },
   { value: 'New leader', label: 'New CIO / CTO / CFO' },
   { value: 'Acquisition', label: 'Acquisition' },
-  { value: 'SEC filing', label: 'Project in an SEC filing' },
   { value: 'Tender / RFP', label: 'Tender / RFP' },
   { value: 'Project / initiative', label: 'Project / initiative' },
 ];
@@ -21,7 +20,6 @@ export function signalType(lead: any): string {
   const trigger = lead?.signals?.trigger?.type;
   if (trigger === 'leadership') return 'New leader';
   if (trigger === 'acquisition') return 'Acquisition';
-  if (trigger === 'sec_filing') return 'SEC filing';
   if (intent.includes('tender') || intent.includes('rfp')) return 'Tender / RFP';
   if (intent.includes('funding')) return 'Funding';
   if (intent.includes('hiring') || intent.includes('roles')) return 'Hiring';
@@ -30,7 +28,8 @@ export function signalType(lead: any): string {
 }
 
 // Where a lead was found, for the "Source" filter.
-export const SOURCE_TYPES = ['Website form', 'LinkedIn post', 'Job posting', 'Press release', 'SEC filing', 'Government RFP', 'Web page'];
+// (SEC filings were removed as a source on 2026-12-03.)
+export const SOURCE_TYPES = ['Website form', 'LinkedIn post', 'Job posting', 'Press release', 'Government RFP', 'Web page'];
 
 export const sourceType = (lead: any): string => leadSource(lead).type;
 

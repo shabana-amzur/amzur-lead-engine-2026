@@ -96,3 +96,9 @@ test('secondary services: only with evidence, never on job postings', () => {
   assert.deepEqual(names({ lob: 'ERP', signals: { tavilyUrl: 'https://jobs.lever.co/acme/1', sourceTitle: 'NetSuite Developer, data migration and AWS integrations' } }), []);
   assert.deepEqual(names({ lob: 'Extended', signals: { sourceTitle: 'Building our MVP on AWS' } }), []);
 });
+
+test('NetSuite intent: the full NetSuite job title and NetSuite roles, not IT roles', () => {
+  const { netsuiteIntent } = require('../src/lib/netsuiteHiring');
+  assert.equal(netsuiteIntent('Senior Software Engineer, NetSuite', 'Fictiv', 2), 'Hiring Senior Software Engineer, NetSuite · 2 open NetSuite roles');
+  assert.equal(netsuiteIntent('Job Application for NetSuite Administrator at Pacific Fusion', 'Pacific Fusion', 1), 'Hiring NetSuite Administrator');
+});

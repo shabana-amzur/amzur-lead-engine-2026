@@ -9,7 +9,7 @@ const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
 const lib = (name) => require(path.join(__dirname, '..', 'src', 'lib', name));
 const { jobBoardOf, openItRoles } = lib('jobBoard.js');
-const { NETSUITE_TITLE, analyseNetSuiteJob } = lib('netsuiteHiring.js');
+const { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } = lib('netsuiteHiring.js');
 
 const save = process.argv.includes('--save');
 const prisma = new PrismaClient();
@@ -40,7 +40,7 @@ async function main() {
     if (save) {
       await prisma.lead.update({
         where: { id: lead.id },
-        data: { lob: 'ERP', signals: { ...s, netsuiteHiring: hiring, ...(openRoles ? { openItRoles: { ...openRoles, checkedAt: new Date().toISOString() } } : {}) } },
+        data: { lob: 'ERP', intentSignal: netsuiteIntent(hiring.jobTitle, lead.companyName, hiring.netsuiteRoles), signals: { ...s, netsuiteHiring: hiring, ...(openRoles ? { openItRoles: { ...openRoles, checkedAt: new Date().toISOString() } } : {}) } },
       });
     }
   }

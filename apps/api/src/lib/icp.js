@@ -261,10 +261,7 @@ function checkIcp(lead) {
   const startupText = STARTUP.test(profileText) || STARTUP.test(sourceText);
   const fundedStartup =
     startupText && rules.allowFundedStartups && !TOO_EARLY.test(`${profileText} ${sourceText}`) && FUNDED.test(`${profileText} ${sourceText}`);
-  // A company filing reports with the SEC (listed in the US) is established.
-  const listed = !!(profile.secCik || profile.listed || signals.trigger?.type === 'sec_filing');
-  if (listed && !startupText) maturity = { status: 'match', reason: 'Listed company filing with the SEC: established, with existing systems' };
-  else if (fundedStartup) maturity = { status: 'match', reason: `Funded startup: fits ${/Extended Teams/.test(rules.label || '') ? 'a dedicated pod' : 'MVP / product build work'}` };
+  if (fundedStartup) maturity = { status: 'match', reason: `Funded startup: fits ${/Extended Teams/.test(rules.label || '') ? 'a dedicated pod' : 'MVP / product build work'}` };
   else if (startupText) maturity = { status: 'outside', reason: 'Early-stage startup, not an established business' };
   else if (founded && year - founded < ICP.minYearsInBusiness)
     maturity = { status: 'outside', reason: `Founded ${founded}: under ${ICP.minYearsInBusiness} years in business` };
