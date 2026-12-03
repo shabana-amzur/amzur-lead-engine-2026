@@ -71,3 +71,16 @@ test('Job posts: legacy rewrites and vendor management are signs of outside help
   assert.equal(job('IT Manager: manage offshore vendors and delivery'), 'works with outside partners');
   assert.equal(job('Controller: Sage to NetSuite'), 'system rollout or migration');
 });
+
+test('Texas search: public bodies named in headlines, placed in Texas by county', () => {
+  const { publicBodyFromHeadline, isTexasCountyName } = require('../src/lib/texasDir');
+  assert.equal(publicBodyFromHeadline('Hays County faces property tax statement delays following new software implementation'), 'Hays County');
+  assert.equal(publicBodyFromHeadline('Bexar County’s voter registration software switch hits another snag'), 'Bexar County');
+  assert.equal(publicBodyFromHeadline('City of Round Rock seeks ERP vendor'), 'City of Round Rock');
+  assert.equal(publicBodyFromHeadline('Texas County Works to Secure Software Ahead of May Election'), null);
+  assert.ok(isTexasCountyName('Tom Green County'));
+  assert.equal(isTexasCountyName('Cumberland County'), false);
+  // Placed in Texas, a county is kept as a DIR buyer.
+  assert.equal(publicSectorReason({ name: 'Hays County', location: 'Texas' }), null);
+  assert.ok(publicSectorReason({ name: 'Hays County' }));
+});

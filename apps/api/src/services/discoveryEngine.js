@@ -15,6 +15,7 @@ import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOu
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
+import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
@@ -629,11 +630,18 @@ const SEARCHES = [
   // (lib/texasDir.js, 2026-12-03). Free (Google News).
   {
     kind: 'news',
-    query: `(Texas OR TX) ("City of" OR County OR ISD OR "school district" OR "Texas Department" OR university OR "state agency") ${OPEN_CALL_TERMS} (software OR ERP OR "application development" OR modernization OR cloud OR "data analytics" OR "staff augmentation" OR IT)`,
+    // Tested 2026-12-03: Google News reads OR-lists loosely, so open-call words
+    // ("tender", "solicitation") and "IT" / "cloud" pulled in food, sports and
+    // crime stories. Naming the system ("software system", ERP) keeps it on
+    // Texas counties, cities and ISDs changing or struggling with software.
+    query: '"Texas" (county OR city OR ISD OR "school district") (ERP OR "software system" OR "new software" OR "IT system" OR "technology system") (RFP OR "request for proposals" OR vendor OR replacement)',
     lob: 'auto',
     requireRegion: 'USA',
     allowUnknownRegion: true,
-    intent: 'Texas public body: open RFP for IT (can buy through Amzur\'s Texas DIR contracts)',
+    // Headlines name the county / city without a buying verb ("Hays County
+    // faces ..."), and without "Texas": read the body's name and place it in Texas.
+    texasPublicBodies: true,
+    intent: 'Texas public body: software / ERP project (can buy through Amzur\'s Texas DIR contracts)',
   },
   {
     kind: 'news',
@@ -2210,7 +2218,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       const companyName = fromTender
         ? result.buyer
         : search.kind === 'news'
-          ? companyFromHeadline(result.title)
+          ? companyFromHeadline(result.title) || (search.texasPublicBodies ? publicBodyFromHeadline(result.title) : null)
           : extractCompanyName(result) || (isRequirementItem ? companyFromHeadline(result.title) : null) || (await companyFromJobBoardLink(result.url));
       if (!companyName) {
         console.log(`   ⏭️  Skipped: ${result.title} (no company name)`);
@@ -2267,8 +2275,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         console.log(`   ⏭️  Skipped: ${result.title} (not a contract role)`);
         continue;
       }
+      // The Texas public-body search: a Texas county, city or ISD buys through Amzur's DIR contracts.
+      const texasLocation =
+        search.texasPublicBodies && (isTexasCountyName(companyName) || isTexasDirBuyer({ name: companyName, title: result.title || '' })) ? 'Texas' : '';
       // Public-sector buyers are not leads (checked again with the company profile).
-      const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '' });
+      const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '', location: texasLocation });
       if (publicByName) {
         console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector)`);
         continue;
@@ -2356,7 +2367,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;
         }
-        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry });
+        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, location: texasLocation });
         if (publicByProfile) {
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector)`);
           return;
@@ -2398,6 +2409,8 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           ? { region: 'Europe', location: result.location || result.country }
           : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` });
         if (search.requireRegion && geo.region === 'Unknown') geo.region = search.requireRegion;
+        // Saved with its state, so the dashboard's public-sector check sees a Texas body.
+        if (texasLocation && !geo.location) geo.location = 'Texas';
         // Regional searches: the job location / HQ must confirm the region.
         if (search.requireRegion && geo.region !== search.requireRegion) {
           console.log(`   ⏭️  Skipped: ${companyName} (${geo.location || geo.region}, not ${search.requireRegion})`);

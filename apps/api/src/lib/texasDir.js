@@ -13,6 +13,28 @@
 // CommonJS so scripts and tests can use it.
 
 const DIR_CONTRACTS = 'DBITS DIR-CPO-6247 / ITSAC DIR-CPO-5449';
+const { counties: TEXAS_COUNTIES } = require('../config/texas-counties.json');
+
+// Any of Texas's 254 counties ("Hays County"). Only for results of the Texas
+// public-body search (its query requires "Texas"): many county names also
+// exist in other states, so elsewhere isTexasDirBuyer's shorter list is used.
+const escape = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const TEXAS_COUNTY = new RegExp(`\\b(${TEXAS_COUNTIES.map(escape).join('|')}) county\\b`, 'i');
+const isTexasCountyName = (name) => TEXAS_COUNTY.test(String(name || ''));
+
+// A public body named at the start of a news headline: "Hays County faces ...",
+// "Bexar County's voter registration software ...", "City of Round Rock seeks ...",
+// "Alamo Heights ISD approves ...". Headlines that don't use a buying verb
+// ("issues", "seeks") are missed by the usual headline reader.
+const HEADLINE_PUBLIC_BODY =
+  /^((?:City|Town|County) of [A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,2}|[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,2} (?:County|ISD|Independent School District))(?=['’]s\b|\b)/;
+function publicBodyFromHeadline(title) {
+  const match = String(title || '').match(HEADLINE_PUBLIC_BODY);
+  if (!match) return null;
+  const name = match[1].trim();
+  // "Texas County works to ..." means a Texas county, not one named Texas.
+  return /^(texas|a|the|one|another|every|each|this) county$/i.test(name) ? null : name;
+}
 
 // Texas, its larger cities and counties, and independent school districts
 // (ISDs are a Texas form). "Austin" only in public-body names: Austin Peay
@@ -35,4 +57,4 @@ function isTexasDirBuyer({ name = '', title = '', location = '' } = {}) {
   return TEXAS.test(text) || TX.test(text);
 }
 
-module.exports = { isTexasDirBuyer, DIR_CONTRACTS };
+module.exports = { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline, DIR_CONTRACTS };
