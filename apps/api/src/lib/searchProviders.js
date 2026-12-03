@@ -90,10 +90,13 @@ async function withBraveRetry(call) {
   }
 }
 
-// Serper sometimes returns Google redirect links (google.com/goto?url=...)
-// instead of the real page. Follow them to get the actual URL.
+// Serper sometimes returns Google redirect links instead of the real page.
+// google.com/url?... links are followed to get the actual URL. google.com/goto?
+// links are not: Google's robots.txt disallows /goto? (checked 2026-12-03), and
+// they redirect by JavaScript anyway; job results then get their real link from
+// the company's job board (below).
 async function resolveGoogleRedirect(url) {
-  if (!/^https?:\/\/(www\.)?google\.[a-z.]+\/(goto|url)\?/i.test(url || '')) return url;
+  if (!/^https?:\/\/(www\.)?google\.[a-z.]+\/url\?/i.test(url || '')) return url;
   try {
     const response = await axios.get(url, {
       maxRedirects: 0,
@@ -160,6 +163,13 @@ async function findOnJobBoard(displayedLink, title) {
   return match ? match.url : null;
 }
 
+// LinkedIn searches ("site:linkedin.com/posts (...)") -> "linkedin.com", else
+// null. Only LinkedIn: other searches name several sites ("site:greenhouse.io
+// OR site:lever.co") and keep Tavily's own reading of the query.
+function siteDomain(query) {
+  return /^\s*site:(www\.)?linkedin\.com\//i.test(String(query || '')) ? 'linkedin.com' : null;
+}
+
 const PROVIDERS = [
   {
     name: 'tavily',
@@ -172,6 +182,8 @@ const PROVIDERS = [
           query,
           search_depth: depth,
           max_results: maxResults,
+          // Tavily reads "site:" loosely: limit a site search to that site's domain.
+          ...(siteDomain(query) ? { include_domains: [siteDomain(query)] } : {}),
           // Tavily supports day/week/month/year windows; results are filtered by exact age afterwards.
           ...(recentDays ? { time_range: recentDays <= 1 ? 'day' : recentDays <= 7 ? 'week' : 'month' } : {}),
         },

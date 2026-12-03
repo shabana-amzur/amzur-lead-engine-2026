@@ -1063,8 +1063,11 @@ async function fetchForSearch(search) {
     console.error(`Free source error for "${search.query}":`, error.message);
     return [];
   }
+  // LinkedIn on Tavily first (2026-12-03): Serper (Google) now returns most
+  // LinkedIn posts as google.com/goto redirect links, which can't be followed
+  // (Google's robots.txt disallows /goto) and so are lost. Serper stays the fallback.
   return search.kind === 'linkedin'
-    ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'serper' })
+    ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'tavily' })
     : // `prefer`: e.g. 'serper' (Google) for searches that rely on exact quotes and ORs.
       searchWithTavily(search.query, search.depth, { prefer: search.prefer });
 }
@@ -1078,7 +1081,11 @@ async function saveLinkedInLead(search, result, seenCompanies) {
   const url = result.url || '';
   const text = `${result.title || ''} ${result.content || ''}`;
 
-  if (!url.includes('linkedin.com/posts/')) return false;
+  if (!url.includes('linkedin.com/posts/')) {
+    // Serper returns many LinkedIn posts as google.com/goto links: no post address, so the post can't be read.
+    if (/google\.[a-z.]+\/goto\?/i.test(url)) console.log(`   ⏭️  Skipped LinkedIn result (Google redirect link, no post address): ${(result.title || '').slice(0, 80)}`);
+    return false;
+  }
   const verdict = classifyLinkedInPost(url, text);
   if (!verdict.ok) {
     console.log(`   ⏭️  Skipped LinkedIn post (${verdict.reason}): ${url}`);
