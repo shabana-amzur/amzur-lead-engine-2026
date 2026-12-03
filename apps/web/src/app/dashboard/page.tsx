@@ -1481,11 +1481,14 @@ export default function DashboardPage() {
                           )}
                         </td>
                         <td className="hidden 2xl:table-cell px-2.5 2xl:px-4 py-3 text-xs text-gray-600">
-                          {lead.recommendedService || '-'}
-                          {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
-                            <div className="mt-0.5 text-[11px] text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
+                          {/* The specific amzur.com service to pitch; the LOB name only
+                              when there is none (the LOB column already shows the line). */}
+                          {lead.websiteService ? (
+                            <span className="font-medium text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
                               {lead.websiteService.name}
-                            </div>
+                            </span>
+                          ) : (
+                            lead.recommendedService || '-'
                           )}
                           {(lead.secondaryServices || []).length > 0 && (
                             <div className="mt-0.5 text-[11px] text-gray-500" title="Other Amzur services the same need calls for">also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
