@@ -9,8 +9,6 @@ export const SIGNAL_TYPES = [
   { value: 'New leader', label: 'New CIO / CTO / CFO' },
   { value: 'Acquisition', label: 'Acquisition' },
   { value: 'SEC filing', label: 'Project in an SEC filing' },
-  { value: 'Switching providers', label: 'Switching providers' },
-  { value: 'Competitor client', label: 'Competitor client' },
   { value: 'Tender / RFP', label: 'Tender / RFP' },
   { value: 'Project / initiative', label: 'Project / initiative' },
 ];
@@ -19,9 +17,6 @@ export function signalType(lead: any): string {
   const intent = (lead?.intentSignal || '').toLowerCase();
   // Job seekers stay among website enquiries, marked "Job seeker" (decided 2026-12-02).
   if (isInboundLead(lead)) return 'Website enquiry';
-  // Competitors group (2026-12-02): leaving a provider, or a competitor's client.
-  if (lead?.signals?.competitorGroup === 'switching') return 'Switching providers';
-  if (lead?.signals?.competitorGroup === 'client') return 'Competitor client';
   if (isLinkedInLead(lead)) return 'Asked for a provider';
   const trigger = lead?.signals?.trigger?.type;
   if (trigger === 'leadership') return 'New leader';

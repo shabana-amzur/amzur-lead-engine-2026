@@ -86,7 +86,6 @@ function intentPoints(lead, signals) {
     }
     if (trigger.type === 'leadership') return [15, `New ${trigger.role || 'technology leader'} in post: vendor reviews and new projects are likely`];
     if (trigger.type === 'acquisition') return [15, trigger.role === 'carve-out' ? 'New owner: system upgrades are likely' : 'Completed an acquisition: systems to combine'];
-    if (trigger.type === 'competitor_client') return [10, `Works with ${trigger.competitor || 'a competitor'}: vendor chosen for that project (other services or the next phase)`];
   }
   // Just raised money and hiring several IT people: budget and a need now.
   if (signals.leadType === 'funded_hiring') {

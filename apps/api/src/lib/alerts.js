@@ -56,7 +56,7 @@ function leadLines(item, dashboard) {
     name: lead.companyName,
     score,
     service: LOB_LABELS[lead.lob] || lead.lob || 'Service to be confirmed',
-    signal: `${s.competitorGroup === 'switching' ? 'Switching providers: ' : s.competitorGroup === 'client' ? 'Competitor client: ' : ''}${lead.intentSignal || s.sourceTitle || ''}`,
+    signal: lead.intentSignal || s.sourceTitle || '',
     where: [s.location, s.geography && s.geography !== 'Unknown' ? s.geography : null].filter(Boolean).join(' · '),
     review: s.vendorStatus === 'review',
     link: `${dashboard}/dashboard/leads/${lead.id}`,
