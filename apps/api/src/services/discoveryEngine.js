@@ -3,7 +3,7 @@ import prisma from '../lib/prisma';
 import nonBuyers from '../config/non-buyers.json';
 import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
-import { findCompanyProfile } from '../lib/companyProfile';
+import { findCompanyProfile, findLinkedInIndustry } from '../lib/companyProfile';
 import { classifyLinkedInPost, outOfScopeNeed } from '../lib/linkedinFilters';
 import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
@@ -17,6 +17,8 @@ import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { sendScanAlert } from '../lib/alerts';
+import { techCompanyReason } from '../lib/techCompany';
+import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
@@ -1008,6 +1010,36 @@ const REQUIREMENT_VERBS =
 const HEADLINE_NAME_CONNECTORS = new Set(['of', 'for', 'and', 'the', 'de', 'du', 'la', 'le', 'van', 'von', 'at', 'in', 'on', '&']);
 const GENERIC_NAMES = new Set(['government', 'govt', 'state', 'city', 'county', 'council', 'ministry', 'department', 'authority', 'no', 'the', 'it', 'this', 'exclusive', 'icymi', 'report', 'breaking']);
 
+// What kind of company it is, when the profile has no industry: its LinkedIn
+// company page as search results show it (1 Tavily search), else the AI
+// (lib/companyIndustryAi.js). Stored on the profile, so it is saved with the
+// lead. Called only for companies that passed every other check.
+async function withAiIndustry(name, profile, context = '') {
+  if (profile?.linkedinIndustry || profile?.aiIndustry) return profile;
+  const found = { ...(profile || {}) };
+  const linkedIn = await findLinkedInIndustry(name).catch(() => null);
+  if (linkedIn) {
+    found.linkedinIndustry = linkedIn.linkedinIndustry || null;
+    found.linkedinDescription = linkedIn.linkedinDescription || null;
+    found.linkedinUrl = found.linkedinUrl || linkedIn.linkedinUrl;
+  }
+  if (!found.linkedinIndustry) {
+    const aiIndustry = await aiCompanyIndustry({ name, website: found.website, description: found.linkedinDescription || found.description, context });
+    if (aiIndustry) found.aiIndustry = aiIndustry;
+  }
+  if (profile) Object.assign(profile, found);
+  return profile || (Object.keys(found).length ? found : null);
+}
+
+// The buyer the AI intent check named, when it reads as an organization name.
+function buyerName(buyer) {
+  const name = String(buyer || '').replace(/\s+/g, ' ').trim().replace(/^the\s+/i, '');
+  if (name.length < 2 || name.length > 80 || name.split(' ').length > 8) return null;
+  if (/^(null|none|unknown|n\/a|not (stated|specified|mentioned)|unclear)$/i.test(name)) return null;
+  if (GENERIC_NAMES.has(name.toLowerCase())) return null;
+  return name;
+}
+
 function companyFromHeadline(title, extraVerbs) {
   const verbs = extraVerbs ? `${REQUIREMENT_VERBS}|${extraVerbs}` : REQUIREMENT_VERBS;
   const match =
@@ -1634,6 +1666,12 @@ export async function discoverFundedLeads(seenCompanies) {
         console.log(`   ⏭️  Skipped: ${name} (IT services / staffing firm: a competitor, not a buyer)`);
         continue;
       }
+      // IT and software companies are not leads (2026-12-03).
+      const techFunded = techCompanyReason({ industry, signals: { company: await withAiIndustry(name, profile, item.title), searchContext: item.title } });
+      if (techFunded) {
+        console.log(`   ⏭️  Skipped: ${name} (${techFunded})`);
+        continue;
+      }
       // Location: the company's HQ, else the headline, else where it's hiring.
       let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
       if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
@@ -1779,12 +1817,15 @@ const TRIGGER_WHY = {
 };
 
 /** Checks every trigger lead must pass; returns the reason it doesn't qualify, or the qualified details. */
-function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousCio = false }) {
+async function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousCio = false }) {
   const tooLarge = largeEnterpriseReason(name, profile?.employees);
   if (tooLarge) return { skip: tooLarge };
   const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, title });
   if (publicBody) return { skip: `${publicBody}: public sector` };
   if (isServicesFirm(profile?.linkedinIndustry)) return { skip: 'IT services / staffing firm: a competitor' };
+  // IT and software companies are not leads (2026-12-03).
+  const techTrigger = techCompanyReason({ industry, signals: { company: await withAiIndustry(name, profile, title) } });
+  if (techTrigger) return { skip: techTrigger };
   if (ambiguousCio && INVESTMENT_FIRM.test(`${profile?.linkedinIndustry || ''} ${profile?.description || ''} ${industry}`)) {
     return { skip: '"CIO" at an investment / real-estate firm means Chief Investment Officer' };
   }
@@ -1958,7 +1999,7 @@ export async function discoverTriggerLeads(seenCompanies) {
       }
       const industry = classifyIndustry(`${name} ${item.title} ${profile.linkedinIndustry || ''} ${profile.description || ''}`, name);
       const geo = classifyGeography({ locations: [profile.headquarters], text: item.title });
-      const result = triggerQualifies({ name, title: item.title, lob, profile, industry, geo, ambiguousCio: !!event.ambiguous });
+      const result = await triggerQualifies({ name, title: item.title, lob, profile, industry, geo, ambiguousCio: !!event.ambiguous });
       if (result.skip) {
         await remember(key, item.type, result.skip);
         console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);
@@ -2096,7 +2137,7 @@ export async function discoverTriggerLeads(seenCompanies) {
       const industry = classifyIndustry(`${name} ${details?.sicDescription || ''}`, name);
       const geo = { region: 'USA', location: [details?.city, hit.state].filter(Boolean).join(', ') || hit.state };
       const profile = { name, revenue: revenue.value, headquarters: geo.location, linkedinIndustry: details?.sicDescription || null, website: details?.website || null, description: null, listed: true, secCik: hit.cik };
-      const result = triggerQualifies({ name, title: sentence, lob, profile, industry, geo });
+      const result = await triggerQualifies({ name, title: sentence, lob, profile, industry, geo });
       if (result.skip) {
         await remember(key, 'sec_filing', result.skip);
         console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);
@@ -2225,11 +2266,23 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       }
 
       const fromTender = search.kind === 'tender';
-      const companyName = fromTender
+      let companyName = fromTender
         ? result.buyer
         : search.kind === 'news'
           ? companyFromHeadline(result.title) || (search.texasPublicBodies ? publicBodyFromHeadline(result.title) : null)
           : extractCompanyName(result) || (isRequirementItem ? companyFromHeadline(result.title) : null) || (await companyFromJobBoardLink(result.url));
+      // No organization in the headline (news, press, RFP items): the AI intent
+      // check names the buyer, and drops items it reads as no buying signal
+      // before any paid lookup. The verdict is cached for the check below.
+      if (!companyName && !fromTender && isRequirementItem) {
+        const early = await classifyVendorIntent({ title: result.title, text: result.content, url: result.url });
+        if (early.method === 'model' && early.decision === 'exclude') {
+          console.log(`   ⏭️  Skipped: ${result.title} (${early.reason})`);
+          continue;
+        }
+        companyName = buyerName(early.buyer);
+        if (companyName) console.log(`   🤖 Buyer named by the AI check: ${companyName} (${result.title})`);
+      }
       if (!companyName) {
         console.log(`   ⏭️  Skipped: ${result.title} (no company name)`);
         continue;
@@ -2386,6 +2439,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // client work: a competitor, not a buyer (Trace3, Ensono, CreateFuture).
         if ((search.lob === 'Staffing' || isJobBoard(domain)) && isServicesFirm(profile?.linkedinIndustry)) {
           console.log(`   ⏭️  Skipped: ${companyName} (IT services / staffing firm: a competitor, not a buyer)`);
+          return;
+        }
+        // IT and software companies are not leads (2026-12-03).
+        const techCompany = techCompanyReason({
+          industry,
+          signals: { company: await withAiIndustry(companyName, profile, result.title || ''), requirement, searchContext: `${result.title || ''} ${result.content || ''}` },
+        });
+        if (techCompany) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${techCompany})`);
           return;
         }
         // IT Staffing: the buyer must need IT people.

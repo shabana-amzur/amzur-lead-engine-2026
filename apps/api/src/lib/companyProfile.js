@@ -264,4 +264,35 @@ async function findCompanyProfile(companyName, hints = {}) {
   return { ...profile, source: `Public company profile / LinkedIn (via ${provider})` };
 }
 
-module.exports = { findCompanyProfile, parseRevenue, parseCompanySize };
+/**
+ * The company's LinkedIn industry and description, from its LinkedIn company
+ * page as a search provider has indexed it (Tavily first: its results carry the
+ * page's "Industry:" field). LinkedIn itself is never fetched: its robots.txt
+ * disallows automated access. 1 search credit. Used when the profile has no
+ * industry, to rule out IT / software companies (lib/techCompany.js).
+ * @param {string} companyName
+ * @returns {Promise<{ linkedinIndustry: string|null, linkedinDescription: string|null, linkedinUrl: string }|null>}
+ */
+async function findLinkedInIndustry(companyName) {
+  const key = companyKey(companyName);
+  if (!key || configuredProviders().length === 0) return null;
+  const { results } = await searchWeb(`site:linkedin.com/company "${companyName}"`, { maxResults: 5, prefer: 'tavily' });
+  for (const result of results) {
+    const slug = ((result.url || '').match(/linkedin\.com\/company\/([^/?#]+)/) || [])[1];
+    if (!slug) continue;
+    const text = (result.content || '').replace(/\s+/g, ' ');
+    const heading = (text.match(/^#\s*(.+?)\s+(?:Description|Industry|Website):/) || [])[1];
+    const slugKey = companyKey(slug.replace(/-/g, ' '));
+    // The page must be this company: its name, or a LinkedIn address made from it.
+    const same = (heading && companyKey(heading) === key) || slugKey === key || (slugKey.startsWith(key) && key.length >= 4);
+    if (!same) continue;
+    const linkedinIndustry = field(text, 'Industry');
+    const linkedinDescription = cleanDescription(shorten(field(text, 'Description')));
+    if (linkedinIndustry || linkedinDescription) {
+      return { linkedinIndustry, linkedinDescription, linkedinUrl: `https://www.linkedin.com/company/${slug}` };
+    }
+  }
+  return null;
+}
+
+module.exports = { findCompanyProfile, findLinkedInIndustry, parseRevenue, parseCompanySize };

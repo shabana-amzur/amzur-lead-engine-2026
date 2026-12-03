@@ -225,7 +225,8 @@ async function modelVendorIntent({ title, text }) {
     };
   } catch (error) {
     // Bad key or no access: stop trying for this process and use the rules.
-    if (error?.status === 401 || error?.status === 403 || error?.status === 404) {
+    // No credits (429 insufficient_quota) also stops it: every later call would fail the same way.
+    if (error?.status === 401 || error?.status === 403 || error?.status === 404 || error?.code === 'insufficient_quota') {
       modelDisabled = true;
       console.warn(`Vendor-intent model unavailable (${error.status}); using rules.`);
     } else {

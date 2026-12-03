@@ -7,6 +7,7 @@ const { leadPublicSectorReason } = require('./publicSector');
 const { isServicesFirm } = require('./staffing');
 const { jobBoardOf } = require('./jobBoard');
 const { assessEnquiry } = require('./inbound');
+const { techCompanyReason } = require('./techCompany');
 
 // In a target region (or location unknown), and the kind of work wanted there
 // (Africa: ERP / NetSuite only).
@@ -22,6 +23,8 @@ function inTargetRegion(lead) {
   if (leadPublicSectorReason(lead)) return false;
   // A job posting from an IT services / consulting / staffing firm is a competitor hiring.
   if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
+  // IT and software companies are not leads (2026-12-03).
+  if (techCompanyReason(lead)) return false;
   const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
     .filter(Boolean)
     .join(' ');
