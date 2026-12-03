@@ -527,10 +527,17 @@ export default function DashboardPage() {
       if (result.status === 'completed') {
         const count = result.newLeadsFound || 0;
         const found = count > 0 ? `${count} new lead${count === 1 ? '' : 's'} found.` : 'No new leads found.';
+        // The email alert to the marketing inbox (lib/alerts.js): sent, or why not.
+        const alert = result.alert;
+        const emailed = alert?.sent
+          ? ` Emailed ${alert.count} lead${alert.count === 1 ? '' : 's'} to social@amzur.com.`
+          : alert && (alert.error || (alert.count > 0 && alert.reason))
+            ? ` Email alert not sent: ${alert.error || alert.reason}.`
+            : '';
         setRefreshMessage(
           result.webSearchUnavailable
-            ? `${found} Web search is paused (search provider limit reached); free news sources still ran.`
-            : found
+            ? `${found}${emailed} Web search is paused (search provider limit reached); free news sources still ran.`
+            : `${found}${emailed}`
         );
       } else if (result.status === 'skipped') {
         // The "Last scan" line under the title already says when; only a manual

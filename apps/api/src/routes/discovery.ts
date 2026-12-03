@@ -139,6 +139,7 @@ router.post('/refresh', async (req, res: Response) => {
       manual,
       newLeadsFound: summary.newLeadsFound,
       webSearchUnavailable: summary.webSearchUnavailable || null,
+      alert: summary.alert || null,
       summary,
     });
   } catch (error) {

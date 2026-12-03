@@ -2565,6 +2565,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           return 0;
         });
 
+  // Email the new leads to the marketing inbox (lib/alerts.js), with any shown
+  // in the last 24 hours that weren't emailed yet (e.g. alerts were off). A
+  // failed email never fails the scan; the result is kept with the scan run.
+  const alert = await sendScanAlert({ prisma, since: new Date(Math.min(scanRun.startedAt.getTime(), Date.now() - 24 * 3600000)), scanAt: scanRun.startedAt }).catch((error) => {
+    console.error('Lead alert email failed:', error.message);
+    return { sent: false, error: error.message };
+  });
+  console.log(`📧 Lead alert: ${alert.sent ? `sent (${alert.count} leads, ${alert.hot} hot)` : alert.reason || alert.error}`);
+
   await prisma.scanRun.update({
     where: { id: scanRun.id },
     data: {
@@ -2572,18 +2581,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       companiesScanned: totalCompaniesScanned,
       newLeadsFound,
       // The scan's mode is recorded so the daily limits can tell scans apart.
-      sources: { ...sourcesBreakdown, __mode: mode, ...(startedBy ? { __startedBy: startedBy } : {}) },
+      sources: { ...sourcesBreakdown, __mode: mode, ...(startedBy ? { __startedBy: startedBy } : {}), __alert: alert },
     },
   });
-
-  // Email the new leads to the marketing inbox (lib/alerts.js); a failed email never fails the scan.
-  const alert = newLeadsFound > 0
-    ? await sendScanAlert({ prisma, since: scanRun.startedAt, scanAt: scanRun.startedAt }).catch((error) => {
-        console.error('Lead alert email failed:', error.message);
-        return { sent: false, error: error.message };
-      })
-    : { sent: false, count: 0, reason: 'no new leads' };
-  console.log(`📧 Lead alert: ${alert.sent ? `sent (${alert.count} leads, ${alert.hot} hot)` : alert.reason || alert.error}`);
 
   const summary = {
     scanRunId: scanRun.id,
