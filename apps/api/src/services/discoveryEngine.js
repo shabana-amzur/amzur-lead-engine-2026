@@ -18,7 +18,7 @@ import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { sendScanAlert } from '../lib/alerts';
-import { techCompanyReason } from '../lib/techCompany';
+import { techCompanyReason, TECH_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
@@ -1016,16 +1016,22 @@ const GENERIC_NAMES = new Set(['government', 'govt', 'state', 'city', 'county', 
 // (lib/companyIndustryAi.js). Stored on the profile, so it is saved with the
 // lead. Called only for companies that passed every other check.
 async function withAiIndustry(name, profile, context = '') {
-  if (profile?.linkedinIndustry || profile?.aiIndustry) return profile;
+  if (profile?.aiIndustry) return profile;
+  // A software / IT LinkedIn industry already decides it (lib/techCompany.js).
+  if (profile?.linkedinIndustry && TECH_LINKEDIN_INDUSTRY.test(profile.linkedinIndustry)) return profile;
   const found = { ...(profile || {}) };
-  const linkedIn = await findLinkedInIndustry(name).catch(() => null);
-  if (linkedIn) {
-    found.linkedinIndustry = linkedIn.linkedinIndustry || null;
-    found.linkedinDescription = linkedIn.linkedinDescription || null;
-    found.linkedinUrl = found.linkedinUrl || linkedIn.linkedinUrl;
-  }
   if (!found.linkedinIndustry) {
-    const aiIndustry = await aiCompanyIndustry({ name, website: found.website, description: found.linkedinDescription || found.description, context });
+    const linkedIn = await findLinkedInIndustry(name).catch(() => null);
+    if (linkedIn) {
+      found.linkedinIndustry = linkedIn.linkedinIndustry || null;
+      found.linkedinDescription = linkedIn.linkedinDescription || null;
+      found.linkedinUrl = found.linkedinUrl || linkedIn.linkedinUrl;
+    }
+  }
+  // The AI checks every company (LinkedIn can name the industry a software
+  // company serves, e.g. Adyen "Financial Services"), unless LinkedIn says IT / software.
+  if (!(found.linkedinIndustry && TECH_LINKEDIN_INDUSTRY.test(found.linkedinIndustry))) {
+    const aiIndustry = await aiCompanyIndustry({ name, website: found.website, description: found.linkedinDescription || found.description, linkedinIndustry: found.linkedinIndustry, context });
     if (aiIndustry) found.aiIndustry = aiIndustry;
   }
   if (profile) Object.assign(profile, found);

@@ -6,23 +6,27 @@
 // Without OPENAI_API_KEY, or with no credits, it returns null and only the
 // rules in techCompany.js apply. CommonJS so scripts and tests can use it.
 
-const MODEL = process.env.OPENAI_INTENT_MODEL || 'gpt-4o-mini';
+// A larger model than the intent check: few companies, and small models mistake
+// consulting firms for IT firms (Sodali & Co., 2026-12-03).
+const MODEL = process.env.OPENAI_INDUSTRY_MODEL || 'gpt-4o';
 let openai = null;
 let disabled = !process.env.OPENAI_API_KEY;
 const cache = new Map();
 
 const PROMPT = `Classify a company for a B2B IT services firm's lead list.
 Answer with exactly one category:
-- "Software / internet product company": its main business is software, SaaS, apps, an online platform or marketplace, or internet services (e.g. Airbnb, Twilio, Dropbox, a fintech app).
-- "IT services / consulting firm": it sells IT services, software development, consulting, staffing or managed IT to other companies.
-- "Other industry": any other business (manufacturer, retailer, hospital, insurer, utility, bank, distributor...), even if it uses or builds software internally.
-Return only JSON: {"category": "...", "industry": "<the company's industry in a few words>"}.`;
+- "Software / internet product company": its main business is its own software, SaaS, app, online platform or marketplace, or internet service (e.g. Airbnb, Twilio, Dropbox, Robinhood, a fintech or insurtech app).
+- "IT services / consulting firm": what it sells is IT work for clients: software development, IT consulting, IT staffing or managed IT. Management, financial, legal, translation, engineering, energy or other non-IT consulting is NOT this category.
+- "Other industry": any other business (manufacturer, energy or utility company, retailer, airline, hospital, insurer, bank, distributor, advisory firm, research institute, non-profit...), even if it uses or builds software internally.
+- "Unknown": you can't tell which company this is (a short or common name with no website or description), or you're unsure.
+Use the LinkedIn industry, website and description when given; they describe the company itself. If the website seems to belong to a different company than the name and description, trust the description. The context only says why it is a lead: a company hiring developers or IT staff tells you nothing about what it sells.
+Return only JSON: {"category": "...", "industry": "<the company's industry in a few words>", "confidence": "high" | "medium" | "low"}.`;
 
 /**
  * @param {{ name: string, website?: string|null, description?: string|null, context?: string }} company
  * @returns {Promise<string|null>} e.g. "Software / internet product company", or null when unknown
  */
-async function aiCompanyIndustry({ name, website = null, description = null, context = '' }) {
+async function aiCompanyIndustry({ name, website = null, description = null, context = '', linkedinIndustry = null }) {
   if (disabled || !name) return null;
   const key = `${name}|${website || ''}`.toLowerCase();
   if (cache.has(key)) return cache.get(key);
@@ -39,15 +43,19 @@ async function aiCompanyIndustry({ name, website = null, description = null, con
         { role: 'system', content: PROMPT },
         {
           role: 'user',
-          content: `Company: ${name}\nWebsite: ${website || 'unknown'}\nDescription: ${(description || '').slice(0, 600) || 'unknown'}\nContext: ${(context || '').slice(0, 400) || 'none'}`,
+          content: `Company: ${name}\nWebsite: ${website || 'unknown'}\nLinkedIn industry: ${linkedinIndustry || 'unknown'}\nDescription: ${(description || '').slice(0, 600) || 'unknown'}\nContext (why it is a lead): ${(context || '').slice(0, 400) || 'none'}`,
         },
       ],
     });
     const parsed = JSON.parse(completion.choices[0].message.content || '{}');
-    const category = ['Software / internet product company', 'IT services / consulting firm', 'Other industry'].find(
+    const category = ['Software / internet product company', 'IT services / consulting firm', 'Other industry', 'Unknown'].find(
       (c) => c.toLowerCase() === String(parsed.category || '').toLowerCase()
     );
-    const answer = category ? `${category}${parsed.industry ? `: ${String(parsed.industry).slice(0, 60)}` : ''}` : null;
+    // Only a confident software / IT services answer counts (it removes the lead);
+    // anything less is stored as "Unsure" so the lead stays.
+    const removing = category && /^(software|it services)/i.test(category);
+    const label = removing && parsed.confidence !== 'high' ? `Unsure (${category}, ${parsed.confidence || 'no'} confidence)` : category;
+    const answer = label ? `${label}${parsed.industry ? `: ${String(parsed.industry).slice(0, 60)}` : ''}` : null;
     cache.set(key, answer);
     return answer;
   } catch (error) {
