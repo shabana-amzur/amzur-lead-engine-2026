@@ -8,15 +8,18 @@ const router = Router();
 
 // Lead scans spend paid web-search credits (Tavily / Serper / You.com), so
 // per calendar day there is ONE full scan of every source, and LinkedIn-only
-// refreshes (19 Google searches each) whenever LINKEDIN_REFRESH_HOURS (default
-// 3) have passed since the last scan: at most 8 a day. Scans are started by the
-// scheduled job (POST /scheduled, every 3 hours from GitHub Actions) or by a
+// refreshes (21 Google searches each) whenever LINKEDIN_REFRESH_HOURS (default
+// 2, decided 2026-12-03) have passed since the last scan: at most 12 a day. Scans
+// are started by the scheduled job (POST /scheduled, every 2 hours from GitHub Actions) or by a
 // dashboard visit, whichever comes first; anything else just reloads the
 // saved leads. The day follows SCAN_TIMEZONE (default Asia/Kolkata). Set
 // ALLOW_EXTRA_SCANS=true to lift the limit.
 const SCAN_TIMEZONE = process.env.SCAN_TIMEZONE || 'Asia/Kolkata';
 const ALLOW_EXTRA_SCANS = process.env.ALLOW_EXTRA_SCANS === 'true';
-const LINKEDIN_REFRESH_HOURS = Math.max(1, parseInt(process.env.LINKEDIN_REFRESH_HOURS || '3', 10) || 3);
+const LINKEDIN_REFRESH_HOURS = Math.max(1, parseInt(process.env.LINKEDIN_REFRESH_HOURS || '2', 10) || 2);
+// GitHub starts scheduled jobs a few minutes late or early: a refresh due within
+// this margin runs now instead of waiting for the next slot (a 4-hour gap).
+const REFRESH_MARGIN_HOURS = 0.25;
 // A scan that started this recently and hasn't completed is assumed to still be running.
 const IN_PROGRESS_WINDOW_MINUTES = 5;
 // "Refresh results" (a manual scan) always runs a full scan, outside the daily
@@ -56,7 +59,7 @@ async function dailyScanGate(): Promise<
 
   // LinkedIn-only refresh once LINKEDIN_REFRESH_HOURS have passed since the last scan.
   const hoursSinceLast = (Date.now() - new Date(todays[0].startedAt).getTime()) / 3600000;
-  if (hoursSinceLast >= LINKEDIN_REFRESH_HOURS) return { allowed: true, mode: 'linkedin' };
+  if (hoursSinceLast >= LINKEDIN_REFRESH_HOURS - REFRESH_MARGIN_HOURS) return { allowed: true, mode: 'linkedin' };
 
   return { allowed: false, status: 'skipped', lastScanAt: todays[0].startedAt };
 }
@@ -151,7 +154,7 @@ router.post('/refresh', async (req, res: Response) => {
   }
 });
 
-// Scheduled scans (GitHub Actions, every 3 hours): runs whatever is due, the
+// Scheduled scans (GitHub Actions, every 2 hours): runs whatever is due, the
 // day's full scan or a LinkedIn refresh, else does nothing. Needs the
 // CRON_SECRET as "Authorization: Bearer <secret>".
 router.post('/scheduled', async (req, res: Response) => {

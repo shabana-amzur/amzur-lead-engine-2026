@@ -8,7 +8,7 @@ const KINDS = ['jobs', 'linkedin', 'web', 'news'];
 const LOBS = ['auto', 'Cloud', 'ERP', 'Solution', 'Application Development', 'Legacy Modernization', 'Process Automation', 'AI', 'Extended', 'Offshore', 'Staffing'];
 
 // Paid search requests a month: added LinkedIn searches run in the daily scan
-// only (not the 3-hourly refresh), like the other added searches.
+// only (not the 2-hourly refresh), like the other added searches.
 const RUNS_PER_MONTH = { jobs: 30, linkedin: 30, web: 30, news: 0 };
 
 /**

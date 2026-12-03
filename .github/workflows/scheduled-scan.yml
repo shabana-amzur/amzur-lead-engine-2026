@@ -1,14 +1,14 @@
 # Lead scans on a timer, so they don't depend on someone opening the dashboard.
-# Every 3 hours the API runs whatever is due (see apps/api/src/routes/discovery.ts):
+# Every 2 hours the API runs whatever is due (see apps/api/src/routes/discovery.ts):
 # the day's full scan of every source on the first run of the day, then a
-# LinkedIn-only refresh (19 Google searches) when 3 hours have passed.
+# LinkedIn-only refresh (21 Google searches) when 2 hours have passed (decided 2026-12-03).
 # Needs the repository secret CRON_SECRET, the same value as CRON_SECRET in
 # the API project's Vercel environment variables.
 name: Scheduled lead scan
 
 on:
   schedule:
-    - cron: '20 */3 * * *' # every 3 hours (UTC); GitHub may start it a few minutes late
+    - cron: '20 */2 * * *' # every 2 hours (UTC); GitHub may start it a few minutes late
   workflow_dispatch: {}
 
 jobs:

@@ -542,7 +542,7 @@ export default function DashboardPage() {
       } else if (result.status === 'skipped') {
         // The "Last scan" line under the title already says when; only a manual
         // refresh needs an answer.
-        setRefreshMessage(force ? 'Already up to date: all sources are searched daily, LinkedIn every 3 hours.' : '');
+        setRefreshMessage(force ? 'Already up to date: all sources are searched daily, LinkedIn every 2 hours.' : '');
       } else if (result.status === 'search_unavailable') {
         setRefreshMessage(
           result.error?.status === 432
@@ -878,12 +878,12 @@ export default function DashboardPage() {
           })()}
         </nav>
 
-        <div className="border-t border-gray-200 px-5 py-3" title="All sources are searched daily; LinkedIn is re-checked every 3 hours.">
+        <div className="border-t border-gray-200 px-5 py-3" title="All sources are searched daily; LinkedIn is re-checked every 2 hours.">
           <div className="flex items-center gap-2 text-xs font-medium text-gray-700">
             <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
             Auto-discovery on
           </div>
-          <div className="mt-0.5 pl-3.5 text-[11px] text-gray-400">Daily · LinkedIn every 3 h</div>
+          <div className="mt-0.5 pl-3.5 text-[11px] text-gray-400">Daily · LinkedIn every 2 h</div>
         </div>
       </aside>
 
@@ -928,7 +928,7 @@ export default function DashboardPage() {
                     className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs text-gray-600 ${
                       filters.quick === 'latest-scan' ? 'border-[#2f0a4d] bg-purple-50' : 'border-gray-200 bg-white'
                     } ${newShown > 0 ? 'cursor-pointer hover:border-[#2f0a4d] hover:bg-purple-50' : 'cursor-default'}`}
-                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn every 3 hours.${
+                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn every 2 hours.${
                       latestFinds
                         ? ` ${latestFinds.shown} new ${latestFinds.shown === 1 ? 'lead' : 'leads'} from the scan of ${new Date(latestFinds.scanAt).toLocaleString()}${newShown > 0 ? ': click to see them' : ''}.`
                         : ''

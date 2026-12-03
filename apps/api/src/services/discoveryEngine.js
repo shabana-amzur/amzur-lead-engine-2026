@@ -432,7 +432,7 @@ const SEARCHES = [
     intent: 'NetSuite user asking on LinkedIn for NetSuite help',
   },
   // Africa (NetSuite ERP only; tier 1 countries). Few such posts are indexed,
-  // so these run once a day with the full scan, not every 3 hours (dailyOnly).
+  // so these run once a day with the full scan, not every 2 hours (dailyOnly).
   {
     kind: 'linkedin',
     depth: 'basic',
@@ -2205,7 +2205,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   const baseSearches = only
     ? searches.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
     : mode === 'linkedin'
-      ? // The 3-hourly LinkedIn refresh skips searches that only need a daily run.
+      ? // The 2-hourly LinkedIn refresh skips searches that only need a daily run.
         searches.filter((s) => s.kind === 'linkedin' && !s.dailyOnly)
       : searches;
   // Competitors group: LinkedIn posts leaving a named competitor, on full scans.
@@ -2762,7 +2762,7 @@ export async function searchCatalog() {
       edited: search.edited,
       updatedBy: search.updatedBy,
       updatedAt: search.updatedAt,
-      schedule: kind === 'linkedin' && !search.dailyOnly ? 'Every 3 hours' : 'Daily',
+      schedule: kind === 'linkedin' && !search.dailyOnly ? `Every ${parseInt(process.env.LINKEDIN_REFRESH_HOURS || '2', 10) || 2} hours` : 'Daily',
       provider: kind === 'news' ? 'Google News' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
       filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
