@@ -2586,10 +2586,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           return 0;
         });
 
-  // Email the new leads to the marketing inbox (lib/alerts.js), with any shown
-  // in the last 24 hours that weren't emailed yet (e.g. alerts were off). A
-  // failed email never fails the scan; the result is kept with the scan run.
-  const alert = await sendScanAlert({ prisma, since: new Date(Math.min(scanRun.startedAt.getTime(), Date.now() - 24 * 3600000)), scanAt: scanRun.startedAt }).catch((error) => {
+  // Email this scan's new leads to the marketing inboxes (lib/alerts.js): only
+  // leads found by this scan, never earlier ones (decided 2026-12-03). A failed
+  // email never fails the scan; the result is kept with the scan run.
+  const alert = await sendScanAlert({ prisma, since: scanRun.startedAt, scanAt: scanRun.startedAt }).catch((error) => {
     console.error('Lead alert email failed:', error.message);
     return { sent: false, error: error.message };
   });
