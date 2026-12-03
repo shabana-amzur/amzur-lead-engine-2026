@@ -56,6 +56,17 @@ const NETWORK_LABELS: Record<string, string> = {
 };
 
 const pageName = (title: string | null, path: string) => (title ? title.replace(/\s*[|–-]\s*Amzur.*$/i, '') : path) || path;
+// The tracker runs on amzur.com only: a visit's path is a page there.
+const pageUrl = (path: string) => `https://amzur.com${path && path.startsWith('/') ? path : `/${path || ''}`}`;
+
+// A page name linking to the page on amzur.com (new tab; doesn't select the row).
+function PageLink({ title, path, className = '' }: { title: string | null; path: string; className?: string }) {
+  return (
+    <a href={pageUrl(path)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className={`hover:text-blue-700 hover:underline ${className}`} title={pageUrl(path)}>
+      {pageName(title, path)}
+    </a>
+  );
+}
 
 // A ranked list with one thin bar per row (single series: one hue, value labelled).
 const TOP_ROWS = 5;
@@ -66,7 +77,7 @@ function BarList({
   onSelect,
   selected,
 }: {
-  rows: { key: string; label: string; value: number; hint?: string }[];
+  rows: { key: string; label: string; value: number; hint?: string; href?: string }[];
   unit: string;
   onSelect?: (key: string) => void;
   selected?: string;
@@ -87,7 +98,13 @@ function BarList({
           className={`${onSelect ? 'cursor-pointer rounded -mx-1.5 px-1.5 py-0.5 hover:bg-gray-50' : ''} ${selected === row.key ? 'bg-blue-50' : ''}`}
         >
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-gray-800 truncate">{row.label}</span>
+            {row.href ? (
+              <a href={row.href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-gray-800 truncate hover:text-blue-700 hover:underline">
+                {row.label}
+              </a>
+            ) : (
+              <span className="text-gray-800 truncate">{row.label}</span>
+            )}
             <span className="text-gray-600 font-mono text-xs shrink-0">{row.value.toLocaleString('en-US')}</span>
           </div>
           <div className="mt-1 h-1.5 bg-gray-100 rounded-full">
@@ -239,6 +256,8 @@ export default function VisitorsPage() {
   const [show, setShow] = useState<'' | 'returning' | 'contacted'>('');
   // Visitor whose "Who might this be?" list is open.
   const [peopleFor, setPeopleFor] = useState('');
+  // The visitor whose full list of pages is open ("+N more").
+  const [pagesFor, setPagesFor] = useState<string | null>(null);
   const { data, error } = useSWR(`/api/inbound/visitors?days=${days}&automated=${includeAutomated}&country=${country}&from=${from}`, () =>
     inboundAPI.visitors(days, { includeAutomated, country, from })
   );
@@ -533,9 +552,31 @@ export default function VisitorsPage() {
                     {/* What they read: the latest page, how much more, and how engaged. */}
                     <td className="px-5 py-3.5 text-gray-800">
                       {v.pages[0] ? (
-                        <div className="truncate max-w-[360px]" title={v.pages.map((p: any) => pageName(p.title, p.path)).join('\n')}>
-                          {pageName(v.pages[0].title, v.pages[0].path)}
-                          {v.pages.length > 1 && <span className="text-gray-500"> +{v.pages.length - 1} more</span>}
+                        <div className="max-w-[360px]">
+                          <div className="truncate">
+                            <PageLink title={v.pages[0].title} path={v.pages[0].path} />
+                            {v.pages.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPagesFor(pagesFor === v.visitorId ? null : v.visitorId);
+                                }}
+                                className="ml-1.5 text-gray-500 hover:text-blue-700"
+                              >
+                                {pagesFor === v.visitorId ? 'hide' : `+${v.pages.length - 1} more`}
+                              </button>
+                            )}
+                          </div>
+                          {pagesFor === v.visitorId && (
+                            <ul className="mt-1 space-y-0.5 text-xs">
+                              {v.pages.slice(1).map((p: any, i: number) => (
+                                <li key={`${p.path}-${i}`} className="truncate">
+                                  <PageLink title={p.title} path={p.path} className="text-gray-700" />
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                       ) : (
                         <span className="text-gray-400">–</span>
@@ -638,6 +679,7 @@ export default function VisitorsPage() {
                   label: pageName(p.title, p.path),
                   value: p.visitors,
                   hint: `${p.views} views`,
+                  href: pageUrl(p.path),
                 }))}
               />
             ) : (
