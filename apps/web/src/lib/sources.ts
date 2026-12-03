@@ -74,5 +74,11 @@ export const INBOUND_SOURCE: LeadSource = {
 };
 
 /** Where a lead came from: the website form, or the URL of the original result. */
-export const leadSource = (lead: any): LeadSource =>
-  isInboundLead(lead) ? INBOUND_SOURCE : describeSource(lead?.signals?.tavilyUrl);
+// A source set by hand on the dashboard (signals.sourceTypeOverride) wins.
+export const leadSource = (lead: any): LeadSource => {
+  const found = isInboundLead(lead) ? INBOUND_SOURCE : describeSource(lead?.signals?.tavilyUrl);
+  const override = lead?.signals?.sourceTypeOverride;
+  return override && override !== found.type ? { ...found, type: override, meaning: 'Source set by hand on the dashboard.' } : found;
+};
+
+export const SOURCE_TYPE_OPTIONS: LeadSource['type'][] = ['Job posting', 'Press release', 'Government RFP', 'SEC filing', 'LinkedIn post', 'Website form', 'Web page'];

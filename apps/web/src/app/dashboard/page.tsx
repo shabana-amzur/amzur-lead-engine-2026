@@ -1,6 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
+import ClassificationSelect from '@/components/ClassificationSelect';
 import { leadsAPI, scanAPI } from '@/lib/api';
 import { LOB_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '@/lib/lobs';
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
@@ -1435,15 +1436,10 @@ export default function DashboardPage() {
                           </div>
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
-                            {lead.industry || 'Other'}
-                            {isPriorityIndustry(lead.industry) && <SidebarIcon name="star" className="w-3 h-3 ml-1 fill-current" />}
-                          </span>
+                          <ClassificationSelect lead={lead} field="industry" onChange={() => refreshLeads()} />
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${serviceBadge(lead)}`}>
-                            {serviceLabel(lead)}
-                          </span>
+                          <ClassificationSelect lead={lead} field="lob" onChange={() => refreshLeads()} />
                           {/* Laptops: the service column is folded in here. */}
                           {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
                             <div className="mt-1 text-[11px] text-purple-700 2xl:hidden">{lead.websiteService.name}</div>
@@ -1480,9 +1476,7 @@ export default function DashboardPage() {
                             const source = leadSource(lead);
                             return (
                               <>
-                                <div className="text-gray-700">
-                                  {source.type}
-                                </div>
+                                <ClassificationSelect lead={lead} field="sourceType" onChange={() => refreshLeads()} />
                                 <div className="text-[10px] text-gray-400">{source.where}</div>
                               </>
                             );

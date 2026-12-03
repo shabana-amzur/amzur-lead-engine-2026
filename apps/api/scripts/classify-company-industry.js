@@ -53,7 +53,7 @@ const DAYS = 60;
     const linkedIn = AI_ALL && !RECHECK && !ONLY ? null : await findLinkedInIndustry(lead.companyName).catch(() => null);
     if (linkedIn) {
       Object.assign(found, {
-        linkedinIndustry: linkedIn.linkedinIndustry || (RECHECK ? found.linkedinIndustry : null) || null,
+        linkedinIndustry: linkedIn.linkedinIndustry || (RECHECK || ONLY ? found.linkedinIndustry : null) || null,
         linkedinDescription: linkedIn.linkedinDescription || found.linkedinDescription || null,
         linkedinUrl: linkedIn.linkedinUrl || found.linkedinUrl,
       });

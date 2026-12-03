@@ -2,6 +2,7 @@
 
 import { use } from 'react';
 import useSWR from 'swr';
+import ClassificationSelect from '@/components/ClassificationSelect';
 import { apolloAPI, leadsAPI } from '@/lib/api';
 import { serviceBadge, serviceLabel } from '@/lib/lobs';
 import { industryBadge, isPriorityIndustry } from '@/lib/industries';
@@ -285,23 +286,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
-                <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${serviceBadge(lead)}`}>
-                  {serviceLabel(lead)}
-                </span>
-                <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
-                  {lead.industry || 'Other'}{isPriorityIndustry(lead.industry) && (
-                    <span className="inline-flex items-center gap-0.5 ml-1">
-                      <Icon name="star" className="w-3 h-3 fill-current" /> Priority
-                    </span>
-                  )}
-                </span>
+                <ClassificationSelect lead={lead} field="lob" onChange={() => mutate()} />
+                <ClassificationSelect lead={lead} field="industry" onChange={() => mutate()} />
                 <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
                   {regionLabel(signals.geography || 'Unknown')}
                   {signals.location ? ` · ${signals.location}` : ''}
                 </span>
-                <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
-                  {source.type} · {source.where}
-                </span>
+                <ClassificationSelect lead={lead} field="sourceType" onChange={() => mutate()} />
+                <span className="text-xs text-gray-500">{source.where}</span>
                 <span className="text-gray-500">
                   {postedAt ? `Posted ${formatDate(postedAt)} (${timeAgo(postedAt)})` : `Discovered ${formatDate(lead.discoveredAt)}`}
                 </span>

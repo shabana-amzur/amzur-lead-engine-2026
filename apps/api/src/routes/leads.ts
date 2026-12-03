@@ -796,6 +796,79 @@ router.get('/:id/company/news', authenticateToken, async (req: AuthRequest, res:
   }
 });
 
+// ---- classification: industry, line of business and source, set by hand ----
+// The team corrects a lead's industry / LOB / source on the dashboard (decided
+// 2026-12-03). Needs Google sign-in; logged in the activity. Scans never rewrite
+// an existing lead's industry or LOB, so the correction stays. Industry
+// "Technology" hides the lead (IT / software companies are not leads).
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const industryNames: string[] = require('../config/industries.json').industries.map((i: any) => i.name);
+const INDUSTRY_VALUES = [...new Set([...industryNames, 'Technology', 'Other'])];
+const LOB_SERVICE_NAMES: Record<string, string> = {
+  Cloud: 'Cloud & Managed Services',
+  ERP: 'NetSuite & ERP Services',
+  Solution: 'Solution Engineering',
+  'Application Development': 'Application Development',
+  'Legacy Modernization': 'Legacy Modernization',
+  'Process Automation': 'Process Automation',
+  Offshore: 'Offshore Extended Team',
+  Extended: 'Extended Team',
+  Staffing: 'IT Staffing',
+  AI: 'AI Services',
+};
+const SOURCE_TYPE_VALUES = ['Job posting', 'Press release', 'Government RFP', 'SEC filing', 'LinkedIn post', 'Website form', 'Web page'];
+
+router.patch('/:id/classification', async (req: AuthRequest, res: Response) => {
+  try {
+    const viewer = signedInUser(req);
+    if (!viewer) return res.status(401).json({ error: 'Sign in with Google to change a lead.', signInRequired: true });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead) return res.status(404).json({ error: 'Lead not found' });
+    const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
+    const body = req.body || {};
+    const who = viewer.name || viewer.email;
+    const data: any = {};
+    const manual = { ...(signals.manualClassification || {}) };
+    const entries: [string, string][] = [];
+
+    if (body.industry !== undefined) {
+      if (!INDUSTRY_VALUES.includes(body.industry)) return res.status(400).json({ error: `industry must be one of ${INDUSTRY_VALUES.join(', ')}` });
+      if (body.industry !== lead.industry) entries.push(['classification', `Industry: ${lead.industry || 'Other'} → ${body.industry} by ${who}`]);
+      data.industry = body.industry;
+      manual.industry = body.industry;
+    }
+    if (body.lob !== undefined) {
+      if (!LOB_SERVICE_NAMES[body.lob]) return res.status(400).json({ error: `lob must be one of ${Object.keys(LOB_SERVICE_NAMES).join(', ')}` });
+      if (body.lob !== lead.lob) entries.push(['classification', `Line of business: ${lead.lob || 'none'} → ${body.lob} by ${who}`]);
+      data.lob = body.lob;
+      data.recommendedService = LOB_SERVICE_NAMES[body.lob];
+      manual.lob = body.lob;
+    }
+    let sourceTypeOverride = signals.sourceTypeOverride || null;
+    if (body.sourceType !== undefined) {
+      if (!SOURCE_TYPE_VALUES.includes(body.sourceType)) return res.status(400).json({ error: `sourceType must be one of ${SOURCE_TYPE_VALUES.join(', ')}` });
+      if (body.sourceType !== sourceTypeOverride) entries.push(['classification', `Source set to ${body.sourceType} by ${who}`]);
+      sourceTypeOverride = body.sourceType;
+      manual.sourceType = body.sourceType;
+    }
+    if (!entries.length) return res.json({ lead: withChecks(lead) });
+
+    let activity = signals.activity;
+    for (const [type, detail] of entries) activity = logActivity({ activity }, req, type, detail);
+    const updated = await prisma.lead.update({
+      where: { id: lead.id },
+      data: {
+        ...data,
+        signals: { ...signals, sourceTypeOverride, manualClassification: { ...manual, by: who, byEmail: viewer.email, at: new Date().toISOString() }, activity },
+      },
+    });
+    res.json({ lead: withChecks(updated) });
+  } catch (error) {
+    console.error('Classification update failed:', error);
+    res.status(500).json({ error: 'Failed to update the lead' });
+  }
+});
+
 // ---- workflow: status, owner, next action, notes, activity ----
 
 // Update the lead's workflow. Every change is written to the activity log.
