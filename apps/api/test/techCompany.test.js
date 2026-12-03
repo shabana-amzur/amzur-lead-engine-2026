@@ -22,3 +22,11 @@ test('Industry companies, enquiries and LinkedIn asks are kept', () => {
   assert.equal(techCompanyReason(lead('Other', {}, { leadType: 'linkedin_post', searchContext: 'looking for a dev partner for our SaaS' })), null);
   assert.equal(techCompanyReason(lead('Other', { linkedinIndustry: 'Food and Beverage Manufacturing' })), null);
 });
+
+test('Descriptions: platform / infrastructure / services wording counts only in the company description', () => {
+  assert.ok(techCompanyReason(lead('Other', { linkedinDescription: "Today's leading companies trust Twilio's Customer Engagement Platform" })));
+  assert.ok(techCompanyReason(lead('Other', { linkedinDescription: 'ELEKS, a trusted partner for guaranteed software engineering excellence' })));
+  assert.ok(techCompanyReason(lead('Other', { linkedinIndustry: 'Social Networking Platforms' })));
+  // A defense manufacturer hiring a cloud engineer: the job text doesn't make it a software company.
+  assert.equal(techCompanyReason(lead('Other', { linkedinIndustry: 'Defense and Space Manufacturing' }, { searchContext: 'Cloud Engineer to run our cloud infrastructure and software engineering tools' })), null);
+});
