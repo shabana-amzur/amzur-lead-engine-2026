@@ -5,6 +5,9 @@
 // (web searches) reads them loosely. CommonJS so scripts and tests can use it.
 
 const KINDS = ['jobs', 'linkedin', 'web', 'news'];
+// A job posting is a hiring signal, not a requirement for a service
+// (2026-12-03): job searches are IT Staffing or Extended Team searches only.
+const { HIRING_LOBS } = require('../config/recency');
 const LOBS = ['auto', 'Cloud', 'ERP', 'Solution', 'Application Development', 'Legacy Modernization', 'Process Automation', 'AI', 'Extended', 'Offshore', 'Staffing'];
 
 // Paid search requests a month: added LinkedIn searches run in the daily scan
@@ -39,6 +42,12 @@ function validateSearch({ kind, lob, intent, query }) {
   if (kind === 'jobs' && !/\bsite:(job-boards\.|boards\.)?(greenhouse\.io|lever\.co)\b/i.test(q)) {
     errors.push('Job board searches must include site:greenhouse.io or site:lever.co (the boards whose job links the tool can read).');
   }
+  // NetSuite hiring signals (lib/netsuiteHiring.js) are the one exception.
+  const netsuiteJobs = kind === 'jobs' && lob === 'ERP' && /\b(net ?suite|suitescript|suitecloud)\b/i.test(q);
+  if (kind === 'jobs' && !HIRING_LOBS.has(lob) && !netsuiteJobs) {
+    errors.push('A job posting is a hiring signal, not a requirement: job board searches must be for IT Staffing, Extended Team or Offshore Extended Team (or NetSuite ERP, for NetSuite job titles).');
+  }
+  if (netsuiteJobs) warnings.push('Only jobs whose title names NetSuite, SuiteScript or SuiteCloud are kept, labelled as a NetSuite hiring signal.');
   if (kind === 'news' && /\bsite:/i.test(q)) warnings.push('Google News reads site: filters loosely; results may come from other sites.');
   if (/\b(and|or|not)\b/.test(q.replace(/"[^"]*"/g, ''))) warnings.push('Write OR and AND in capitals; lower-case "or" is searched as a word.');
 
@@ -50,4 +59,4 @@ function validateSearch({ kind, lob, intent, query }) {
   return { errors, warnings, paidRunsPerMonth: RUNS_PER_MONTH[kind] ?? 0 };
 }
 
-module.exports = { validateSearch, KINDS, LOBS, RUNS_PER_MONTH };
+module.exports = { validateSearch, KINDS, LOBS, RUNS_PER_MONTH, HIRING_LOBS };

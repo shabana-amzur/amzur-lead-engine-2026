@@ -12,6 +12,7 @@ import { matchCaseStudies } from '@/lib/caseStudies';
 import LeadActionBar from '@/components/LeadActionBar';
 import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
+import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
 import ApolloContacts, { ApolloCompanyButton } from '@/components/ApolloContacts';
 import CompanyIntelligence from '@/components/CompanyIntelligence';
@@ -410,6 +411,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">What they need</h2>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium">{requirementLabel}</span>
+                  {signals.netsuiteHiring && (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium border border-amber-200">Hiring signal, not a confirmed requirement</span>
+                  )}
                   {signals.vendorStatus === 'review' && (
                     <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium border border-amber-200">
                       <span className="inline-flex items-center gap-1"><Icon name="warning" className="w-3 h-3" /> Review required</span>
@@ -553,6 +557,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
               </div>
             </section>
+
+            {signals.netsuiteHiring && <NetSuiteHiringPanel hiring={signals.netsuiteHiring} />}
 
             {isRfp && <RfpPanel lead={lead} onChange={() => mutate()} />}
 

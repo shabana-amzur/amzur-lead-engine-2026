@@ -3,7 +3,7 @@ import prisma from '../lib/prisma';
 import { AuthRequest, authenticateToken } from '../middleware/auth';
 import { signedInUser } from '../lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, HIRING_MAX_AGE_DAYS, HIRING_ARCHIVE_DAYS, maxAgeFor, archiveFor, isRecent, ageInDays } = require('../config/recency');
+const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, HIRING_MAX_AGE_DAYS, HIRING_ARCHIVE_DAYS, maxAgeFor, archiveFor, isHiringLead, isRecent, ageInDays } = require('../config/recency');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { checkIcp } = require('../lib/icp');
 const { regionAllows, isOutsideRegion } = require('../lib/geography');
@@ -103,7 +103,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const inOlderWindow = (lead: any) => {
       if (openDeadline(lead)) return false;
       const age = ageInDays(lead.signals?.postedAt);
-      return age !== null && age > maxAgeFor(lead.lob) && age <= archiveFor(lead.lob);
+      return age !== null && age > maxAgeFor(lead.lob, isHiringLead(lead)) && age <= archiveFor(lead.lob, isHiringLead(lead));
     };
     // Only target regions (USA, UAE, Europe, Africa) or unknown location, unless includeOtherRegions=true.
     // Some regions only want some work (Africa: ERP / NetSuite only).

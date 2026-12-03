@@ -67,6 +67,10 @@ function needText(lead) {
  * @returns {{ name: string, group: string } | null}
  */
 function websiteServiceOf(lead) {
+  // NetSuite hiring signals: the service the job title maps to (lib/netsuiteHiring.js).
+  const hiring = lead && lead.signals && lead.signals.netsuiteHiring;
+  const mapped = hiring && WEBSITE_SERVICES.find((service) => service.name === hiring.service);
+  if (mapped) return { name: mapped.name, group: mapped.group };
   const text = needText(lead);
   if (!text) return null;
   const found = WEBSITE_SERVICES.find((service) => service.lob === (lead && lead.lob) && service.pattern.test(text));

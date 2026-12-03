@@ -1325,6 +1325,9 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <p className="mt-2 text-sm text-gray-700">{lead.intentSignal || 'N/A'}</p>
+                      {lead.signals?.netsuiteHiring && (
+                        <span className="mt-1 inline-flex text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">NetSuite hiring signal</span>
+                      )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
@@ -1454,6 +1457,14 @@ export default function DashboardPage() {
                           <span className="inline-flex items-center gap-1 text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-lg border border-gray-200">
                             <SidebarIcon name="energy" className="w-3 h-3 text-amber-500" /> {lead.intentSignal || 'N/A'}
                           </span>
+                          {lead.signals?.netsuiteHiring && (
+                            <div
+                              className="mt-1 inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
+                              title="A company hiring for a NetSuite job: a potential opportunity, not a confirmed requirement"
+                            >
+                              NetSuite hiring signal
+                            </div>
+                          )}
                           {vendorStatus(lead) === 'review' && (
                             <div
                               className="mt-1 inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"

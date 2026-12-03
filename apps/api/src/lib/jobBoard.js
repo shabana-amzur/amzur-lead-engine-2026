@@ -4,6 +4,7 @@
 // CommonJS so scripts and tests can use it.
 const axios = require('axios');
 const { isItRole } = require('./staffing');
+const { NETSUITE_TITLE } = require('./netsuiteHiring');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -99,8 +100,12 @@ async function openItRoles(url) {
   const jobs = await boardJobs(board.kind, board.slug);
   if (!jobs) return null;
   const it = jobs.filter((job) => isItRole(job.title));
+  // NetSuite roles among all jobs (a "NetSuite Financial Analyst" isn't counted as IT).
+  const netsuite = jobs.filter((job) => NETSUITE_TITLE.test(job.title || ''));
   return {
     itRoles: it.length,
+    netsuiteRoles: netsuite.length,
+    netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
     totalRoles: jobs.length,
     roles: it.slice(0, MAX_ROLES_KEPT).map((job) => ({ title: job.title.trim(), location: job.location || null })),
     boardUrl: boardUrl(board.kind, board.slug),

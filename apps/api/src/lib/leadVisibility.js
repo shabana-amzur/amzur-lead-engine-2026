@@ -1,7 +1,7 @@
 // Which saved leads the dashboard's main list shows, shared by the leads route
 // (routes/leads.ts) and the scan alert email (lib/alerts.js) so the email
 // never lists a lead the dashboard hides. CommonJS so scripts and tests can use it.
-const { maxAgeFor, isRecent } = require('../config/recency');
+const { maxAgeFor, isRecent, isHiringLead } = require('../config/recency');
 const { regionAllows, isOutsideRegion } = require('./geography');
 const { leadPublicSectorReason } = require('./publicSector');
 const { isServicesFirm } = require('./staffing');
@@ -9,6 +9,8 @@ const { jobBoardOf } = require('./jobBoard');
 const { assessEnquiry } = require('./inbound');
 const { techCompanyReason } = require('./techCompany');
 const { leadDefenseReason } = require('./defense');
+const { HIRING_LOBS } = require('./searchValidation');
+const { isNetSuiteHiringLead } = require('./netsuiteHiring');
 
 // In a target region (or location unknown), and the kind of work wanted there
 // (Africa: ERP / NetSuite only).
@@ -26,6 +28,10 @@ function inTargetRegion(lead) {
   if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
   // IT and software companies are not leads (2026-12-03).
   if (techCompanyReason(lead)) return false;
+  // A job posting is only an IT Staffing / Extended Team lead, not a requirement
+  // for ERP, Cloud, AI or another service (2026-12-03), except a NetSuite
+  // hiring signal (a job whose title names NetSuite, under NetSuite ERP).
+  if (jobBoardOf(s.tavilyUrl) && !s.addedManually && !HIRING_LOBS.has(lead.lob) && !isNetSuiteHiringLead(lead)) return false;
   // Defence and military buyers are not leads (2026-12-03).
   if (leadDefenseReason(lead)) return false;
   const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
@@ -46,7 +52,7 @@ function openDeadline(lead) {
 
 /** Posted within the service's recency window (or an RFP still open). */
 function inCurrentWindow(lead) {
-  return isRecent(lead.signals?.postedAt, maxAgeFor(lead.lob)) || openDeadline(lead);
+  return isRecent(lead.signals?.postedAt, maxAgeFor(lead.lob, isHiringLead(lead))) || openDeadline(lead);
 }
 
 /** Still worth contacting: not a closed job, deleted post or non-request, nor an internal test enquiry. */

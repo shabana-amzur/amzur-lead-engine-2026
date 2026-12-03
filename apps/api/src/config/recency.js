@@ -14,10 +14,14 @@ const LEAD_ARCHIVE_DAYS = Math.max(LEAD_MAX_AGE_DAYS, parseInt(process.env.LEAD_
 const HIRING_LOBS = new Set(['Extended', 'Offshore', 'Staffing']);
 const HIRING_MAX_AGE_DAYS = Math.max(LEAD_MAX_AGE_DAYS, parseInt(process.env.HIRING_MAX_AGE_DAYS || '45', 10) || 45);
 const HIRING_ARCHIVE_DAYS = Math.max(HIRING_MAX_AGE_DAYS, parseInt(process.env.HIRING_ARCHIVE_DAYS || '60', 10) || 60);
+// NetSuite hiring signals (lib/netsuiteHiring.js) are job postings filed under
+// ERP: they get the hiring windows too.
+/** Whether a saved lead is a hiring lead (hiring windows apply). */
+const isHiringLead = (lead) => HIRING_LOBS.has(lead && lead.lob) || !!(lead && lead.signals && lead.signals.netsuiteHiring);
 /** Days a lead of this service stays in the current list. */
-const maxAgeFor = (lob) => (HIRING_LOBS.has(lob) ? HIRING_MAX_AGE_DAYS : LEAD_MAX_AGE_DAYS);
+const maxAgeFor = (lob, hiring = HIRING_LOBS.has(lob)) => (hiring ? HIRING_MAX_AGE_DAYS : LEAD_MAX_AGE_DAYS);
 /** Days a lead of this service is kept and shown at all (current + Older leads). */
-const archiveFor = (lob) => (HIRING_LOBS.has(lob) ? HIRING_ARCHIVE_DAYS : LEAD_ARCHIVE_DAYS);
+const archiveFor = (lob, hiring = HIRING_LOBS.has(lob)) => (hiring ? HIRING_ARCHIVE_DAYS : LEAD_ARCHIVE_DAYS);
 
 const isRecent = (isoDate, days = LEAD_MAX_AGE_DAYS) => {
   if (!isoDate) return false;
@@ -32,4 +36,4 @@ const ageInDays = (isoDate) => {
   return Number.isNaN(time) ? null : (Date.now() - time) / 86400000;
 };
 
-module.exports = { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, HIRING_MAX_AGE_DAYS, HIRING_ARCHIVE_DAYS, HIRING_LOBS, maxAgeFor, archiveFor, isRecent, ageInDays };
+module.exports = { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, HIRING_MAX_AGE_DAYS, HIRING_ARCHIVE_DAYS, HIRING_LOBS, isHiringLead, maxAgeFor, archiveFor, isRecent, ageInDays };

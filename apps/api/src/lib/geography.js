@@ -252,4 +252,4 @@ const ET_PRIORITY_EUROPE = wordList([
 ]);
 const isExtendedTeamsPriorityEurope = (location) => ET_PRIORITY_EUROPE.test(String(location || ''));
 
-module.exports = { normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope, classifyGeography, leadGeography, linkedInGeography, regionOfCountryCode, isTargetRegion, isOutsideRegion, regionAllows, TARGET_REGIONS };
+module.exports = { US_STATES, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope, classifyGeography, leadGeography, linkedInGeography, regionOfCountryCode, isTargetRegion, isOutsideRegion, regionAllows, TARGET_REGIONS };

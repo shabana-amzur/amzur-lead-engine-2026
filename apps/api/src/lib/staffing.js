@@ -20,7 +20,7 @@ function isContractRole(title) {
 // DISHER's "Project Manager - Contract" ran equipment installs on a factory
 // floor: not an IT role.
 const IT_TITLE =
-  /\b(software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master)\b/i;
+  /\b(software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master|site reliability|sdet|mlops|(qa|quality assurance|test) automation|analytics engineer|full[- ]?stack|\.net|netsuite|suitescript|salesforce|servicenow|sap|dynamics 365)\b/i;
 const IT_CONTEXT =
   /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 

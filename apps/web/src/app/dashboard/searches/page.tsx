@@ -30,7 +30,7 @@ const shortDate = (value: string | null) =>
   value ? new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '–';
 
 const FORM_KINDS = [
-  { value: 'jobs', label: 'Job boards (Greenhouse / Lever)', example: 'site:greenhouse.io OR site:lever.co "NetSuite Developer" OR "ERP Analyst"' },
+  { value: 'jobs', label: 'Job boards (Greenhouse / Lever)', example: 'site:greenhouse.io OR site:lever.co ("contract" OR "contractor") "NetSuite Developer" OR "Java Developer"' },
   { value: 'linkedin', label: 'LinkedIn posts', example: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for") ("NetSuite partner")' },
   { value: 'web', label: 'RFP web search', example: '"request for proposals" ERP OR NetSuite 2026 proposals due -awarded' },
   { value: 'news', label: 'News (free)', example: '(RFP OR "request for proposals") ("software development" OR ERP)' },
@@ -93,7 +93,7 @@ function SearchForm({ initial, editing, onSave, onCancel }: { initial: FormValue
         </label>
         <label className="text-xs text-gray-600">
           What it looks for (shown on each lead)
-          <input value={values.intent} onChange={(e) => set('intent', e.target.value)} placeholder="e.g. Hiring for NetSuite / ERP" className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input value={values.intent} onChange={(e) => set('intent', e.target.value)} placeholder="e.g. Hiring IT contractors in Texas" className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
         </label>
       </div>
       <label className="mt-3 block text-xs text-gray-600">

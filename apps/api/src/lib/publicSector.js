@@ -6,6 +6,7 @@
 // decided 2026-12-03). CommonJS so scripts and tests can use it.
 const { PUBLIC_BODY, LARGE_PUBLIC_BODY } = require('./icp');
 const { isTexasDirBuyer } = require('./texasDir');
+const { US_STATES } = require('./geography');
 
 // "agency" alone is too broad for names (a marketing agency is a business).
 const PUBLIC_NAME = new RegExp(PUBLIC_BODY.source.replace('|agency|', '|'), 'i');
@@ -17,6 +18,21 @@ const GOVERNMENT_TEXT = /\b(government|govt|ministry|minister|officials|departme
 // LinkedIn industries of public bodies.
 const GOVERNMENT_INDUSTRY = /\b(government administration|government relations|public policy|public safety|armed forces|law enforcement|legislative offices|executive offices|international affairs|military)\b/i;
 
+// A US state named as the buyer: "New York State", "State of Ohio",
+// "Commonwealth of Virginia", "Texas" (exact names only: "New York State
+// Electric & Gas" is a utility company). Added 2026-12-03.
+const STATE_GOVERNMENT = new RegExp(
+  `^(the )?((state|commonwealth) of )?(${US_STATES.join('|')})( state)?( government| govt)?$`,
+  'i'
+);
+// Government websites: .gov, .gov.uk, .gouv.fr, .gob.mx, .govt.nz, .gc.ca,
+// state / county / city .us domains, and universities (.edu, .ac.uk).
+const GOVERNMENT_SITE = /(\.(gov|gouv|gob|govt|gv|gc|edu|ac)(\.[a-z]{2})?|(^|\.)(state|co|ci|city|county|k12)\.([a-z-]+\.)?[a-z]{2}\.us)$/i;
+// News sites about government buying: their stories are about public buyers.
+const GOVERNMENT_PUBLISHER =
+  /\b(govtech|government technology|statescoop|fedscoop|route fifty|nextgov|gcn|meritalk|federal news network|govconwire|executivegov|washington technology|fcw|american city (and|&) county|governing)\b/i;
+const hostOf = (url) => String(url || '').replace(/^[a-z]+:\/\//i, '').split(/[/?#:]/)[0].toLowerCase();
+
 // Churches, religious bodies and non-profits (2026 MQL sheet: Parklands
 // Baptist Church, ACK Diocese of Nakuru): not Amzur buyers.
 const NON_PROFIT_NAME =
@@ -24,7 +40,7 @@ const NON_PROFIT_NAME =
 const NON_PROFIT_INDUSTRY = /\b(religious institutions|non-?profit organi[sz]ations|civic (and|&) social organi[sz]ations|philanthropic fundraising services|philanthropy)\b/i;
 
 /**
- * @param {{ name?: string, industry?: string|null, linkedinIndustry?: string|null, tender?: boolean, leadType?: string, title?: string, location?: string }} lead
+ * @param {{ name?: string, industry?: string|null, linkedinIndustry?: string|null, aiIndustry?: string|null, website?: string|null, publisher?: string|null, tender?: boolean, leadType?: string, title?: string, location?: string }} lead
  * @returns {string|null} why the lead is public sector (and not a lead), or null
  */
 function publicSectorReason(lead = {}) {
@@ -34,12 +50,16 @@ function publicSectorReason(lead = {}) {
   return reason;
 }
 
-function publicSectorKind({ name = '', industry = null, linkedinIndustry = null, tender = false, leadType, title = '' } = {}) {
+function publicSectorKind({ name = '', industry = null, linkedinIndustry = null, aiIndustry = null, website = null, publisher = null, tender = false, leadType, title = '' } = {}) {
   if (leadType === 'inbound_form') return null;
   if (tender) return 'official public tender';
   if (industry === 'Public Sector') return 'public sector';
   if (LARGE_PUBLIC_BODY.test(name) || PUBLIC_NAME.test(name) || PUBLIC_EXTRA.test(name)) return 'public body';
+  if (STATE_GOVERNMENT.test(String(name).trim())) return 'state government';
+  if (GOVERNMENT_SITE.test(hostOf(website))) return `public body (${hostOf(website)})`;
   if (GOVERNMENT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'government';
+  if (/\b(government|public (sector|administration)|municipal|higher education|public university)\b/i.test(String(aiIndustry || '').replace(/^[^:]*:/, ''))) return 'government';
+  if (leadType !== 'linkedin_post' && publisher && GOVERNMENT_PUBLISHER.test(publisher)) return `government news (${publisher})`;
   if (NON_PROFIT_NAME.test(name) || NON_PROFIT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'church / non-profit';
   if (leadType !== 'linkedin_post' && PROCUREMENT.test(title) && GOVERNMENT_TEXT.test(title)) return 'government tender';
   return null;
@@ -52,6 +72,9 @@ function leadPublicSectorReason(lead) {
     name: lead.companyName || '',
     industry: lead.industry,
     linkedinIndustry: s.company && s.company.linkedinIndustry,
+    aiIndustry: s.company && s.company.aiIndustry,
+    website: (s.company && s.company.website) || lead.website || null,
+    publisher: ((s.requirement && s.requirement.facts) || []).find((fact) => fact && fact.label === 'Published by')?.value || null,
     tender: !!s.tender,
     leadType: s.leadType,
     title: [s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '),

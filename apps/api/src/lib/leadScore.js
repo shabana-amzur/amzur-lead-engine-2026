@@ -15,7 +15,7 @@
 //   Target region        up to 10  USA 10 (first priority); UAE, Europe or Africa tier 1 5; Africa tier 2 3
 //   Contact found            5     a decision maker's email revealed
 // CommonJS so scripts can require it too.
-const { maxAgeFor } = require('../config/recency');
+const { maxAgeFor, isHiringLead } = require('../config/recency');
 const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
 const { filingStage } = require('./triggerEvents');
@@ -96,6 +96,16 @@ function intentPoints(lead, signals) {
   if (signals.leadType === 'linkedin_post') return [30, 'Asked publicly for a provider'];
   const text = `${lead.intentSignal || ''} ${signals.sourceTitle || ''}`;
   if (signals.vendorStatus === 'open' || /\b(rfp|rfq|rfi|tender|bids?|proposals?)\b/i.test(text)) return [30, 'Open RFP / tender: vendor not chosen'];
+  // NetSuite hiring signal (lib/netsuiteHiring.js): a potential opportunity, not a
+  // confirmed buyer. Several NetSuite roles or adopting NetSuite score higher.
+  if (signals.netsuiteHiring) {
+    const { status, netsuiteRoles = 1 } = signals.netsuiteHiring;
+    const several = netsuiteRoles >= 2;
+    if (status === 'adopting' && several) return [25, `Implementing NetSuite and hiring ${netsuiteRoles} NetSuite roles`];
+    if (status === 'adopting') return [20, 'Hiring to implement / move to NetSuite'];
+    if (several) return [20, `${netsuiteRoles} NetSuite roles open: the team is growing`];
+    return jobOutsideHelp(lead, signals) ? [15, 'NetSuite hire with a sign of outside help'] : [10, 'One NetSuite hire (a potential need, not a confirmed buyer)'];
+  }
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {
     // IT Staffing: supplying the people a company is hiring IS the service,
     // so a plain hire (permanent or contract) is real intent.
@@ -146,7 +156,7 @@ function scoreLead(lead, icp) {
   });
 
   const days = signals.postedAt ? (Date.now() - new Date(signals.postedAt).getTime()) / 86400000 : null;
-  const recency = days === null ? 0 : Math.max(0, Math.round(15 * (1 - Math.max(0, days) / maxAgeFor(lead.lob))));
+  const recency = days === null ? 0 : Math.max(0, Math.round(15 * (1 - Math.max(0, days) / maxAgeFor(lead.lob, isHiringLead(lead)))));
   breakdown.push({
     label: days === null ? 'Posting date unknown' : `Posted ${Math.max(0, Math.floor(days))} day${Math.floor(days) === 1 ? '' : 's'} ago`,
     points: recency,

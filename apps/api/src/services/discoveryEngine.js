@@ -11,7 +11,7 @@ import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
 import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
-import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent } from '../config/recency';
+import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
@@ -22,6 +22,9 @@ import { sendScanAlert } from '../lib/alerts';
 import { techCompanyReason, TECH_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
+// The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
+import { HIRING_LOBS } from '../lib/searchValidation';
+import { NETSUITE_TITLE, analyseNetSuiteJob } from '../lib/netsuiteHiring';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
@@ -69,87 +72,27 @@ const OPEN_CALL_TERMS = '(RFP OR RFQ OR RFI OR tender OR "request for proposals"
 const LINKEDIN_EXCLUDE = ' -hiring -jobs -"open to work" -webinar';
 
 const SEARCHES = [
-  // ---- Job postings (paid web search): hiring for the skills Amzur provides ----
+  // ---- Job postings (paid web search) ----
+  // A job posting is a hiring signal, not a requirement for a service
+  // (decided 2026-12-03): it is only an IT Staffing or Extended Team lead.
+  // ERP, Cloud, AI, Process Automation and the other services come from real
+  // requirements (RFPs, LinkedIn asks, website enquiries, trigger events).
+  // One exception: NetSuite hiring signals (lib/netsuiteHiring.js), jobs whose
+  // title names NetSuite / SuiteScript / SuiteCloud, filed under NetSuite ERP
+  // and labelled as a hiring signal, not a confirmed requirement.
   {
-    query: 'site:greenhouse.io OR site:lever.co "Cloud Engineer" OR "AWS Engineer" OR "Azure Engineer"',
-    lob: 'Cloud',
-    service: 'Cloud & Managed Services',
-    intent: 'Hiring cloud engineers',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co "NetSuite Administrator" OR "NetSuite Developer" OR "ERP Analyst"',
+    query: 'site:greenhouse.io OR site:lever.co "NetSuite Administrator" OR "NetSuite Developer" OR "NetSuite Analyst" OR "NetSuite Consultant" OR "NetSuite Architect" OR "NetSuite Manager"',
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
-    intent: 'Hiring for NetSuite / ERP',
+    intent: 'NetSuite hiring signal',
+    prefer: 'serper',
   },
   {
-    // Old or outgrown ERPs: SAP ECC (support ending), Dynamics GP / NAV, QuickBooks.
-    // A migration is a project with an end date: outside help is likely.
-    query: 'site:greenhouse.io OR site:lever.co "SAP ECC" OR "S/4HANA migration" OR "Dynamics GP" OR "Dynamics NAV" OR "QuickBooks migration" OR "ERP migration"',
+    query: 'site:greenhouse.io OR site:lever.co SuiteScript OR SuiteCloud OR "NetSuite Implementation" OR "NetSuite Integration" OR "NetSuite Project Manager" OR "NetSuite Data Migration"',
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
-    intent: 'Hiring for an ERP migration (old or outgrown ERP)',
-  },
-  {
-    // Old application technology being replaced (end-of-support frameworks).
-    query: 'site:greenhouse.io OR site:lever.co ".NET Framework" migration OR "AngularJS" migration OR "VB6" OR "legacy application" modernization',
-    lob: 'Legacy Modernization',
-    service: 'Legacy Modernization',
-    intent: 'Hiring to move off old technology (.NET Framework / AngularJS / VB6)',
-  },
-  {
-    // NetSuite development / integration roles (SuiteApp, integration, customization).
-    query: 'site:greenhouse.io OR site:lever.co "SuiteScript" OR "NetSuite Integration" OR "NetSuite Technical Consultant" OR "NetSuite Engineer"',
-    lob: 'ERP',
-    service: 'NetSuite & ERP Services',
-    intent: 'Hiring for NetSuite development / integration',
-  },
-  {
-    // Managed Testing Services: companies hiring QA / test automation.
-    query: 'site:greenhouse.io OR site:lever.co "QA Automation Engineer" OR "SDET" OR "Test Automation Engineer" OR "QA Lead"',
-    lob: 'Cloud',
-    service: 'Cloud & Managed Services',
-    intent: 'Hiring for QA / test automation',
-  },
-  {
-    // Computer vision / ML: companies building them.
-    query: 'site:greenhouse.io OR site:lever.co "Computer Vision Engineer" OR "MLOps Engineer" OR "Deep Learning Engineer"',
-    lob: 'AI',
-    service: 'AI Services',
-    intent: 'Hiring for computer vision / ML',
-  },
-  {
-    // An ERP project under way: implementation / migration roles.
-    query: 'site:greenhouse.io OR site:lever.co "ERP Implementation" OR "NetSuite Implementation" OR "ERP Project Manager" OR "NetSuite WMS" OR "QuickBooks to NetSuite"',
-    lob: 'ERP',
-    service: 'NetSuite & ERP Services',
-    intent: 'Hiring for an ERP / NetSuite implementation',
-  },
-  // InvoiceSyncPortal (amzur.com/erp/invoicesyncportal/): suppliers whose
-  // accounts-receivable staff upload invoices to customers' procurement portals by hand.
-  {
-    query: 'site:greenhouse.io OR site:lever.co ("Accounts Receivable" OR "AR Specialist" OR "Billing Specialist") (Coupa OR Ariba OR Jaggaer) portal invoices',
-    lob: 'ERP',
-    service: 'NetSuite & ERP Services',
-    intent: 'Hiring AR staff to upload invoices to customer portals (Coupa / Ariba)',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co "Senior Software Engineer" OR "Full Stack Engineer" OR "Mobile Engineer" new product',
-    lob: 'Application Development',
-    service: 'Application Development',
-    intent: 'Building new applications',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co "Mainframe Developer" OR "COBOL Developer" OR "Legacy Modernization"',
-    lob: 'Legacy Modernization',
-    service: 'Legacy Modernization',
-    intent: 'Hiring for legacy modernization',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co "RPA Developer" OR "UiPath Developer" OR "Automation Engineer"',
-    lob: 'Process Automation',
-    service: 'Process Automation',
-    intent: 'Hiring for process automation',
+    intent: 'NetSuite hiring signal (implementation, integration, development)',
+    prefer: 'serper',
   },
   // Extended Teams (ICP sheet): companies in its focus industries hiring
   // several IT roles at once (3+ open on their job board: the main trigger),
@@ -178,19 +121,6 @@ const SEARCHES = [
     teamFromOpenItRoles: 3,
     intent: 'Hiring for hard-to-staff legacy skills',
     prefer: 'serper',
-  },
-  // AI Services: companies building AI need AI implementation / integration help.
-  {
-    query: 'site:greenhouse.io OR site:lever.co "AI Engineer" OR "Machine Learning Engineer" OR "GenAI Engineer" OR "LLM Engineer" OR "AI Solutions Architect"',
-    lob: 'AI',
-    service: 'AI Services',
-    intent: 'Hiring for AI / ML',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co "DevOps Engineer" OR "Platform Engineer" OR "Site Reliability Engineer"',
-    lob: 'Solution',
-    service: 'Solution Engineering',
-    intent: 'Infrastructure needs',
   },
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
@@ -237,31 +167,24 @@ const SEARCHES = [
     allowUnknownRegion: true,
     prefer: 'serper',
   },
-  // Priority industries: Healthcare and Energy. These span every service, so
-  // the line of business is inferred from the result text (lob: 'auto').
+  // Retail and manufacturing companies hiring several IT roles at once.
   {
-    query: 'site:greenhouse.io OR site:lever.co healthcare OR hospital OR "health system" OR pharmaceutical OR biotech OR "medical device" "Cloud Engineer" OR "DevOps Engineer" OR "NetSuite" OR "Automation Engineer" OR "Software Engineer"',
-    lob: 'auto',
-    requireIndustry: HEALTH_INDUSTRIES,
-    intent: 'Healthcare company hiring for technology',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co energy OR utility OR "oil and gas" OR renewable "Cloud Engineer" OR "DevOps Engineer" OR "SAP" OR "NetSuite" OR "Automation Engineer"',
-    lob: 'auto',
-    requireIndustry: 'Energy',
-    intent: 'Energy company hiring for technology',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co retail OR retailer OR "e-commerce" OR omnichannel "NetSuite" OR "ERP" OR "Software Engineer" OR "Data Engineer"',
-    lob: 'auto',
+    query: 'site:greenhouse.io OR site:lever.co (retail OR retailer OR "e-commerce" OR omnichannel) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    lob: 'Extended',
+    service: 'Extended Team',
     requireIndustry: 'Retail & Consumer',
-    intent: 'Retailer hiring for technology',
+    intent: 'Retailer hiring several IT roles',
+    requireOpenItRoles: 3,
+    prefer: 'serper',
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co (manufacturing OR manufacturer OR "food and beverage" OR chemicals OR packaging OR industrial) ("ERP" OR "NetSuite" OR "SAP" OR "MES" OR "Automation Engineer" OR "Software Engineer")',
-    lob: 'auto',
+    query: 'site:greenhouse.io OR site:lever.co (manufacturing OR manufacturer OR "food and beverage" OR chemicals OR packaging OR industrial) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    lob: 'Extended',
+    service: 'Extended Team',
     requireIndustry: 'Manufacturing',
-    intent: 'Manufacturer hiring for technology',
+    intent: 'Manufacturer hiring several IT roles',
+    requireOpenItRoles: 3,
+    prefer: 'serper',
   },
   // ---- Open RFPs / RFQs / RFIs on the web (paid web search) ----
   {
@@ -669,39 +592,18 @@ const SEARCHES = [
   },
   // Official public-tender feeds (UK Contracts Finder, EU TED) were removed on
   // 2026-12-01: public-sector buyers are not Amzur leads (lib/publicSector.js).
-  // Regional job posts (paid web search): roles that signal Amzur services in
-  // European and UAE cities. The job's own location must be in that region.
+  // Europe: companies hiring several IT roles (Extended Team covers USA and
+  // Europe; IT Staffing is USA only, so the UAE job searches were removed).
   {
-    query: 'site:greenhouse.io OR site:lever.co (London OR Dublin OR Berlin OR Amsterdam) Cloud OR DevOps OR NetSuite OR SAP engineer',
-    lob: 'auto',
+    query: 'site:greenhouse.io OR site:lever.co (London OR Dublin OR Berlin OR Amsterdam) ("Software Engineer" OR "Data Engineer" OR "DevOps Engineer" OR "Cloud Engineer")',
+    lob: 'Extended',
+    service: 'Extended Team',
     requireRegion: 'Europe',
     allowUnknownRegion: true,
     requireTechRole: true,
-    intent: 'Hiring for technology in Europe',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co (London OR Dublin OR Berlin OR Amsterdam) software OR automation OR data engineer',
-    lob: 'auto',
-    requireRegion: 'Europe',
-    allowUnknownRegion: true,
-    requireTechRole: true,
-    intent: 'Hiring for technology in Europe',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co (Dubai OR "Abu Dhabi" OR UAE) "NetSuite" OR "SAP" OR "Cloud Engineer" OR "DevOps Engineer" OR "ERP"',
-    lob: 'auto',
-    requireRegion: 'UAE',
-    allowUnknownRegion: true,
-    requireTechRole: true,
-    intent: 'Hiring for technology in the UAE',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co (Dubai OR "Abu Dhabi" OR UAE) "Software Engineer" OR "Automation Engineer" OR "Data Engineer"',
-    lob: 'auto',
-    requireRegion: 'UAE',
-    allowUnknownRegion: true,
-    requireTechRole: true,
-    intent: 'Hiring for technology in the UAE',
+    intent: 'Company in Europe hiring several IT roles',
+    requireOpenItRoles: 3,
+    prefer: 'serper',
   },
   // Regional tender news searches (UAE, UK / Ireland, Kenya) were removed on
   // 2026-12-01: they mostly found government tenders, and public-sector buyers
@@ -1474,7 +1376,7 @@ export async function recheckJobPostings(limit = 25) {
     .filter((lead) => {
       const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
       if (!jobApiUrl(signals.tavilyUrl) || signals.jobOpen === false) return false;
-      if (!isRecent(signals.postedAt, archiveFor(lead.lob))) return false;
+      if (!isRecent(signals.postedAt, archiveFor(lead.lob, isHiringLead(lead)))) return false;
       const last = signals.jobCheckedAt ? new Date(signals.jobCheckedAt).getTime() : 0;
       return Date.now() - last > 12 * 3600000;
     })
@@ -1604,7 +1506,7 @@ export async function discoverFundedLeads(seenCompanies) {
     if (!funding) continue;
     const key = companyKey(funding.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
-    if (largeEnterpriseReason(funding.company) || publicSectorReason({ name: funding.company, title: item.title }) || defenseReason({ name: funding.company, title: item.title, publisher: item.publisher })) continue;
+    if (largeEnterpriseReason(funding.company) || publicSectorReason({ name: funding.company, title: item.title, publisher: item.publisher }) || defenseReason({ name: funding.company, title: item.title, publisher: item.publisher })) continue;
     if (!item.published_date || !isRecent(item.published_date, LEAD_MAX_AGE_DAYS)) continue;
     byCompany.set(key, { key, item, funding });
   }
@@ -1645,7 +1547,7 @@ export async function discoverFundedLeads(seenCompanies) {
         console.log(`   ⏭️  Skipped: ${name} (${tooLarge})`);
         continue;
       }
-      const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry });
+      const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website });
       if (publicBody) {
         console.log(`   ⏭️  Skipped: ${name} (${publicBody}: public sector)`);
         continue;
@@ -1814,7 +1716,7 @@ const TRIGGER_WHY = {
 async function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousCio = false }) {
   const tooLarge = largeEnterpriseReason(name, profile?.employees);
   if (tooLarge) return { skip: tooLarge };
-  const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, title });
+  const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, title });
   if (publicBody) return { skip: `${publicBody}: public sector` };
   if (isServicesFirm(profile?.linkedinIndustry)) return { skip: 'IT services / staffing firm: a competitor' };
   // IT and software companies are not leads (2026-12-03).
@@ -1936,7 +1838,7 @@ export async function discoverTriggerLeads(seenCompanies) {
     if (!event) continue;
     const key = companyKey(event.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || checkedBefore.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
-    if (largeEnterpriseReason(event.company) || publicSectorReason({ name: event.company, title: item.title }) || defenseReason({ name: event.company, title: item.title, publisher: item.publisher })) continue;
+    if (largeEnterpriseReason(event.company) || publicSectorReason({ name: event.company, title: item.title, publisher: item.publisher }) || defenseReason({ name: event.company, title: item.title, publisher: item.publisher })) continue;
     byCompany.set(key, { key, item, event });
   }
   // USA first (first-priority region), newest first within each edition.
@@ -2323,7 +2225,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       const texasLocation =
         search.texasPublicBodies && (isTexasCountyName(companyName) || isTexasDirBuyer({ name: companyName, title: result.title || '' })) ? 'Texas' : '';
       // Public-sector buyers are not leads (checked again with the company profile).
-      const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '', location: texasLocation });
+      const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '', publisher: result.publisher || null, location: texasLocation });
       if (publicByName) {
         console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector)`);
         continue;
@@ -2346,6 +2248,13 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           : search.lob === 'auto'
             ? inferLob(sourceText)
             : search.lob;
+      // A job posting is only an IT Staffing / Extended Team lead (2026-12-03),
+      // or a NetSuite hiring signal: a job whose title names NetSuite, under NetSuite ERP.
+      const netsuiteHire = isJobBoard(domain) && lob === 'ERP' && NETSUITE_TITLE.test(result.title || '');
+      if (isJobBoard(domain) && !HIRING_LOBS.has(lob) && !netsuiteHire) {
+        console.log(`   ⏭️  Skipped: ${companyName} (job posting filed as ${lob}: hiring, not a requirement)`);
+        continue;
+      }
       console.log(`   ➡️  ${companyName} (${lob}, ${industry}): ${intentSignal}`);
 
       const careerDomain =
@@ -2383,8 +2292,8 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // before spending a search credit on the company profile.
         // Up to the service's archive window: 20-30 day old finds go to the Older
         // leads tab; hiring leads (Extended Team, IT Staffing) stay longer.
-        if (!published || !isRecent(published.date, archiveFor(lob))) {
-          console.log(`   ⏭️  Skipped: ${companyName} (${published ? `posted ${published.date.slice(0, 10)}` : 'no posting date'}, older than ${archiveFor(lob)} days or unknown)`);
+        if (!published || !isRecent(published.date, archiveFor(lob, HIRING_LOBS.has(lob) || netsuiteHire))) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${published ? `posted ${published.date.slice(0, 10)}` : 'no posting date'}, older than ${archiveFor(lob, HIRING_LOBS.has(lob) || netsuiteHire)} days or unknown)`);
           return;
         }
         // Only genuine open requirements: vendor not yet chosen. Unclear ones
@@ -2405,6 +2314,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           !fromTender &&
           isRequirementItem &&
           (vendorCheck?.status === 'open' || /\b(rfps?|rfqs?|rfis?|tenders?|request for (proposals?|quotations?|information|qualifications)|solicitations?|bids?)\b/i.test(`${result.title || ''} ${search.intent || ''}`));
+        // NetSuite hiring signal: role, service, existing user or adopting, skills, NetSuite roles open.
+        const netsuiteHiring = netsuiteHire
+          ? await analyseNetSuiteJob({
+              company: companyName,
+              title: result.title || '',
+              text: [requirement?.headline, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])])), result.content].filter(Boolean).join('\n'),
+              openRoles: itOpen,
+            }).catch(() => null)
+          : null;
         const rfpDeadline = isRfp
           ? await findRfpDeadline({ url: result.url, title: result.title, text: result.content, postedAt: published ? published.date : null }).catch(() => null)
           : null;
@@ -2425,7 +2343,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;
         }
-        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, location: texasLocation });
+        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation });
         if (publicByProfile) {
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector)`);
           return;
@@ -2438,6 +2356,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         }
         // IT and software companies are not leads (2026-12-03).
         const companyInfo = await withAiIndustry(companyName, profile, result.title || '');
+        // The AI's answer can name a public body ("Other industry: government").
+        const publicByAi = publicSectorReason({ name: companyName, aiIndustry: companyInfo?.aiIndustry, location: texasLocation });
+        if (publicByAi) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${publicByAi}: public sector)`);
+          return;
+        }
         const defenseCompany = companyDefenseReason(companyName, companyInfo, result.title || '', result.publisher || null);
         if (defenseCompany) {
           console.log(`   ⏭️  Skipped: ${companyName} (${defenseCompany})`);
@@ -2451,8 +2375,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${techCompany})`);
           return;
         }
-        // IT Staffing: the buyer must need IT people.
-        if (search.lob === 'Staffing') {
+        // IT Staffing / Extended Team: the job must be an IT role (a NetSuite
+        // hiring signal is any NetSuite job, e.g. a NetSuite Financial Analyst).
+        if ((search.lob === 'Staffing' || isJobBoard(domain)) && !netsuiteHire) {
           const jobText = [requirement?.summary, ...((requirement?.sections || []).flatMap((s) => s.bullets || [])), result.content].filter(Boolean).join(' ');
           if (!isItRole(result.title, jobText)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
@@ -2549,6 +2474,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
               ...(rfpDeadline ? { rfp: { ...rfpDeadline, deadlineCheckedAt: new Date().toISOString() } } : {}),
               tavilyUrl: result.url,
               ...(itOpen ? { openItRoles: { ...itOpen, checkedAt: new Date().toISOString() } } : {}),
+              ...(netsuiteHiring ? { netsuiteHiring } : {}),
               postedAt: published ? published.date : null,
               postedAtSource: published ? published.method : null,
               postedAtChecked: true,
