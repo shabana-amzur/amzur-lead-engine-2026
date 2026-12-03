@@ -10,6 +10,8 @@ const { PrismaClient } = require('@prisma/client');
 const { jobBoardOf } = require(path.join(__dirname, '..', 'src', 'lib', 'jobBoard.js'));
 const { isItRole } = require(path.join(__dirname, '..', 'src', 'lib', 'staffing.js'));
 const { HIRING_LOBS } = require(path.join(__dirname, '..', 'src', 'lib', 'searchValidation.js'));
+// NetSuite jobs are NetSuite ERP leads (scripts/backfill-netsuite-hiring.js).
+const { NETSUITE_TITLE } = require(path.join(__dirname, '..', 'src', 'lib', 'netsuiteHiring.js'));
 
 const save = process.argv.includes('--save');
 const prisma = new PrismaClient();
@@ -32,6 +34,7 @@ async function main() {
     const s = lead.signals || {};
     if (!jobBoardOf(s.tavilyUrl) || s.addedManually || s.leadType === 'inbound_form' || HIRING_LOBS.has(lead.lob)) continue;
     const title = jobTitle(lead);
+    if (NETSUITE_TITLE.test(title)) continue;
     // Judged on the job title alone: an ERP-heavy job text doesn't make a planner an IT role.
     if (isItRole(title)) refile.push({ lead, title, lob: (s.openItRoles?.itRoles || 0) >= 3 ? 'Extended' : 'Staffing' });
     else remove.push({ lead, title });

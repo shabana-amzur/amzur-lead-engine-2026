@@ -141,15 +141,6 @@ const AMZUR_CAPABILITIES: Theme[] = [
     question: 'Which systems need to talk to each other, and which integrations break most often?',
   },
   {
-    id: 'security',
-    short: 'cybersecurity',
-    label: 'Cybersecurity',
-    pattern: /\b(cyber ?security|security (assessment|operations|monitoring)|soc\b|siem|penetration test\w*|vulnerability|zero trust|iam|identity and access)\b/i,
-    capability: 'Security assessments, cloud security hardening and secure-by-design engineering practices.',
-    service: 'Solution Engineering',
-    question: 'Is this driven by an audit or compliance deadline, and which frameworks apply?',
-  },
-  {
     id: 'managed',
     short: 'managed IT support',
     label: 'Managed IT services / service desk',
@@ -186,6 +177,20 @@ const AMZUR_CAPABILITIES: Theme[] = [
     question: 'Which open roles can Amzur fill first, how many people, and is it permanent, contract or contract-to-hire?',
   },
 ];
+
+// Cybersecurity was removed (2026-12-03): Amzur no longer offers it.
+
+// Hiring leads: the service supplies people, not a project.
+const HIRING_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);
+// NetSuite / ERP themes belong to the ERP line only: a NetSuite job is an ERP
+// lead, and other IT jobs never get NetSuite rows (decided 2026-12-03).
+const ERP_THEMES = new Set(['netsuite', 'erp']);
+const ERP_JOB_THEMES = new Set(['netsuite', 'erp', 'integration']);
+const HIRING_CAPABILITY: Record<string, (skill: string) => string> = {
+  Staffing: (skill) => `IT Staffing: vetted professionals with ${skill} experience, submitted against this role (permanent, contract or contract-to-hire).`,
+  Extended: (skill) => `Extended Team: a dedicated pod with ${skill} skills that works as part of their team, scaling up or down as needed.`,
+  Offshore: (skill) => `Offshore Extended Team: a dedicated ${skill} team in Amzur's offshore delivery centre with time-zone overlap.`,
+};
 
 // ---------------------------------------------------------------- context ---
 
@@ -313,7 +318,7 @@ function signalKind(lead: any): SignalKind {
 
 function roleFromJob(lead: any): string | null {
   const headline = clean(lead.signals?.requirement?.headline || '');
-  if (headline) return headline.replace(/\s*[-–|(].*$/, '').trim() || headline;
+  if (headline) return headline.replace(/\s*[-–|(].*$/, '').replace(/[\s,;:]+$/, '').trim() || headline;
   const match = (lead.intentSignal || '').match(/^Hiring (.+)$/i);
   return match ? match[1] : null;
 }
@@ -393,12 +398,17 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
     };
   })
     .filter((entry) => entry.score > 0)
+    // Job postings: NetSuite jobs (ERP) show only NetSuite / ERP / integration;
+    // other IT jobs never show NetSuite or ERP.
+    .filter(({ theme }) => (kind !== 'job' ? true : lead.lob === 'ERP' ? ERP_JOB_THEMES.has(theme.id) : !ERP_THEMES.has(theme.id)))
     .sort((a, b) => b.score - a.score || a.order - b.order)
     .slice(0, 5);
+  const hiringLob = HIRING_LOBS.has(lead.lob);
   const rows: FitRow[] = themes.map(({ theme, quote }) => ({
     need: theme.label,
     evidence: quote ? clip(quote) : null,
-    amzur: theme.capability,
+    // A hiring lead is served by its own line (people), whatever the skill.
+    amzur: hiringLob && HIRING_CAPABILITY[lead.lob] ? HIRING_CAPABILITY[lead.lob](theme.short || theme.label) : theme.capability,
   }));
   if (!rows.length) {
     rows.push({
@@ -408,10 +418,15 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
     });
   }
   const themeLabels = themes.map((t) => t.theme.short || t.theme.label);
-  // The service the source actually asks for: the lead's own service line,
-  // unless nothing in the source supports it (e.g. a SCADA tender filed under Cloud).
+  // The lead's own service line, so the fit always matches the LOB badge and
+  // the recommended service. When the source points elsewhere, the fit level
+  // says so (below) instead of quietly naming another service.
   const leadService: string = lead.recommendedService || lobLabel(lead.lob);
-  const service = themes.length && !themes.some((t) => t.theme.service === leadService) ? themes[0].theme.service : leadService;
+  const service = leadService;
+  const pointsElsewhere =
+    !hiringLob && kind !== 'inbound' && themes.length > 0 && !themes.some((t) => t.theme.service === leadService) ? themes[0].theme.service : null;
+  const netsuiteHiring = s.netsuiteHiring || null;
+  const openItRoles: number = s.openItRoles?.itRoles || 0;
   const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
   const possessive = (name: string) => (/s$/i.test(name) ? `${name}’` : `${name}’s`);
   const quoted = (text: string, max: number) => `“${clip(text, max).replace(/[.。]+$/, '')}”`;
@@ -437,7 +452,13 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
         ? `${enquiryIssue}. Check it before spending time on a reply.`
         : `They came to Amzur first, so speed matters most: reply within a few hours, before they contact other providers.`
       : kind === 'job'
-      ? `A hire means capacity they don’t have yet. Amzur can supply that capacity faster than recruiting, as ${article(service)} ${service} team rather than one person.`
+      ? netsuiteHiring
+        ? `A NetSuite hire is a potential need, not a confirmed buyer. Amzur can cover the work through its ${netsuiteHiring.service || service} service while they recruit, or take it on as a managed service.`
+        : lead.lob === 'Staffing'
+          ? `Amzur’s IT Staffing can submit vetted candidates for this role quickly, on a permanent, contract or contract-to-hire basis.`
+          : hiringLob
+            ? `${openItRoles >= 2 ? `With ${openItRoles} IT roles open, ` : ''}Amzur can provide ${article(service)} ${service} that works as part of their team and covers several of these roles at once.`
+            : `A hire means capacity they don’t have yet. Amzur can supply that capacity faster than recruiting, as ${article(service)} ${service} team rather than one person.`
       : kind === 'rfp'
         ? `The scope matches Amzur’s ${service} offering${themeLabels.length ? ` (${themeLabels.slice(0, 3).join(', ')})` : ''}, and an open call means the vendor isn’t chosen yet.`
         : kind === 'linkedin'
@@ -459,8 +480,10 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
   if (postedDays !== null && postedDays <= 10) { points += 1; reasons.push(`Fresh: posted ${postedDays === 0 ? 'today' : `${postedDays} day${postedDays === 1 ? '' : 's'} ago`}`); }
   if (isPriorityIndustry(industry)) reasons.push(`${industry === 'Retail & Consumer' ? 'Retail' : industry} is a priority industry for Amzur`);
   if (review) { points -= 2; reasons.push('Vendor status unclear: needs confirming'); }
+  if (pointsElsewhere) { points -= 1; reasons.push(`The source points more to ${pointsElsewhere} than ${leadService}: confirm the service line`); }
+  if (netsuiteHiring) reasons.push('NetSuite hiring signal: a potential opportunity, not a confirmed requirement');
   const icp = lead.icp;
-  if (icp?.status === 'match') { points += 1; reasons.push('Matches ICP ($10M–$200M revenue, established business)'); }
+  if (icp?.status === 'match') { points += 1; reasons.push(`Matches ICP (${icp.sizeBand || '$10M–$200M revenue'}, established business)`); }
   else if (icp) { points -= 1; reasons.push('ICP not verified yet'); }
   if (options.possibleVendor) { points -= 2; reasons.push('Source reads like a vendor, not a buyer'); }
   const level: Brief['fit']['level'] = points >= 4 ? 'Strong fit' : points >= 2 ? 'Good fit' : 'Needs qualification';
@@ -560,16 +583,30 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
     );
   } else if (kind === 'job') {
     steps.push(
-      {
-        title: 'Reach the technology leader, not HR',
-        detail: `Contact the CTO or VP of Technology who owns the team${s.requirement?.facts?.find((f: any) => f.label === 'Team') ? ` (${s.requirement.facts.find((f: any) => f.label === 'Team').value})` : ''} about the${role ? ` ${role}` : ''} opening.`,
-        when: 'This week',
-      },
-      {
-        title: 'Offer capacity now',
-        detail: `Propose 1–3 Amzur engineers with ${topThemes} experience, profiles shared within days, as a bridge or alternative to the hire.`,
-        when: 'First call',
-      },
+      netsuiteHiring
+        ? {
+            title: 'Reach the NetSuite owner, not HR',
+            detail: `Contact the CFO, Controller or business-systems lead who owns NetSuite about the${role ? ` ${role}` : ''} opening.`,
+            when: 'This week',
+          }
+        : {
+            title: 'Reach the technology leader, not HR',
+            detail: `Contact the CTO or VP of Technology who owns the team${s.requirement?.facts?.find((f: any) => f.label === 'Team') ? ` (${s.requirement.facts.find((f: any) => f.label === 'Team').value})` : ''} about the${role ? ` ${role}` : ''} opening.`,
+            when: 'This week',
+          },
+      lead.lob === 'Staffing'
+        ? {
+            title: 'Submit candidates',
+            detail: `Share 2–3 vetted candidates with ${topThemes} experience within days, for permanent, contract or contract-to-hire.`,
+            when: 'First call',
+          }
+        : {
+            title: 'Offer capacity now',
+            detail: netsuiteHiring
+              ? `Offer ${netsuiteHiring.service || service} from Amzur's NetSuite team as a bridge or alternative to the hire.`
+              : `Propose 1–3 Amzur engineers with ${topThemes} experience, profiles shared within days, as a bridge or alternative to the hire.`,
+            when: 'First call',
+          },
       {
         title: 'Start small, then expand',
         detail: 'Run a 4–6 week pilot on one backlog item, then move to a dedicated pod or managed service if it works.',

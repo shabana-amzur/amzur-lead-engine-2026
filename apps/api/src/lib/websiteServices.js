@@ -10,8 +10,11 @@
 const WEBSITE_SERVICES = [
   // Software Solutions
   { name: 'MVP Development', group: 'Software Solutions', lob: 'Application Development', pattern: /\b(mvps?|minimum viable product|first version of (our|the) (app|product|platform)|vibe[- ]cod\w*|(prototype|poc|proof of concept) (to|into) (production|a real product)|(built|made|prototyped) (it |this |our app )?(with|in|on|using) (lovable|bolt|replit|cursor|v0)|production[- ]ready (version|app|mvp))\b/i },
+  // amzur.com/software-solutions/software-product-development-engineering/:
+  // architecture, stack selection, development, QA, CI/CD, deployment, support.
+  { name: 'Software Product Development & Engineering', group: 'Software Solutions', lob: 'Application Development', pattern: /\b(software product development|product development (and|&) engineering|software product engineering|end-to-end (software )?product development|product development (company|services|outsourcing)|(tech(nology)?|technical) stack selection|product architecture|scalable (software )?(architecture|platform)|enterprise software (product|platform|development)|software (platform|product) (build|development))\b/i },
   { name: 'Digital Product Engineering', group: 'Software Solutions', lob: 'Application Development', pattern: /\b(product engineering|digital product|saas (product|platform)|build (our|a|the) (product|platform)|product development (team|partner)|enterprise[- ]ready|enterprise readiness|security questionnaires?|multi[- ]tenant|inherited (a |the )?codebase|take over (our|the|a) codebase|re-?architect\w* (our|the) (product|platform)|product (roadmap|backlog|management) (partner|team)|build[- ]operate[- ]transfer|build\w* (an? |our |the )?iot (platform|app|solution)|iot (platform|app|solution) development|connected devices?)\b/i },
-  { name: 'Custom Software Development', group: 'Software Solutions', lob: 'Application Development', pattern: /\b(custom software|bespoke software|custom[- ]built|software development (company|partner|agency|firm|services)|manual workarounds|replace (our )?spreadsheets with (an? )?(app|system|tool|portal)|internal (portal|tool)s?)\b/i },
+  { name: 'Custom Software Development', group: 'Software Solutions', lob: 'Application Development', pattern: /\b(custom software|bespoke software|custom[- ]built|custom [\w-]+ (dev|development) (company|firm|partner|agency|shop)|software development (company|partner|agency|firm|services)|manual workarounds|replace (our )?spreadsheets with (an? )?(app|system|tool|portal)|internal (portal|tool)s?)\b/i },
   { name: 'Application Development', group: 'Software Solutions', lob: 'Application Development', pattern: /\b(mobile apps?|web apps?|applications?|app development|ios|android|full[- ]?stack|software engineers?|developers?)\b/i },
   { name: 'Legacy Application Modernization', group: 'Software Solutions', lob: 'Legacy Modernization', pattern: /\b(legacy|moderni[sz]\w*|mainframe|cobol|vb6|visual basic|re-?platform\w*|rewrite|system replacement|as\/?400|iseries|powerbuilder|oracle forms|foxpro|classic asp|silverlight|angularjs|\.net framework|java ee|j2ee|client[- ]server|monolith\w*)\b/i },
   // Cloud
@@ -77,4 +80,44 @@ function websiteServiceOf(lead) {
   return found ? { name: found.name, group: found.group } : null;
 }
 
-module.exports = { WEBSITE_SERVICES, websiteServiceOf };
+// Secondary services (decided 2026-12-03): other amzur.com services the same
+// need also calls for ("rebuild our old order system and connect it to
+// NetSuite": Legacy Application Modernization, also NetSuite Integration).
+// Not for job postings or hiring leads (NetSuite and IT hiring stay apart),
+// never the catch-all services, and a service from another line only when the
+// text names that line's own subject, so a passing "integration" or
+// "monitoring" doesn't add NetSuite or managed services.
+const CATCH_ALL = new Set(['Application Development', 'NetSuite Consulting']);
+const LINE_CONTEXT = {
+  ERP: /\b(netsuite|erp|suite(script|app|cloud)|quickbooks|sage|tally|xero|accounting system|finance system)\b/i,
+  Cloud: /\b(cloud|aws|azure|gcp|google cloud|managed (it|services?|infrastructure)|msp|help ?desk|service desk|qa|quality assurance|software testing|test automation)\b/i,
+  AI: /\b(ai|artificial intelligence|machine learning|ml|llms?|gen ?ai|generative|computer vision|chatbots?|agentic)\b/i,
+  'Legacy Modernization': /\b(legacy|mainframe|cobol|vb6|visual basic|as\/?400|iseries|monolith\w*|outdated|end[- ]of[- ](life|support)|old (system|application|platform)|rewrite|re-?architect\w*)\b/i,
+  'Application Development': /\b(mvp|minimum viable product|software|app|application|portal|platform|product)\b/i,
+};
+const HIRING_LINES = new Set(['Staffing', 'Extended', 'Offshore']);
+const MAX_SECONDARY = 2;
+
+/**
+ * Other services the need calls for, besides its main one.
+ * @returns {{ name: string, group: string }[]}
+ */
+function secondaryServicesOf(lead) {
+  const s = (lead && lead.signals) || {};
+  const req = s.requirement || {};
+  if (!lead || !lead.lob || HIRING_LINES.has(lead.lob)) return [];
+  if (req.kind === 'job' || /greenhouse\.io|lever\.co|ashbyhq\.com|\/\/jobs\./i.test(s.tavilyUrl || '') || s.netsuiteHiring) return [];
+  const text = needText(lead);
+  if (!text) return [];
+  const primary = websiteServiceOf(lead);
+  const found = [];
+  for (const service of WEBSITE_SERVICES) {
+    if (found.length >= MAX_SECONDARY) break;
+    if (CATCH_ALL.has(service.name) || (primary && primary.name === service.name)) continue;
+    if (service.lob !== lead.lob && !(LINE_CONTEXT[service.lob] && LINE_CONTEXT[service.lob].test(text))) continue;
+    if (service.pattern.test(text) && !found.some((f) => f.name === service.name)) found.push({ name: service.name, group: service.group });
+  }
+  return found;
+}
+
+module.exports = { WEBSITE_SERVICES, websiteServiceOf, secondaryServicesOf };

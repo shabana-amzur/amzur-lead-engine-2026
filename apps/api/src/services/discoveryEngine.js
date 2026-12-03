@@ -24,6 +24,7 @@ import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
+import { LOB_SERVICES } from '../config/lobServices';
 import { NETSUITE_TITLE, analyseNetSuiteJob } from '../lib/netsuiteHiring';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
@@ -287,6 +288,41 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("build our MVP" OR "MVP development" OR "build an MVP" OR "product engineering partner" OR "development partner for our SaaS")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for MVP / product engineering',
+    dailyOnly: true,
+  },
+  // Software Solutions phrases from amzur.com/software-solutions/ not covered
+  // above (added 2026-12-03): software product development, MVP, custom
+  // business applications and application modernization. Once a day.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "seeking" OR "need" OR "can anyone recommend") ("software product development" OR "product development company" OR "product development outsourcing" OR "SaaS product development" OR "managed product team" OR "product engineering services")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Asked on LinkedIn for software product development',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "need" OR "seeking" OR "can anyone recommend") ("SaaS MVP" OR "build the first version" OR "prototype to production" OR "proof of concept to production" OR "production-ready MVP" OR "MVP development company")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Asked on LinkedIn for MVP development',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "need" OR "seeking" OR "can anyone recommend") ("customer portal development" OR "partner portal development" OR "custom business application" OR "internal business application" OR "custom workflow application" OR "API development company")' + LINKEDIN_EXCLUDE,
+    lob: 'Application Development',
+    intent: 'Asked on LinkedIn for a custom business application',
+    dailyOnly: true,
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "planning" OR "seeking" OR "need help" OR "can anyone recommend") ("monolith to microservices" OR "legacy code refactoring" OR "application reengineering" OR "re-architect our" OR "rewrite our legacy" OR "legacy application modernization")' + LINKEDIN_EXCLUDE,
+    lob: 'Legacy Modernization',
+    intent: 'Asked on LinkedIn for application modernization',
     dailyOnly: true,
   },
   {
@@ -611,18 +647,7 @@ const SEARCHES = [
 ];
 
 // Amzur service recommended for each line of business.
-const LOB_SERVICES = {
-  Cloud: 'Cloud & Managed Services',
-  ERP: 'NetSuite & ERP Services',
-  Solution: 'Solution Engineering',
-  'Application Development': 'Application Development',
-  'Legacy Modernization': 'Legacy Modernization',
-  'Process Automation': 'Process Automation',
-  Offshore: 'Offshore Extended Team',
-  Extended: 'Extended Team',
-  Staffing: 'IT Staffing',
-  AI: 'AI Services',
-};
+// (src/config/lobServices.js; the API derives it from the LOB on every read.)
 
 // Line of business from a need's words: src/lib/lineOfBusiness.js (shared with tests).
 
@@ -1096,7 +1121,9 @@ async function saveLinkedInLead(search, result, seenCompanies) {
         requirement: requirementFromPost(post),
         lob,
         industry,
-        intent: search.intent,
+        // The search's wording only when the post stayed in the search's line
+        // (a CRM search found a custom EMR ask: "Asked on LinkedIn for Application Development").
+        intent: lob === search.lob ? search.intent : `Asked on LinkedIn for ${LOB_SERVICES[lob] || lob}`,
         score,
         source: `${search.query} (${result.provider || 'web search'} · LinkedIn)`,
         postedAt,
@@ -2242,15 +2269,18 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         continue;
       }
       seenCompanies.add(key);
-      const lob =
-        search.teamFromOpenItRoles && itOpen && itOpen.itRoles >= search.teamFromOpenItRoles
+      // A job whose title names NetSuite is a NetSuite hiring signal under
+      // NetSuite ERP, whichever search found it (contract roles too); no other
+      // job is ever an ERP lead (decided 2026-12-03).
+      const netsuiteHire = isJobBoard(domain) && NETSUITE_TITLE.test(result.title || '');
+      const lob = netsuiteHire
+        ? 'ERP'
+        : search.teamFromOpenItRoles && itOpen && itOpen.itRoles >= search.teamFromOpenItRoles
           ? 'Extended'
           : search.lob === 'auto'
             ? inferLob(sourceText)
             : search.lob;
-      // A job posting is only an IT Staffing / Extended Team lead (2026-12-03),
-      // or a NetSuite hiring signal: a job whose title names NetSuite, under NetSuite ERP.
-      const netsuiteHire = isJobBoard(domain) && lob === 'ERP' && NETSUITE_TITLE.test(result.title || '');
+      // Every other job posting is only an IT Staffing / Extended Team lead (2026-12-03).
       if (isJobBoard(domain) && !HIRING_LOBS.has(lob) && !netsuiteHire) {
         console.log(`   ⏭️  Skipped: ${companyName} (job posting filed as ${lob}: hiring, not a requirement)`);
         continue;
@@ -2369,7 +2399,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         }
         const techCompany = techCompanyReason({
           industry,
-          signals: { company: companyInfo, requirement, searchContext: `${result.title || ''} ${result.content || ''}` },
+          signals: { company: companyInfo, requirement, sourceTitle: result.title || '', tavilyUrl: result.url, searchContext: `${result.title || ''} ${result.content || ''}` },
         });
         if (techCompany) {
           console.log(`   ⏭️  Skipped: ${companyName} (${techCompany})`);
@@ -2447,7 +2477,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             hq: profile?.headquarters || geo.location || null,
             lob,
             intentSignal,
-            recommendedService: search.service || LOB_SERVICES[lob],
+            recommendedService: LOB_SERVICES[lob] || search.service,
             leadScore: score,
             source: `${query} (${{ news: 'Google News', 'contracts-finder': 'Contracts Finder', ted: 'TED' }[result.provider] || result.provider || 'web search'})`,
             outreachEmail: website ? `contact@${website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')}` : null,

@@ -549,6 +549,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
                     <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
                   )}
+                  {(lead.secondaryServices || []).length > 0 && (
+                    <span className="text-gray-500" title="Other Amzur services the same need calls for">
+                      {' '}· also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
+                    </span>
+                  )}
                 </span>
                 {sourceUrl && (
                   <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800">
@@ -708,7 +713,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </div>
                 <dl className="space-y-3 text-sm">
                   {[
-                    ['Size', '$10M–$200M revenue', lead.icp.checks?.size],
+                    ['Size', lead.icp.sizeBand || '$10M–$200M revenue', lead.icp.checks?.size],
                     ['Maturity', 'Established, existing systems', lead.icp.checks?.maturity],
                     ['Role', 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
                   ].map(([label, target, check]: any) => (

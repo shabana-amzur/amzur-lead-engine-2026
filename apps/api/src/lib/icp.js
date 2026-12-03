@@ -177,7 +177,29 @@ const LARGE_PUBLIC_BODY =
 const PUBLIC_BODY =
   /\b(city of|county|municipal\w*|municipality|council|borough|state of|province|public works|pwd|nagar (palika|nigam)|panchayat|authority|commission|agency|school district|university|college|government|govt|port of|transit)\b/i;
 
-const money = (value) => (value >= 1e9 ? `$${(value / 1e9).toFixed(1)}B` : `$${Math.round(value / 1e6)}M`);
+// LinkedIn asks (user, 2026-12-03): no revenue band, from $1M up; this applies
+// to LinkedIn search leads only. Headcount stands in when revenue is unknown.
+const LINKEDIN_MIN_REVENUE = 1e6;
+const LINKEDIN_MIN_EMPLOYEES = 10;
+const LINKEDIN_TOO_FEW_EMPLOYEES = 5;
+const LINKEDIN_BAND = '$1M+ revenue (LinkedIn asks)';
+function linkedInSize(revenue, employees) {
+  if (typeof revenue === 'number' && revenue > 0) {
+    return revenue >= LINKEDIN_MIN_REVENUE
+      ? { status: 'match', reason: `Revenue ${money(revenue)}: LinkedIn asks qualify from $1M, with no upper limit` }
+      : { status: 'outside', reason: `Revenue ${money(revenue)} is below $1M` };
+  }
+  if (typeof employees === 'number' && employees > 0) {
+    const count = employees.toLocaleString('en-US');
+    if (employees >= LINKEDIN_MIN_EMPLOYEES) return { status: 'match', reason: `${count} employees: likely $1M+ revenue (LinkedIn asks have no upper limit)` };
+    if (employees < LINKEDIN_TOO_FEW_EMPLOYEES) return { status: 'outside', reason: `${count} employees: likely under $1M revenue` };
+    return { status: 'unknown', reason: `${count} employees: confirm revenue is $1M or more` };
+  }
+  return { status: 'unknown', reason: 'Company not identified yet, so size is unknown' };
+}
+
+const money = (value) =>
+  value >= 1e9 ? `$${(value / 1e9).toFixed(1)}B` : value >= 1e6 ? `$${Math.round(value / 1e6)}M` : `$${Math.round(value / 1e3)}K`;
 
 /**
  * @param {object} lead A lead row (companyName, employees, revenue, industry, signals).
@@ -204,7 +226,8 @@ function checkIcp(lead) {
   const tooLarge = largeEnterpriseReason(name);
   // Texas public bodies buy through Amzur's Texas DIR contracts, whatever their size.
   const texasDir = publicSector && isTexasDirBuyer({ name, title: signals.sourceTitle || '', location: `${signals.location || ''} ${lead.hq || ''}` });
-  if (tooLarge) size = { status: 'outside', reason: `Large enterprise, well above ${money(rules.maxRevenue)} revenue` };
+  if (linkedIn) size = linkedInSize(revenue, employees);
+  else if (tooLarge) size = { status: 'outside', reason: `Large enterprise, well above ${money(rules.maxRevenue)} revenue` };
   else if (texasDir) size = { status: 'match', reason: `Texas public body: can buy from Amzur directly through its Texas DIR contracts (${DIR_CONTRACTS})` };
   else if (LARGE_PUBLIC_BODY.test(name)) size = { status: 'outside', reason: 'National / federal public body, far larger than the ICP' };
   else if (typeof revenue === 'number' && revenue > 0) {
@@ -226,8 +249,7 @@ function checkIcp(lead) {
     else if (rules.allowEmployeesUpTo && employees > rules.maxEmployees && employees <= rules.allowEmployeesUpTo)
       size = { status: 'match', reason: `${count} employees: above the ${people} core band but within ${rules.allowEmployeesUpTo.toLocaleString('en-US')}${forService}` };
     else size = { status: 'unknown', reason: `${count} employees: borderline for ${band}, so confirm revenue` };
-  } else if (linkedIn) size = { status: 'unknown', reason: 'Company not identified yet, so size is unknown' };
-  else if (signals.leadType === 'inbound_form' && !signals.inbound?.businessEmail && !signals.inbound?.company)
+  } else if (signals.leadType === 'inbound_form' && !signals.inbound?.businessEmail && !signals.inbound?.company)
     size = { status: 'unknown', reason: 'Used a personal email address, so the company isn’t known yet' };
   else if (publicSector) size = { status: 'unknown', reason: 'Public body: revenue doesn’t apply, so check budget and contract size' };
   else size = { status: 'unknown', reason: `Revenue and headcount not found, so confirm ${band} revenue${forService}` };
@@ -292,7 +314,9 @@ function checkIcp(lead) {
       : status === 'match'
         ? 'Matches the ICP'
         : values.filter((c) => c.status === 'unknown').map((c) => c.reason).join(' · ');
-  return { status, checks, summary };
+  // The size band that applied, for the lead page ("$10M–$100M revenue").
+  const sizeBand = linkedIn ? LINKEDIN_BAND : `${band} revenue${forService}`;
+  return { status, checks, summary, sizeBand };
 }
 
 module.exports = { checkIcp, icpRules, ICP, ICP_ROLE, ROLES_TEXT, PUBLIC_BODY, LARGE_PUBLIC_BODY };

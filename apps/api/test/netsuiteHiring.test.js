@@ -66,3 +66,33 @@ test('job title without the company or location', () => {
   assert.equal(cleanJobTitle('Cologix - NetSuite Developer', 'Cologix'), 'NetSuite Developer');
   assert.equal(cleanJobTitle('Netsuite Systems Manager | EST United States | Remote', 'Grafana Labs'), 'Netsuite Systems Manager');
 });
+
+test('recommended service follows the LOB; custom-software asks map to Custom Software Development', () => {
+  const { LOB_SERVICES } = require('../src/config/lobServices');
+  assert.equal(LOB_SERVICES.ERP, 'NetSuite & ERP Services');
+  assert.equal(LOB_SERVICES.Staffing, 'IT Staffing');
+  assert.equal(LOB_SERVICES.Extended, 'Extended Team');
+  const ask = { lob: 'Application Development', signals: { sourceTitle: 'Looking for Recommendations for a custom EMR dev company' } };
+  assert.equal(websiteServiceOf(ask).name, 'Custom Software Development');
+});
+
+test('Software Solutions: the five amzur.com categories', () => {
+  const name = (t) => websiteServiceOf({ lob: 'Application Development', signals: { sourceTitle: t } })?.name;
+  assert.equal(name('Need an MVP built for our startup'), 'MVP Development');
+  assert.equal(name('Looking for a software product development company'), 'Software Product Development & Engineering');
+  assert.equal(name('Looking for a product engineering partner for our SaaS platform'), 'Digital Product Engineering');
+  assert.equal(name('Looking for a custom software development partner'), 'Custom Software Development');
+  assert.equal(websiteServiceOf({ lob: 'Legacy Modernization', signals: { sourceTitle: 'Planning to move our monolith to microservices, legacy code refactoring' } })?.name, 'Legacy Application Modernization');
+});
+
+test('secondary services: only with evidence, never on job postings', () => {
+  const { secondaryServicesOf } = require('../src/lib/websiteServices');
+  const names = (lead) => secondaryServicesOf(lead).map((s) => s.name);
+  // Rebuild an old system and connect it to NetSuite: Legacy main, NetSuite Integration as well.
+  assert.deepEqual(names({ lob: 'Legacy Modernization', signals: { linkedinPost: { text: 'Looking for a partner to rewrite our legacy order system and integrate it with NetSuite.' } } }), ['NetSuite Integration']);
+  // A passing "integrate" without NetSuite / ERP adds nothing from ERP.
+  assert.deepEqual(names({ lob: 'Application Development', signals: { linkedinPost: { text: 'Looking for a custom EMR dev company that can integrate with labs and pharmacies.' } } }), []);
+  // Job postings and hiring leads: none.
+  assert.deepEqual(names({ lob: 'ERP', signals: { tavilyUrl: 'https://jobs.lever.co/acme/1', sourceTitle: 'NetSuite Developer, data migration and AWS integrations' } }), []);
+  assert.deepEqual(names({ lob: 'Extended', signals: { sourceTitle: 'Building our MVP on AWS' } }), []);
+});

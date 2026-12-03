@@ -1,15 +1,14 @@
 // NetSuite hiring signals (lib/netsuiteHiring.js, decided 2026-12-03) for job
 // leads saved before them: a job whose title names NetSuite / SuiteScript /
 // SuiteCloud moves to NetSuite ERP with its NetSuite profile (role, service,
-// existing user or adopting, skills, NetSuite roles open). Contract roles stay
-// IT Staffing. Reads the careers page (free) and asks the AI (gpt-4o-mini).
+// existing user or adopting, skills, NetSuite roles open), contract roles
+// too: NetSuite roles are only ever NetSuite ERP leads (2026-12-03). Reads the careers page (free) and asks the AI (gpt-4o-mini).
 // Lists the changes; --save stores them.
 require('dotenv').config();
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
 const lib = (name) => require(path.join(__dirname, '..', 'src', 'lib', name));
 const { jobBoardOf, openItRoles } = lib('jobBoard.js');
-const { isContractRole } = lib('staffing.js');
 const { NETSUITE_TITLE, analyseNetSuiteJob } = lib('netsuiteHiring.js');
 
 const save = process.argv.includes('--save');
@@ -24,7 +23,7 @@ async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, intentSignal: true, signals: true } });
   const found = leads.filter((lead) => {
     const s = lead.signals || {};
-    return jobBoardOf(s.tavilyUrl) && !s.addedManually && !s.netsuiteHiring && NETSUITE_TITLE.test(jobTitle(lead)) && !isContractRole(jobTitle(lead));
+    return jobBoardOf(s.tavilyUrl) && !s.addedManually && !s.netsuiteHiring && NETSUITE_TITLE.test(jobTitle(lead));
   });
   console.log(`${found.length} NetSuite job leads without a NetSuite profile`);
   for (const lead of found) {

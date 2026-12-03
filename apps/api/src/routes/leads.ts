@@ -23,7 +23,9 @@ const { scoreLead } = require('../lib/leadScore');
 // ICP check + explainable score, attached to every lead the API returns.
 // leadScore is replaced by the explainable score so the dashboard sorts by it.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { websiteServiceOf } = require('../lib/websiteServices');
+const { websiteServiceOf, secondaryServicesOf } = require('../lib/websiteServices');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { LOB_SERVICES } = require('../config/lobServices');
 
 function withChecks(lead: any) {
   const icp = checkIcp(lead);
@@ -37,7 +39,11 @@ function withChecks(lead: any) {
     return { ...lead, lob: null, recommendedService: null, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService: null, enquiry };
   }
   const websiteService = websiteServiceOf(lead);
-  return { ...lead, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, ...(enquiry ? { enquiry } : {}) };
+  // The recommended service always follows the LOB (refiled leads kept their old one).
+  const recommendedService = (lead.lob && LOB_SERVICES[lead.lob]) || lead.recommendedService;
+  // Other services the same need calls for ("also: NetSuite Integration").
+  const secondaryServices = secondaryServicesOf(lead);
+  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)

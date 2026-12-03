@@ -25,6 +25,24 @@ const INDUSTRY_COMPANIES = new Set([
   'Manufacturing', 'Distribution & Wholesale', 'Retail & Consumer',
 ]);
 
+// The exception (user, 2026-12-03): a software company that explicitly asks
+// for an MVP / product-engineering / development partner stays a lead when its
+// revenue is known to be over $10M. Funding news or hiring alone is not an ask.
+const BUILD_PARTNER_ASK =
+  /\b(looking for|seek(s|ing)?|need(s|ing)?|wants?|searching for|hir(e|es|ing)|engag(e|es|ing)|select(s|ing)?|recommend\w*|rfp|request for proposals?)\b[^.]{0,80}\b(mvp|minimum viable product|(product|software) (development|engineering) (partner|company|firm|agency|team|services)|development (partner|company|agency|firm|shop)|dev (partner|shop|agency|team)|engineering partner|technology partner|managed product team|outsourc\w+ (the )?(development|engineering))\b/i;
+const MIN_REVENUE_FOR_ASK = 10e6;
+
+/** Why a software company's lead is kept anyway (explicit build-partner ask, revenue over $10M), or null. */
+function buildPartnerAsk(lead, text) {
+  const s = (lead && lead.signals) || {};
+  // A job advert ("join our software engineering team") is not an ask.
+  if ((s.requirement && s.requirement.kind === 'job') || /greenhouse\.io|lever\.co|ashbyhq\.com|\/\/jobs\./i.test(s.tavilyUrl || '')) return null;
+  const revenue = Number(lead.revenue ?? (s.company && s.company.revenue)) || 0;
+  if (revenue <= MIN_REVENUE_FOR_ASK) return null;
+  const match = String(text || '').match(BUILD_PARTNER_ASK);
+  return match ? match[0] : null;
+}
+
 /**
  * Why the lead's company is an IT / software company, or null.
  * @param {{ industry?: string|null, signals?: any }} lead
@@ -33,6 +51,9 @@ function techCompanyReason(lead) {
   const s = (lead && lead.signals) || {};
   if (s.leadType === 'inbound_form' || s.leadType === 'linkedin_post' || s.addedManually) return null;
   const company = s.company || {};
+  const req0 = s.requirement || {};
+  const askText = [s.sourceTitle, req0.headline, req0.summary, ...(req0.sections || []).flatMap((section) => section.bullets || [])].filter(Boolean).join('. ');
+  if (buildPartnerAsk(lead, askText)) return null;
   const linkedinIndustry = company.linkedinIndustry || '';
   if (TECH_LINKEDIN_INDUSTRY.test(linkedinIndustry)) return `IT / software company (LinkedIn: ${linkedinIndustry})`;
   if (company.aiIndustry && /^(software|it services)/i.test(company.aiIndustry)) return `IT / software company (${company.aiIndustry})`;
@@ -52,4 +73,4 @@ function techCompanyReason(lead) {
   return match ? `IT / software company ("${match[0]}")` : null;
 }
 
-module.exports = { techCompanyReason, TECH_LINKEDIN_INDUSTRY };
+module.exports = { techCompanyReason, buildPartnerAsk, TECH_LINKEDIN_INDUSTRY };

@@ -1337,6 +1337,9 @@ export default function DashboardPage() {
                         {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
                           <span className="text-[11px] text-purple-700">{lead.websiteService.name}</span>
                         )}
+                        {(lead.secondaryServices || []).length > 0 && (
+                          <span className="text-[11px] text-gray-500">also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</span>
+                        )}
                         {vendorStatus(lead) === 'review' && (
                           <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Review required</span>
                         )}
@@ -1452,6 +1455,9 @@ export default function DashboardPage() {
                           {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
                             <div className="mt-1 text-[11px] text-purple-700 2xl:hidden">{lead.websiteService.name}</div>
                           )}
+                          {(lead.secondaryServices || []).length > 0 && (
+                            <div className="text-[11px] text-gray-500 2xl:hidden">also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
+                          )}
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">
                           <span className="inline-flex items-center gap-1 text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-lg border border-gray-200">
@@ -1480,6 +1486,9 @@ export default function DashboardPage() {
                             <div className="mt-0.5 text-[11px] text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
                               {lead.websiteService.name}
                             </div>
+                          )}
+                          {(lead.secondaryServices || []).length > 0 && (
+                            <div className="mt-0.5 text-[11px] text-gray-500" title="Other Amzur services the same need calls for">also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
                           )}
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">
