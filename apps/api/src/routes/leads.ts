@@ -249,9 +249,20 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     // Day in the team's timezone (as the scan schedule: SCAN_TIMEZONE, India).
     const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.SCAN_TIMEZONE || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
     const foundDay = (lead: any) => dayFormat.format(new Date(lead.discoveredAt));
-    const visible = (includeNotRelevant ? inIcp : inIcp.filter((lead: any) => lead.signals?.workflow?.status !== 'not_relevant')).sort(
-      (a: any, b: any) => foundDay(b).localeCompare(foundDay(a)) || b.leadScore - a.leadScore
-    );
+    // Leads from the latest scan that found any stay at the top, marked isNew,
+    // until another scan finds leads (2026-12-03): the dashboard's "N new"
+    // badge opens exactly these.
+    const lastFinding = await prisma.scanRun.findFirst({
+      where: { newLeadsFound: { gt: 0 }, completedAt: { not: null } },
+      orderBy: { startedAt: 'desc' },
+    });
+    const newSince = lastFinding ? new Date(lastFinding.startedAt).getTime() : null;
+    const isNew = (lead: any) => newSince !== null && new Date(lead.discoveredAt).getTime() >= newSince;
+    const visible = (includeNotRelevant ? inIcp : inIcp.filter((lead: any) => lead.signals?.workflow?.status !== 'not_relevant'))
+      .map((lead: any) => ({ ...lead, isNew: isNew(lead) }))
+      .sort(
+        (a: any, b: any) => Number(b.isNew) - Number(a.isNew) || foundDay(b).localeCompare(foundDay(a)) || b.leadScore - a.leadScore
+      );
     const total = visible.length;
     const leads = visible.slice((page - 1) * limit, page * limit);
 
@@ -261,6 +272,10 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       view: olderView ? 'older' : 'current',
       notRelevantCount,
       verifiedCount,
+      // The latest scan that found leads, and how many of them are in this list.
+      latestFinds: lastFinding
+        ? { scanAt: lastFinding.startedAt, found: lastFinding.newLeadsFound, shown: visible.filter((lead: any) => lead.isNew).length }
+        : null,
       olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
       hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
       // For the sidebar: leads in the Older tab (same region / closed-job rules).

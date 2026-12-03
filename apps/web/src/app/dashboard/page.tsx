@@ -50,7 +50,8 @@ const foundYesterday = (lead: any) => {
 };
 const foundThisWeek = (lead: any) => new Date(lead.discoveredAt).getTime() >= startOfDay(6);
 const isHighIntent = (lead: any) => lead.leadScore >= 75 && vendorStatus(lead) !== 'review';
-const QUICK_LABELS: Record<string, string> = { 'new-today': 'New today', 'high-intent': 'High intent (75+)' };
+// 'latest-scan': the leads the latest scan that found any added (lead.isNew from the API).
+const QUICK_LABELS: Record<string, string> = { 'new-today': 'New today', 'high-intent': 'High intent (75+)', 'latest-scan': 'New from the latest scan' };
 
 // A filter can hold several values ("USA|Europe"); 'all' means none picked.
 // A lead matches a filter when it matches any of its values.
@@ -73,7 +74,8 @@ function matchesFilters(lead: any, filters: Filters) {
     inDateRange(lead, filters.dateFrom, filters.dateTo) &&
     (filters.quick === 'all' ||
       (filters.quick === 'new-today' && foundToday(lead)) ||
-      (filters.quick === 'high-intent' && isHighIntent(lead))) &&
+      (filters.quick === 'high-intent' && isHighIntent(lead)) ||
+      (filters.quick === 'latest-scan' && lead.isNew)) &&
     anyOf(filters.icp, icpStatus(lead)) &&
     anyOf(filters.region, leadRegion(lead)) &&
     anyOf(filters.source, sourceType(lead)) &&
@@ -350,6 +352,11 @@ const SIDEBAR_SHORT: Record<string, string> = {
 // SIGNAL_TYPES order (validated categorical palette, light mode).
 const SIGNAL_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
 
+/** Marks a lead the latest scan that found leads added. */
+const NewTag = () => (
+  <span className="ml-1.5 rounded bg-[#2f0a4d] px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-white">New</span>
+);
+
 /** "just now", "12 min ago", "3 h ago", "2 days ago". */
 function timeAgoShort(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -588,9 +595,9 @@ export default function DashboardPage() {
   }).length;
 
   // Clicking a number card shows exactly the leads it counts.
-  const showCard = (card: 'total' | 'new-today' | 'high-intent' | 'tenders' | 'hiring') => {
+  const showCard = (card: 'total' | 'new-today' | 'high-intent' | 'latest-scan' | 'tenders' | 'hiring') => {
     const next: Filters =
-      card === 'new-today' || card === 'high-intent'
+      card === 'new-today' || card === 'high-intent' || card === 'latest-scan'
         ? { ...NO_FILTERS, quick: card }
         : card === 'tenders'
           ? { ...NO_FILTERS, signal: 'Tender / RFP' }
@@ -681,6 +688,9 @@ export default function DashboardPage() {
 
   const latestScan = scanData?.scan;
   const scanHistory = historyData?.scans || [];
+  // New leads from the latest scan that found any (the API marks them isNew and lists them first).
+  const latestFinds: { scanAt: string; found: number; shown: number } | null = leadsData?.latestFinds ?? null;
+  const newShown = latestFinds?.shown ?? 0;
 
   return (
     <div className="flex h-dvh bg-gray-50 lg:min-h-[700px]">
@@ -901,9 +911,20 @@ export default function DashboardPage() {
             <div className="flex w-full flex-col items-start gap-1.5 sm:w-auto sm:items-end">
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {latestScan && (
-                  <span
-                    className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600"
-                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn every 3 hours.`}
+                  // Clicking shows the leads the latest scan that found any added
+                  // (kept at the top of the list until the next scan finds leads).
+                  <button
+                    type="button"
+                    onClick={() => newShown > 0 && showCard('latest-scan')}
+                    disabled={newShown === 0}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs text-gray-600 ${
+                      filters.quick === 'latest-scan' ? 'border-[#2f0a4d] bg-purple-50' : 'border-gray-200 bg-white'
+                    } ${newShown > 0 ? 'cursor-pointer hover:border-[#2f0a4d] hover:bg-purple-50' : 'cursor-default'}`}
+                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn every 3 hours.${
+                      latestFinds
+                        ? ` ${latestFinds.shown} new ${latestFinds.shown === 1 ? 'lead' : 'leads'} from the scan of ${new Date(latestFinds.scanAt).toLocaleString()}${newShown > 0 ? ': click to see them' : ''}.`
+                        : ''
+                    }`}
                   >
                     <span className="relative flex h-2 w-2">
                       <span className="absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-40 animate-ping" />
@@ -911,8 +932,10 @@ export default function DashboardPage() {
                     </span>
                     Updated {timeAgoShort(latestScan.startedAt)}
                     <span className="text-gray-300">·</span>
-                    <span className="text-gray-900 font-medium">{latestScan.newLeadsFound}</span> new
-                  </span>
+                    <span className={newShown > 0 ? 'font-medium text-[#2f0a4d] underline decoration-dotted underline-offset-2' : 'text-gray-900 font-medium'}>
+                      {newShown} new
+                    </span>
+                  </button>
                 )}
                 <GoogleSignIn />
                 <button
@@ -1280,7 +1303,10 @@ export default function DashboardPage() {
                     >
                       <div className="flex items-start gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="font-medium text-gray-900">{lead.companyName}</div>
+                          <div className="font-medium text-gray-900">
+                            {lead.companyName}
+                            {lead.isNew && <NewTag />}
+                          </div>
                           <div className="mt-0.5 truncate text-[11px] text-gray-400">
                             {leadRegion(lead) !== 'Unknown' ? `${regionLabel(leadRegion(lead))}${lead.signals?.location ? ` · ${lead.signals.location}` : ''}` : 'Location unknown'}
                           </div>
@@ -1370,6 +1396,7 @@ export default function DashboardPage() {
                         <td className="px-2.5 2xl:px-4 py-3 text-sm">
                           <div className="font-medium text-gray-900">
                             {lead.companyName}
+                            {lead.isNew && <NewTag />}
                             {isInternalTest(lead) && (
                               <span className="ml-1.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 align-middle">
                                 Internal test enquiry
