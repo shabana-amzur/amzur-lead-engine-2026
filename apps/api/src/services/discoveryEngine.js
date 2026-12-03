@@ -83,14 +83,16 @@ const SEARCHES = [
   // title names NetSuite / SuiteScript / SuiteCloud, filed under NetSuite ERP
   // and labelled as a hiring signal, not a confirmed requirement.
   {
-    query: 'site:greenhouse.io OR site:lever.co "NetSuite Administrator" OR "NetSuite Developer" OR "NetSuite Analyst" OR "NetSuite Consultant" OR "NetSuite Architect" OR "NetSuite Manager"',
+    // Brackets keep the site: filter: without them Google reads one long OR
+    // and returns Oracle's SuiteScript docs (test scan, 2026-12-03).
+    query: 'site:greenhouse.io OR site:lever.co ("NetSuite Administrator" OR "NetSuite Developer" OR "NetSuite Analyst" OR "NetSuite Consultant" OR "NetSuite Architect" OR "NetSuite Manager")',
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite hiring signal',
     prefer: 'serper',
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co SuiteScript OR SuiteCloud OR "NetSuite Implementation" OR "NetSuite Integration" OR "NetSuite Project Manager" OR "NetSuite Data Migration"',
+    query: 'site:greenhouse.io OR site:lever.co ("SuiteScript Developer" OR "SuiteCloud Developer" OR "NetSuite Implementation" OR "NetSuite Integration" OR "NetSuite Project Manager" OR "NetSuite Data Migration")',
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite hiring signal (implementation, integration, development)',
@@ -2196,15 +2198,6 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           !fromTender &&
           isRequirementItem &&
           (vendorCheck?.status === 'open' || /\b(rfps?|rfqs?|rfis?|tenders?|request for (proposals?|quotations?|information|qualifications)|solicitations?|bids?)\b/i.test(`${result.title || ''} ${search.intent || ''}`));
-        // NetSuite hiring signal: role, service, existing user or adopting, skills, NetSuite roles open.
-        const netsuiteHiring = netsuiteHire
-          ? await analyseNetSuiteJob({
-              company: companyName,
-              title: result.title || '',
-              text: [requirement?.headline, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])])), result.content].filter(Boolean).join('\n'),
-              openRoles: itOpen,
-            }).catch(() => null)
-          : null;
         const rfpDeadline = isRfp
           ? await findRfpDeadline({ url: result.url, title: result.title, text: result.content, postedAt: published ? published.date : null }).catch(() => null)
           : null;
@@ -2266,6 +2259,17 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             return;
           }
         }
+        // NetSuite hiring signal: role, service, existing user or adopting, skills,
+        // NetSuite roles open. After the job page is read and every check passed
+        // (the AI is only asked about jobs that will be saved).
+        const netsuiteHiring = netsuiteHire
+          ? await analyseNetSuiteJob({
+              company: companyName,
+              title: result.title || '',
+              text: [requirement?.headline, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])])), result.content].filter(Boolean).join('\n'),
+              openRoles: itOpen,
+            }).catch(() => null)
+          : null;
         // Ideal customer profile for the lead's service (lib/icp.js), established business.
         const icp = checkIcp({
           companyName,
