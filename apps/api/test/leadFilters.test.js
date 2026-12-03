@@ -179,3 +179,34 @@ test('Public sector: state airports are public bodies; IT services firms hiring 
   assert.equal(isServicesFirm('IT Services and IT Consulting'), true);
   assert.equal(isServicesFirm('Software Development'), false);
 });
+
+test('Freelancer / firm pitches are self-promotion (Apify test posts, 2026-12-03)', () => {
+  const POST = 'https://www.linkedin.com/posts/someone_activity-7534283667452350466-jyNT';
+  assert.equal(
+    classifyLinkedInPost(POST, "Open to Business & Technology Collaborations I'm inviting business owners, agencies, freelancers, startups, and founders across India, the USA, UK, UAE, Canada, Australia, and Singapore to collaborate on software projects. Have a business idea, a process to automate, or a software solution to build? Let's connect! My experience includes: • HVAC Operations Software").reason,
+    'self-promotion'
+  );
+  assert.equal(
+    classifyLinkedInPost(POST, 'SCALING PHYSICAL AI REQUIRES THE RIGHT ENGINEERING PARTNER. For robotics startups, scaling product development isn’t only about finding more engineers. For Avea Robotics, that meant working with a partner who could move fast.').reason,
+    'self-promotion'
+  );
+  // A genuine ask still passes.
+  assert.equal(classifyLinkedInPost(POST, 'Can anyone recommend a software development company to build our customer portal? We are a 200-person distributor in Texas.').ok, true);
+});
+
+test('Adverts quoting asks or asking the reader are not asks (Apify test posts, 2026-12-03)', () => {
+  const POST = 'https://www.linkedin.com/posts/someone_activity-7531930001647173632-5ASD';
+  assert.equal(
+    classifyLinkedInPost(POST, 'Web agencies & freelancers 💻 Real lines from LinkedIn this month: "Need a Shopify developer to rebuild our store." "Looking for an agency to build our website — please tag." "Can anyone recommend a good app development team?" These are clients with a project and a budget.').ok,
+    false
+  );
+  assert.equal(
+    classifyLinkedInPost(POST, 'Looking for the right NetSuite partner for your energy company? 👀 We asked ChatGPT, and it pointed us to Appficiency. From complex financial operations to multi-site energy projects, our team helps energy companies make the most of their technology.').ok,
+    false
+  );
+  // Nesrin Abd Elhakim's real ask still passes.
+  assert.equal(
+    classifyLinkedInPost(POST, 'Looking for Recommendations (AI & Software Development Companies) I am looking for companies customized enterprise AI-powered platform with the following capabilities: Full-stack web application and document management. I would appreciate recommendations.').ok,
+    true
+  );
+});

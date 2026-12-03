@@ -38,4 +38,16 @@ async function usageCount(service, per = 'month') {
   return { period, used: rows.length ? rows[0].count : 0 };
 }
 
-module.exports = { reserveUsage, usageCount };
+/** Add `n` to the count for `service` in the current period (usage billed per item, e.g. Apify posts). */
+async function addUsage(service, n, per = 'month') {
+  const amount = Math.max(0, Math.round(Number(n) || 0));
+  if (!amount) return;
+  const period = periodKey(per);
+  await usageDatabase().$executeRaw`
+    INSERT INTO "SearchUsage" ("provider", "month", "count", "updatedAt")
+    VALUES (${service}, ${period}, ${amount}, NOW())
+    ON CONFLICT ("provider", "month") DO UPDATE
+      SET "count" = "SearchUsage"."count" + ${amount}, "updatedAt" = NOW()`;
+}
+
+module.exports = { reserveUsage, usageCount, addUsage };

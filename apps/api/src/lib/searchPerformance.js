@@ -12,6 +12,8 @@ const EVENT_GROUPS = [
   { id: 'event-funding', intent: 'Recently funded and hiring IT roles', prefix: 'Funding news', kind: 'events' },
   { id: 'event-leader', intent: 'New CIO / CTO / CFO appointed', prefix: 'New leader news', kind: 'events' },
   { id: 'event-acquisition', intent: 'Completed acquisition', prefix: 'Acquisition news', kind: 'events' },
+  // LinkedIn asks from the last 24 hours (lib/apifyLinkedIn.js).
+  { id: 'apify-linkedin', intent: 'LinkedIn asks within hours (Apify)', prefix: 'Apify LinkedIn search', kind: 'linkedin', schedule: 'Every 6 hours', provider: 'Apify (about $2 per 1,000 posts, capped monthly)', paid: true },
 ];
 
 const PROGRESSED = new Set(['contacted', 'replied', 'meeting', 'won']);
@@ -27,7 +29,7 @@ function searchPerformance({ catalog, scanRuns, leads }) {
       const queries = [...new Set([search.query, search.defaultQuery].filter(Boolean))];
       return { ...search, queries, match: (source) => queries.some((query) => source.startsWith(`${query} (`)) };
     }),
-    ...EVENT_GROUPS.map((group) => ({ ...group, lob: 'auto', schedule: 'Daily', provider: 'Google News, company lookups paid', paid: false, filters: [], match: (source) => source.startsWith(group.prefix) })),
+    ...EVENT_GROUPS.map((group) => ({ lob: 'auto', schedule: 'Daily', provider: 'Google News, company lookups paid', paid: false, filters: [], ...group, match: (source) => source.startsWith(group.prefix) })),
   ].map((row) => ({ ...row, runs: 0, results: 0, emptyRuns: 0, lastRunAt: null, leads: 0, shown: 0, verified: 0, notRelevant: 0, progressed: 0, lastLeadAt: null, notRelevantReasons: {} }));
 
   // Runs and results, from each scan's per-query result counts.

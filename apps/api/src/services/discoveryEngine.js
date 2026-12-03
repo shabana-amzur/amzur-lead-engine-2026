@@ -28,6 +28,7 @@ import { LOB_SERVICES } from '../config/lobServices';
 import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsuiteHiring';
 import { hiringIntent } from '../lib/jobIntent';
 import { linkedInIntent } from '../lib/askIntent';
+import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
@@ -480,6 +481,15 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for a software development company" OR "looking for a professional software" OR "looking for a development company" OR "looking for a software company" OR "need a software development company" OR "seeking a software development company")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for a software development company',
+  },
+  // "Looking for Recommendations (AI & Software Development Companies)" (user's
+  // example, 2026-12-03): plural "companies" and AI development partners.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for recommendations" OR "can anyone recommend" OR "any recommendations" OR "please recommend") ("AI development company" OR "AI development companies" OR "software development companies" OR "AI development partner" OR "AI agency" OR "AI solutions company" OR "AI and software development")' + LINKEDIN_EXCLUDE,
+    lob: 'AI',
+    intent: 'Asked on LinkedIn for AI / software development companies',
   },
   {
     kind: 'linkedin',
@@ -1994,6 +2004,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   const searchResults = await Promise.all(
     activeSearches.map(async (search) => ({ search, results: await fetchForSearch(search) }))
   );
+  // LinkedIn asks from the last 24 hours (lib/apifyLinkedIn.js): at most once per
+  // 6-hour block and within its monthly budget; nothing without APIFY_TOKEN.
+  if (!only || only.includes('apify')) {
+    const apify = await fetchApifyLinkedIn({ force: !!(only && only.includes('apify')) }).catch((error) => {
+      console.error('Apify LinkedIn search failed:', error.response?.data?.error?.message || error.message);
+      return [];
+    });
+    searchResults.push(...apify);
+  }
 
   for (const { search, results: fetched } of searchResults) {
     const { query } = search;

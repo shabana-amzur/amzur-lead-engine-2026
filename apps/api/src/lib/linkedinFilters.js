@@ -75,13 +75,20 @@ const JOB_SEEKER =
 const SELF_PROMOTION =
   /(\b(we help|our (team|clients|services|consultants|experts|ai|platform|solution|solutions|product|products|app|tool)|contact us|dm me|book a (call|demo)|reach out to us|we offer|we (build|provide|deliver)|we have a|as a (leading|certified)|partner of the year|introducing|\d+\+ (products|projects|clients|apps) (shipped|delivered|built)|top \d+\+? [^.]{0,40}(companies|firms|partners|providers|agencies))\b|looking for recommendations\?)/i;
 
+// Freelancers and firms pitching for work, and thought-leadership about
+// partners (Apify test, 2026-12-03): "Open to Business & Technology
+// Collaborations… Have a business idea…? Let's connect!", "Scaling physical AI
+// requires the right engineering partner".
+const SELLER_PITCH =
+  /\b(open to (business|technology|tech|new|software|project) (and technology )?(collaborations?|projects|opportunities|clients)|(i'?m|i am|we'?re|we are) (inviting|looking to (work|partner) with|open to working with) (business owners|founders|startups|agencies|companies|clients)|have a (business|startup|product|app) idea|my (experience|expertise|portfolio) includes|(requires|needs|takes) the right (engineering|technology|tech|development|software|ai) partner)\b/i;
+
 // A question aimed at the reader ("Need an elite development partner?",
 // "Looking for a reliable app developer?") is how agencies advertise, unlike a
 // genuine "Can anyone recommend ...?".
 const READER_QUESTION = /^(need|looking for|searching for|want|struggling (with|to find))\b[^.?!]{0,90}\?/i;
 // Sales copy anywhere in the post.
 const SALES_COPY =
-  /\b(\d+\+?\s*(years|clients|customers|projects|products|apps|engineers|developers)\b|years of (engineering |industry )?(experience|excellence)|track record|our (portfolio|clients|team of|services|expertise)|we (build|provide|deliver|offer|specialize|help)|book a (call|demo|consultation)|dm (me|us)|get in touch|contact us|visit (our|us)|free consultation|let'?s (talk|connect|build)|(top|best) \d+\+?\s|\d+\+? (companies|firms|agencies|partners|vendors) (worth|to consider|you should|in [A-Z])|worth considering|put together a list|list of (the )?(top|best)|compare their)\b/i;
+  /\b(\d+\+?\s*(years|clients|customers|projects|products|apps|engineers|developers)\b|years of (engineering |industry )?(experience|excellence)|track record|our (portfolio|clients|team of|services|expertise)|we (build|provide|deliver|offer|specialize|help)|book a (call|demo|consultation)|dm (me|us)|get in touch|contact us|visit (our|us)|free consultation|let'?s (talk|connect|build)|our team (helps|can|will|works)|explore our|we asked chatgpt|(top|best) \d+\+?\s|\d+\+? (companies|firms|agencies|partners|vendors) (worth|to consider|you should|in [A-Z])|worth considering|put together a list|list of (the )?(top|best)|compare their)\b/i;
 
 // Words in the post URL slug that mark a job ad, e.g. /posts/name_hiring-nowhiring-finops-...
 const HIRING_URL = /linkedin\.com\/posts\/[^/]*?[_-](hiring|nowhiring|wearehiring|jobs?|jobopening|vacancy|vacancies|recruiting|recruitment|careers?|opening|openings)[-_]/i;
@@ -123,6 +130,8 @@ function findAsk(text) {
     before: clean.slice(0, match.index + match[0].length),
     fromAsk: clean.slice(match.index),
     around: clean.slice(Math.max(0, match.index - 60), match.index + match[0].length + 200),
+    // The ask is inside quotation marks: someone quoting others' asks (an advert).
+    quoted: /["“‘]\s*$/.test(clean.slice(Math.max(0, match.index - 3), match.index)),
   };
 }
 
@@ -136,8 +145,12 @@ function classifyLinkedInPost(url, text) {
   if (EXECUTIVE_ROLE.test(cleanPostText(text))) return { ok: false, reason: 'looking for a fractional / interim executive (a role, not a delivery partner)' };
   if (RESELLER.test(cleanPostText(text))) return { ok: false, reason: 'reseller looking for a delivery partner (not a buyer)' };
   if (CONTENT_MARKETING.test(cleanPostText(text))) return { ok: false, reason: 'article / list of companies (content marketing)' };
+  if (SELLER_PITCH.test(cleanPostText(text))) return { ok: false, reason: 'self-promotion' };
   const ask = findAsk(text);
   if (!ask) return { ok: false, reason: SELF_PROMOTION.test(text || '') ? 'self-promotion' : 'not asking for a provider' };
+  if (ask.quoted) return { ok: false, reason: 'quoting other people’s asks (marketing)' };
+  // "Looking for the right NetSuite partner for your energy company?": a question to the reader is an advert.
+  if (READER_QUESTION.test(ask.fromAsk) && /^[^?]{0,120}\bfor (your|you)\b[^?]*\?/i.test(ask.fromAsk)) return { ok: false, reason: 'self-promotion' };
   // Only the author's own text up to the ask: replies from vendors come after it.
   if (SELF_PROMOTION.test(ask.before)) return { ok: false, reason: 'self-promotion' };
   if (THIRD_PARTY_ASK.test(`${ask.before.slice(-120)} ${ask.around}`)) {
