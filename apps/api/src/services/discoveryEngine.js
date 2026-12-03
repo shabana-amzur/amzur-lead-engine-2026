@@ -1063,11 +1063,13 @@ async function fetchForSearch(search) {
     console.error(`Free source error for "${search.query}":`, error.message);
     return [];
   }
-  // LinkedIn on Tavily first (2026-12-03): Serper (Google) now returns most
-  // LinkedIn posts as google.com/goto redirect links, which can't be followed
-  // (Google's robots.txt disallows /goto) and so are lost. Serper stays the fallback.
+  // LinkedIn on Serper (Google), Tavily the fallback. Serper returns many LinkedIn
+  // posts as google.com/goto links that can't be read (logged in saveLinkedInLead);
+  // Tavily gives real post links, but on Tavily's free plan (1,000 searches a
+  // month) its searches are kept for job, RFP and company lookups (decided
+  // 2026-12-03). With a paid Tavily plan, prefer: 'tavily' here.
   return search.kind === 'linkedin'
-    ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'tavily' })
+    ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'serper' })
     : // `prefer`: e.g. 'serper' (Google) for searches that rely on exact quotes and ORs.
       searchWithTavily(search.query, search.depth, { prefer: search.prefer });
 }
