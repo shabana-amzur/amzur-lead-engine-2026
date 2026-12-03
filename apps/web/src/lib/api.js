@@ -176,6 +176,14 @@ export const scanAPI = {
   getById: async (id) => {
     return fetchAPI(`/api/scan/${id}`);
   },
+
+  // Searches page: how each search performed over the last `days` days.
+  searchPerformance: async (days = 30) => fetchAPI(`/api/scan/searches/performance?days=${days}`),
+  // Searches page: manage searches (changes need Google sign-in).
+  validateSearch: async (search) => fetchAPI('/api/scan/searches/validate', { method: 'POST', body: JSON.stringify(search) }),
+  addSearch: async (search) => fetchAPI('/api/scan/searches', { method: 'POST', body: JSON.stringify(search) }),
+  updateSearch: async (id, changes) => fetchAPI(`/api/scan/searches/${id}`, { method: 'PATCH', body: JSON.stringify(changes) }),
+  deleteSearch: async (id) => fetchAPI(`/api/scan/searches/${id}`, { method: 'DELETE' }),
 };
 
 // Inbound (amzur.com visitors and form fills)

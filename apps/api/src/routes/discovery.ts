@@ -225,6 +225,128 @@ router.get('/latest', authenticateToken, async (req: AuthRequest, res: Response)
   }
 });
 
+// Searches page: how every search has performed over the last N days (7-90).
+router.get('/searches/performance', async (req, res: Response) => {
+  try {
+    const days = Math.min(90, Math.max(1, parseInt(String(req.query.days || '30'), 10) || 30));
+    const since = new Date(Date.now() - days * 86400000);
+    const { searchCatalog } = await import('../services/discoveryEngine.js');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { searchPerformance } = require('../lib/searchPerformance');
+    const [scanRuns, leads] = await Promise.all([
+      prisma.scanRun.findMany({ where: { startedAt: { gte: since }, completedAt: { not: null } }, select: { startedAt: true, sources: true } }),
+      prisma.lead.findMany({ where: { discoveredAt: { gte: since } } }),
+    ]);
+    const searches = searchPerformance({ catalog: await searchCatalog(), scanRuns, leads });
+    res.json({ days, since, scans: scanRuns.length, searches });
+  } catch (error) {
+    console.error('Error building search performance:', error);
+    res.status(500).json({ error: 'Failed to build search performance' });
+  }
+});
+
+// ---- Searches page: manage the searches (pause, edit, add, delete) ----
+// Reading needs no sign-in; changing a search needs Google sign-in, and the
+// change records who made it. Built-in searches are code defaults: pausing or
+// editing one stores a SearchSetting row keyed by its id; "reset" deletes it.
+const searchEditor = (req: any, res: Response) => {
+  const viewer = signedInUser(req);
+  if (!viewer) {
+    res.status(401).json({ error: 'Sign in with Google to change searches.', signInRequired: true });
+    return null;
+  }
+  return viewer.name ? `${viewer.name} (${viewer.email})` : viewer.email;
+};
+
+router.get('/searches', async (_req, res: Response) => {
+  try {
+    const { searchCatalog } = await import('../services/discoveryEngine.js');
+    res.json({ searches: await searchCatalog() });
+  } catch (error) {
+    console.error('Error listing searches:', error);
+    res.status(500).json({ error: 'Failed to list searches' });
+  }
+});
+
+// Check a search without saving it (the form's live checks).
+router.post('/searches/validate', (req, res: Response) => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { validateSearch } = require('../lib/searchValidation');
+  res.json(validateSearch(req.body || {}));
+});
+
+router.post('/searches', async (req, res: Response) => {
+  const who = searchEditor(req, res);
+  if (!who) return;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { validateSearch } = require('../lib/searchValidation');
+    const { kind, lob, intent, query } = req.body || {};
+    const check = validateSearch({ kind, lob, intent, query });
+    if (check.errors.length) return res.status(400).json({ error: check.errors.join(' '), ...check });
+    const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const search = await prisma.searchSetting.create({
+      data: { id, builtin: false, kind, lob, intent: String(intent).trim(), query: String(query).trim(), updatedBy: who },
+    });
+    res.json({ search, warnings: check.warnings });
+  } catch (error) {
+    console.error('Error adding search:', error);
+    res.status(500).json({ error: 'Failed to add the search' });
+  }
+});
+
+router.patch('/searches/:id', async (req, res: Response) => {
+  const who = searchEditor(req, res);
+  if (!who) return;
+  try {
+    const { searchCatalog } = await import('../services/discoveryEngine.js');
+    const current = (await searchCatalog()).find((search: any) => search.id === req.params.id);
+    if (!current) return res.status(404).json({ error: 'Search not found' });
+    const body = req.body || {};
+    const next = {
+      kind: current.kind,
+      lob: body.lob ?? current.lob,
+      intent: body.intent ?? current.intent,
+      query: body.query ?? current.query,
+    };
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { validateSearch } = require('../lib/searchValidation');
+    const check = validateSearch(next);
+    if ((body.query !== undefined || body.intent !== undefined || body.lob !== undefined) && check.errors.length) {
+      return res.status(400).json({ error: check.errors.join(' '), ...check });
+    }
+    // Built-in: store only what differs from the default.
+    const data: any = { updatedBy: who };
+    if (body.paused !== undefined) data.paused = !!body.paused;
+    if (body.query !== undefined) data.query = current.builtin && String(body.query).trim() === current.defaultQuery ? null : String(body.query).trim();
+    if (body.intent !== undefined) data.intent = String(body.intent).trim();
+    if (body.lob !== undefined) data.lob = body.lob;
+    const search = await prisma.searchSetting.upsert({
+      where: { id: current.id },
+      update: data,
+      create: { id: current.id, builtin: current.builtin, kind: current.builtin ? null : current.kind, ...data },
+    });
+    res.json({ search, warnings: check.warnings });
+  } catch (error) {
+    console.error('Error changing search:', error);
+    res.status(500).json({ error: 'Failed to change the search' });
+  }
+});
+
+// Added search: deleted. Built-in search: back to its default (not paused, default query).
+router.delete('/searches/:id', async (req, res: Response) => {
+  const who = searchEditor(req, res);
+  if (!who) return;
+  try {
+    await prisma.searchSetting.deleteMany({ where: { id: req.params.id } });
+    console.log(`Search ${req.params.id} reset / deleted by ${who}`);
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Error deleting search:', error);
+    res.status(500).json({ error: 'Failed to delete the search' });
+  }
+});
+
 // Get scan by ID
 router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {

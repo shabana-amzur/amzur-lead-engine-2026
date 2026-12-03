@@ -125,3 +125,20 @@ model SignalCheck {
 
   @@index([checkedAt])
 }
+
+// Changes to the lead searches made on the Searches page. The searches in
+// services/discoveryEngine.js (SEARCHES) are the defaults: a row pauses or
+// edits a built-in search (id = searchId of its default query), or adds a new
+// search (builtin = false). Scans apply these rows; without them, the defaults run.
+model SearchSetting {
+  id        String   @id
+  builtin   Boolean  @default(true)
+  paused    Boolean  @default(false)
+  query     String? // edited or added query
+  kind      String? // added searches: jobs | web | linkedin | news
+  lob       String?
+  intent    String?
+  updatedBy String? // name / email of the person signed in with Google who last changed it
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

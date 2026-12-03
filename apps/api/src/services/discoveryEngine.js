@@ -1,5 +1,6 @@
 import axios from 'axios';
 import prisma from '../lib/prisma';
+import { createHash } from 'crypto';
 import nonBuyers from '../config/non-buyers.json';
 import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
@@ -2198,13 +2199,15 @@ export async function discoverTriggerLeads(seenCompanies) {
  *   startedBy: who started a manual scan ("Refresh results"), kept on the scan run.
  */
 export async function discoverLeads({ mode = 'full', only = null, startedBy = null } = {}) {
+  // The searches as set on the Searches page (paused ones left out).
+  const searches = (await effectiveSearches()).filter((s) => !s.paused);
   // `only`: a list of search kinds to run (manual runs and tests, e.g. ['tender']).
   const baseSearches = only
-    ? SEARCHES.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
+    ? searches.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
     : mode === 'linkedin'
       ? // The 3-hourly LinkedIn refresh skips searches that only need a daily run.
-        SEARCHES.filter((s) => s.kind === 'linkedin' && !s.dailyOnly)
-      : SEARCHES;
+        searches.filter((s) => s.kind === 'linkedin' && !s.dailyOnly)
+      : searches;
   // Competitors group: LinkedIn posts leaving a named competitor, on full scans.
   const runCompetitors = only ? only.includes('competitors') : mode !== 'linkedin';
   const activeSearches = runCompetitors ? [...baseSearches, ...competitorSwitchSearches()] : baseSearches;
@@ -2684,6 +2687,87 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   console.log(`📊 Summary: ${newLeadsFound} new leads from ${totalCompaniesScanned} results scanned`);
 
   return summary;
+}
+
+// ---- search catalogue (Searches page: performance report and manager) ----
+// A search's id is a hash of its query text, so it stays the same across
+// deploys while the query is unchanged (an edited query is a new search).
+export const searchId = (query) => createHash('sha1').update(String(query)).digest('hex').slice(0, 10);
+
+const kindOf = (search) => search.kind || (/greenhouse\.io|lever\.co/.test(search.query) ? 'jobs' : 'web');
+
+/**
+ * The searches as set on the Searches page: the defaults (SEARCHES) with any
+ * paused or edited ones changed, plus the searches added there. Each carries
+ * its id, `paused`, and (built-in) its default query. If the settings can't be
+ * read, the defaults run unchanged.
+ */
+export async function effectiveSearches() {
+  let settings = [];
+  try {
+    settings = await prisma.searchSetting.findMany();
+  } catch (error) {
+    console.error('Search settings unavailable; running the default searches:', error.message);
+  }
+  const byId = new Map(settings.map((setting) => [setting.id, setting]));
+  const builtIn = SEARCHES.map((search) => {
+    const id = searchId(search.query);
+    const setting = byId.get(id);
+    return {
+      ...search,
+      id,
+      builtin: true,
+      defaultQuery: search.query,
+      query: setting?.query || search.query,
+      intent: setting?.intent || search.intent,
+      lob: setting?.lob || search.lob,
+      paused: !!setting?.paused,
+      edited: !!(setting?.query || setting?.intent || setting?.lob),
+      updatedBy: setting?.updatedBy || null,
+      updatedAt: setting?.updatedAt || null,
+    };
+  });
+  const added = settings
+    .filter((setting) => !setting.builtin && setting.query)
+    .map((setting) => ({
+      id: setting.id,
+      builtin: false,
+      // Job board and RFP web searches have no kind (web search); added LinkedIn searches run daily.
+      ...(setting.kind === 'linkedin' || setting.kind === 'news' ? { kind: setting.kind } : {}),
+      ...(setting.kind === 'linkedin' ? { depth: 'basic', dailyOnly: true } : {}),
+      query: setting.query,
+      lob: setting.lob || 'auto',
+      intent: setting.intent || 'Added search',
+      paused: setting.paused,
+      edited: false,
+      updatedBy: setting.updatedBy,
+      updatedAt: setting.updatedAt,
+    }));
+  return [...builtIn, ...added];
+}
+
+/** Every search (paused ones too) with what it costs and when it runs. */
+export async function searchCatalog() {
+  return (await effectiveSearches()).map((search) => {
+    const kind = kindOf(search);
+    return {
+      id: search.id,
+      query: search.query,
+      defaultQuery: search.defaultQuery || null,
+      kind,
+      lob: search.lob,
+      intent: search.intent,
+      builtin: search.builtin,
+      paused: search.paused,
+      edited: search.edited,
+      updatedBy: search.updatedBy,
+      updatedAt: search.updatedAt,
+      schedule: kind === 'linkedin' && !search.dailyOnly ? 'Every 3 hours' : 'Daily',
+      provider: kind === 'news' ? 'Google News' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
+      paid: kind !== 'news',
+      filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
+    };
+  });
 }
 
 export { inferLob, matchLob, classifyIndustry, LOB_SERVICES };

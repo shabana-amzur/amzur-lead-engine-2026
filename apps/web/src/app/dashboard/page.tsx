@@ -794,6 +794,7 @@ export default function DashboardPage() {
                       title: `Leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`,
                     })}
                     {item({ id: 'not-relevant', icon: 'x', label: 'Not relevant', count: notRelevantCount, active: notRelevantView, onClick: () => selectView('not-relevant'), title: 'Leads ticked as not relevant. Untick one to move it back.' })}
+                    {item({ id: 'searches', icon: 'search', label: 'Searches', active: false, onClick: () => router.push('/dashboard/searches'), title: 'How each lead search performs: runs, results and the leads it found' })}
                   </>
                 )}
                 {section(
