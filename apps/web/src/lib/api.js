@@ -114,10 +114,6 @@ export const leadsAPI = {
   updateWorkflow: async (id, changes) =>
     fetchAPI(`/api/leads/${id}/workflow`, { method: 'PATCH', body: JSON.stringify(changes) }),
 
-  // Correct a lead's industry, line of business or source by hand (Google sign-in).
-  updateClassification: async (id, changes) =>
-    fetchAPI(`/api/leads/${id}/classification`, { method: 'PATCH', body: JSON.stringify(changes) }),
-
   teamMembers: async () => fetchAPI('/api/leads/team/members'),
 };
 
