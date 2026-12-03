@@ -31,6 +31,17 @@ const DONE =
 // the move has happened (or the provider is named), so there's no open need.
 const MIGRATED_TO =
   /\b(migrat(es|ed)|moves|moved|shifts|shifted|transitions|transitioned)\b(?:[^.]|\.(?=\d)){0,90}\bto (aws|amazon web services|azure|microsoft azure|gcp|google cloud|oracle cloud|ibm cloud|[\w-]+['’]s (private |public )?cloud)\b/i;
+// A system already chosen and in place, now in the news for its teething
+// troubles ("Hays County faces property tax statement delays following new
+// software implementation", "voter registration software switch hits another
+// snag", "clerk's office adding new software"). Not a buying signal on its own:
+// excluded unless the headline also asks for help or plans a replacement
+// (IN_PLACE_BUT_BUYING), decided 2026-12-03.
+const IN_PLACE =
+  /\b((following|after) (the |its |a |their )?(new |recent )?(property tax |erp |it |software |computer |records |billing )?(software|system|erp|platform)? ?(implementation|rollout|roll-out|switch|conversion|migration|upgrade|go-live|launch|transition)|(software|system|erp|platform) (switch|conversion|rollout|roll-out|transition|change|implementation) (hits|faces|causes|caused|brings|leads to|delays?|snags?|problems?|issues?|glitch\w*|woes|troubles?)|(adds|adding|adopts|adopted|approve|approves|approved|installs|installed|rolls out|rolled out|launches|launched) (a |the |its )?new (software|system|platform)|new (software|system) (causes|caused|brings|leads to|delays?|glitch\w*|woes|problems?|issues?))\b/i;
+const IN_PLACE_BUT_BUYING =
+  /\b((seeks?|seeking|hires?|hiring|looking for|needs?|wants?|to hire|brings? in) (a |an |outside |new )?(consultant|vendor|partner|contractor|help|firm|expert|integrator)s?|replac\w+|scrap\w*|drops?|dropping|switch(es|ing)? (back|away|to another)|new vendor|cancel\w* (the |its )?contract|terminat\w* (the |its )?contract)\b/i;
+
 const CASE_STUDY = /\b(case study|success story|customer story|customer spotlight|testimonial|how [^.]{0,60}\b(transformed|achieved|reduced|improved|cut|saved|boosted))\b/i;
 
 // ---- inviting vendors / open requirement ----
@@ -70,6 +81,7 @@ const REASONS = {
   closed: 'Tender cancelled or closed',
   notTech: 'Not a technology requirement',
   notRequirement: 'No technology requirement stated',
+  inPlace: 'System already chosen and in place (no request for help)',
   open: 'Inviting vendors / open RFP',
   planned: 'Upcoming technology project, vendor not stated',
   unclear: 'Vendor selection status unclear',
@@ -105,6 +117,10 @@ function ruleVendorIntent({ title = '', text = '' } = {}) {
   // The headline is the news: a vendor choice there settles it.
   const headlineChosen = vendorChosen(headline);
   if (headlineChosen) return verdict('exclude', headlineChosen);
+  // A system already in place having teething troubles, unless the headline asks for help or a replacement.
+  if (IN_PLACE.test(headline) && !OPEN_CALL.test(headline) && !PLANNED.test(headline) && !IN_PLACE_BUT_BUYING.test(headline)) {
+    return verdict('exclude', 'inPlace');
+  }
   if (CLOSED_CALL.test(all)) return verdict('exclude', 'closed');
   if (COMMENTARY.test(headline)) return verdict('exclude', 'notRequirement');
 
@@ -171,7 +187,7 @@ status (exactly one):
 - vendor_selected: the organization has already selected/chosen/appointed a vendor or platform.
 - contract_awarded: a contract, tender or bid has been awarded or won.
 - existing_partnership: announces a partnership, alliance, agreement, MoU, collaboration or renewal with a provider.
-- completed_engagement: the system/project is already implemented, deployed, live or migrated.
+- completed_engagement: the system/project is already implemented, deployed, live or migrated. This includes news about teething troubles with a system already chosen and in place (delays or glitches after a new software rollout or switch), unless the organization is asking for outside help or planning to replace it.
 - case_study: a case study or success story about a past engagement.
 - not_technology: the requirement is not for technology services (construction, energy assets, real estate, goods, events...).
 - not_a_requirement: no buying need at all (funding, acquisition, earnings, product launch, hires, awards, opening an office).

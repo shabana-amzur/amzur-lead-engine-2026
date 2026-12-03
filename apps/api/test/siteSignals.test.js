@@ -84,3 +84,15 @@ test('Texas search: public bodies named in headlines, placed in Texas by county'
   assert.equal(publicSectorReason({ name: 'Hays County', location: 'Texas' }), null);
   assert.ok(publicSectorReason({ name: 'Hays County' }));
 });
+
+test('News about a system already in place is not a buying signal, unless it asks for help', () => {
+  const { ruleVendorIntent } = require('../src/lib/vendorIntent');
+  const decide = (title) => ruleVendorIntent({ title }).decision;
+  assert.equal(decide('Hays County faces property tax statement delays following new software implementation'), 'exclude');
+  assert.equal(decide('Bexar County’s voter registration software switch hits another snag'), 'exclude');
+  assert.equal(decide('Tom Green County Commissioners approve new software for peace justices'), 'exclude');
+  // Still buying signals.
+  assert.notEqual(decide('Hays County seeks consultant to fix property tax software after rollout'), 'exclude');
+  assert.notEqual(decide('After failed software rollout, Dallas County plans to replace its jail system'), 'exclude');
+  assert.equal(decide('City of Round Rock issues RFP for ERP replacement'), 'include');
+});
