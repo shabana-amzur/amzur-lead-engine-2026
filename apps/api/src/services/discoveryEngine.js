@@ -16,6 +16,7 @@ import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
+import { sendScanAlert } from '../lib/alerts';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
@@ -2575,8 +2576,18 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     },
   });
 
+  // Email the new leads to the marketing inbox (lib/alerts.js); a failed email never fails the scan.
+  const alert = newLeadsFound > 0
+    ? await sendScanAlert({ prisma, since: scanRun.startedAt, scanAt: scanRun.startedAt }).catch((error) => {
+        console.error('Lead alert email failed:', error.message);
+        return { sent: false, error: error.message };
+      })
+    : { sent: false, count: 0, reason: 'no new leads' };
+  console.log(`📧 Lead alert: ${alert.sent ? `sent (${alert.count} leads, ${alert.hot} hot)` : alert.reason || alert.error}`);
+
   const summary = {
     scanRunId: scanRun.id,
+    alert,
     companiesScanned: totalCompaniesScanned,
     newLeadsFound,
     enrichedExisting,

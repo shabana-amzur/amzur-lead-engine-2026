@@ -1,0 +1,64 @@
+// Which saved leads the dashboard's main list shows, shared by the leads route
+// (routes/leads.ts) and the scan alert email (lib/alerts.js) so the email
+// never lists a lead the dashboard hides. CommonJS so scripts and tests can use it.
+const { maxAgeFor, isRecent } = require('../config/recency');
+const { regionAllows, isOutsideRegion } = require('./geography');
+const { leadPublicSectorReason } = require('./publicSector');
+const { isServicesFirm } = require('./staffing');
+const { jobBoardOf } = require('./jobBoard');
+const { assessEnquiry } = require('./inbound');
+
+// In a target region (or location unknown), and the kind of work wanted there
+// (Africa: ERP / NetSuite only).
+function inTargetRegion(lead) {
+  const s = lead.signals || {};
+  // Someone who contacted Amzur is always shown, wherever they are.
+  if (s.leadType === 'inbound_form') return true;
+  // Posts someone added by hand (and confirmed with "Save anyway" if a check failed).
+  if (s.addedManually) return true;
+  // Outside the target regions (USA, UAE, Europe, Africa), e.g. India since 2026-12-01.
+  if (isOutsideRegion(s.geography)) return false;
+  // Public-sector buyers are not Amzur leads (since 2026-12-01; Texas DIR buyers excepted).
+  if (leadPublicSectorReason(lead)) return false;
+  // A job posting from an IT services / consulting / staffing firm is a competitor hiring.
+  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
+  const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
+    .filter(Boolean)
+    .join(' ');
+  return regionAllows(s.geography, { lob: lead.lob, text }).ok;
+}
+
+// An RFP whose deadline hasn't passed stays in the current view however old
+// the post (e.g. posted 26 days ago, proposals due tomorrow).
+function openDeadline(lead) {
+  const deadline = lead.signals?.rfp?.deadline;
+  if (!deadline) return false;
+  const end = new Date(`${deadline}T23:59:59`).getTime();
+  return !Number.isNaN(end) && end >= Date.now();
+}
+
+/** Posted within the service's recency window (or an RFP still open). */
+function inCurrentWindow(lead) {
+  return isRecent(lead.signals?.postedAt, maxAgeFor(lead.lob)) || openDeadline(lead);
+}
+
+/** Still worth contacting: not a closed job, deleted post or non-request, nor an internal test enquiry. */
+function stillOpen(lead) {
+  const s = lead.signals || {};
+  if (s.leadType === 'inbound_form' && assessEnquiry(s).status === 'internal') return false;
+  return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false;
+}
+
+/**
+ * Whether the dashboard's main list shows the lead.
+ * @param {object} lead
+ * @param {{ status: string }} icp from checkIcp(lead)
+ */
+function shownInMainList(lead, icp) {
+  const s = lead.signals || {};
+  if (s.workflow?.status === 'not_relevant') return false;
+  if (!inCurrentWindow(lead) || !inTargetRegion(lead) || !stillOpen(lead)) return false;
+  return icp.status !== 'outside' || s.leadType === 'inbound_form';
+}
+
+module.exports = { inTargetRegion, openDeadline, inCurrentWindow, stillOpen, shownInMainList };

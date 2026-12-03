@@ -76,25 +76,9 @@ const { classifyLinkedInPost } = require('../lib/linkedinFilters');
 
 const router = Router();
 
-// In a target region (or location unknown), and the kind of work wanted there
-// (Africa: ERP / NetSuite only).
-const inTargetRegion = (lead: any) => {
-  const s = lead.signals || {};
-  // Someone who contacted Amzur is always shown, wherever they are.
-  if (s.leadType === 'inbound_form') return true;
-  // Posts someone added by hand (and confirmed with "Save anyway" if a check failed).
-  if (s.addedManually) return true;
-  // Outside the target regions (USA, UAE, Europe, Africa), e.g. India since 2026-12-01.
-  if (isOutsideRegion(s.geography)) return false;
-  // Public-sector buyers are not Amzur leads (since 2026-12-01).
-  if (leadPublicSectorReason(lead)) return false;
-  // A job posting from an IT services / consulting / staffing firm is a competitor hiring.
-  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
-  const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
-    .filter(Boolean)
-    .join(' ');
-  return regionAllows(s.geography, { lob: lead.lob, text }).ok;
-};
+// In a target region, and the kind of work wanted there: lib/leadVisibility.js (shared with the alert email).
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { inTargetRegion, openDeadline } = require('../lib/leadVisibility');
 
 // Get all leads with pagination and filters (protected route)
 router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -116,14 +100,6 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const recentDays = pickedDays || LEAD_MAX_AGE_DAYS;
     // view=older: the "Older leads" tab, posted LEAD_MAX_AGE_DAYS-LEAD_ARCHIVE_DAYS days ago.
     const olderView = req.query.view === 'older';
-    // An RFP whose deadline hasn't passed stays in the current view however old
-    // the post (e.g. posted 26 days ago, proposals due tomorrow).
-    const openDeadline = (lead: any) => {
-      const deadline = lead.signals?.rfp?.deadline;
-      if (!deadline) return false;
-      const end = new Date(`${deadline}T23:59:59`).getTime();
-      return !Number.isNaN(end) && end >= Date.now();
-    };
     const inOlderWindow = (lead: any) => {
       if (openDeadline(lead)) return false;
       const age = ageInDays(lead.signals?.postedAt);
