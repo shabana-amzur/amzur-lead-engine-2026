@@ -305,6 +305,18 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <span className="text-gray-500">
                   {postedAt ? `Posted ${formatDate(postedAt)} (${timeAgo(postedAt)})` : `Discovered ${formatDate(lead.discoveredAt)}`}
                 </span>
+                {/* RFPs / tenders: the submission deadline (set by hand, else read from the RFP page). */}
+                {(() => {
+                  const due = signals.rfp?.deadline || signals.rfp?.detectedDeadline;
+                  if (!isRfp || !due) return null;
+                  const days = Math.ceil((new Date(`${due}T23:59:59`).getTime() - Date.now()) / 86400000);
+                  const tone = days < 0 ? 'bg-gray-100 text-gray-500 line-through' : days <= 7 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800';
+                  return (
+                    <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${tone}`} title={signals.rfp?.deadline ? 'Deadline set by hand' : `Read from ${signals.rfp?.deadlineFrom || 'the source'}: please confirm`}>
+                      Proposals due {formatDate(due)} · {days < 0 ? 'deadline passed' : days === 0 ? 'due today' : `${days} day${days === 1 ? '' : 's'} left`}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
           </div>

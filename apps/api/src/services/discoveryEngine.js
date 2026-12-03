@@ -16,9 +16,12 @@ import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOu
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
+import { defenseReason } from '../lib/defense';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { sendScanAlert } from '../lib/alerts';
 import { techCompanyReason, TECH_LINKEDIN_INDUSTRY } from '../lib/techCompany';
+import { jobAdvertReason } from '../lib/jobAdvert';
+import { findRfpDeadline } from '../lib/rfpDeadline';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
@@ -985,6 +988,19 @@ const GENERIC_NAMES = new Set(['government', 'govt', 'state', 'city', 'county', 
 // company page as search results show it (1 Tavily search), else the AI
 // (lib/companyIndustryAi.js). Stored on the profile, so it is saved with the
 // lead. Called only for companies that passed every other check.
+// Defence and military buyers are not leads (lib/defense.js, 2026-12-03).
+function companyDefenseReason(name, company, title = '', publisher = null) {
+  return defenseReason({
+    name,
+    website: company?.website,
+    linkedinIndustry: company?.linkedinIndustry,
+    aiIndustry: company?.aiIndustry,
+    description: [company?.description, company?.linkedinDescription].filter(Boolean).join(' '),
+    title,
+    publisher,
+  });
+}
+
 async function withAiIndustry(name, profile, context = '') {
   if (profile?.aiIndustry) return profile;
   // A software / IT LinkedIn industry already decides it (lib/techCompany.js).
@@ -1588,7 +1604,7 @@ export async function discoverFundedLeads(seenCompanies) {
     if (!funding) continue;
     const key = companyKey(funding.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
-    if (largeEnterpriseReason(funding.company) || publicSectorReason({ name: funding.company, title: item.title })) continue;
+    if (largeEnterpriseReason(funding.company) || publicSectorReason({ name: funding.company, title: item.title }) || defenseReason({ name: funding.company, title: item.title, publisher: item.publisher })) continue;
     if (!item.published_date || !isRecent(item.published_date, LEAD_MAX_AGE_DAYS)) continue;
     byCompany.set(key, { key, item, funding });
   }
@@ -1639,7 +1655,13 @@ export async function discoverFundedLeads(seenCompanies) {
         continue;
       }
       // IT and software companies are not leads (2026-12-03).
-      const techFunded = techCompanyReason({ industry, signals: { company: await withAiIndustry(name, profile, item.title), searchContext: item.title } });
+      const fundedCompany = await withAiIndustry(name, profile, item.title);
+      const defenseFunded = companyDefenseReason(name, fundedCompany, item.title, item.publisher);
+      if (defenseFunded) {
+        console.log(`   ⏭️  Skipped: ${name} (${defenseFunded})`);
+        continue;
+      }
+      const techFunded = techCompanyReason({ industry, signals: { company: fundedCompany, searchContext: item.title } });
       if (techFunded) {
         console.log(`   ⏭️  Skipped: ${name} (${techFunded})`);
         continue;
@@ -1796,7 +1818,10 @@ async function triggerQualifies({ name, title, lob, profile, industry, geo, ambi
   if (publicBody) return { skip: `${publicBody}: public sector` };
   if (isServicesFirm(profile?.linkedinIndustry)) return { skip: 'IT services / staffing firm: a competitor' };
   // IT and software companies are not leads (2026-12-03).
-  const techTrigger = techCompanyReason({ industry, signals: { company: await withAiIndustry(name, profile, title) } });
+  const triggerCompany = await withAiIndustry(name, profile, title);
+  const defenseTrigger = companyDefenseReason(name, triggerCompany, title);
+  if (defenseTrigger) return { skip: defenseTrigger };
+  const techTrigger = techCompanyReason({ industry, signals: { company: triggerCompany } });
   if (techTrigger) return { skip: techTrigger };
   if (ambiguousCio && INVESTMENT_FIRM.test(`${profile?.linkedinIndustry || ''} ${profile?.description || ''} ${industry}`)) {
     return { skip: '"CIO" at an investment / real-estate firm means Chief Investment Officer' };
@@ -1911,7 +1936,7 @@ export async function discoverTriggerLeads(seenCompanies) {
     if (!event) continue;
     const key = companyKey(event.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || checkedBefore.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
-    if (largeEnterpriseReason(event.company) || publicSectorReason({ name: event.company, title: item.title })) continue;
+    if (largeEnterpriseReason(event.company) || publicSectorReason({ name: event.company, title: item.title }) || defenseReason({ name: event.company, title: item.title, publisher: item.publisher })) continue;
     byCompany.set(key, { key, item, event });
   }
   // USA first (first-priority region), newest first within each edition.
@@ -2207,6 +2232,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
       // Press, news and RFP pages are read for intent; job postings aren't.
       const isRequirementItem = !isJobBoard(domain);
+      // RFP / news / web searches: a job advert is someone hiring, not an RFP (lib/jobAdvert.js).
+      const jobAdvert = isRequirementItem ? jobAdvertReason(result.url) : null;
+      if (jobAdvert) {
+        console.log(`   ⏭️  Skipped: ${result.title} (${jobAdvert}: a job advert, not an RFP)`);
+        continue;
+      }
       // A headline announcing a vendor already chosen, a contract awarded, a
       // partnership or a go-live is not a lead, whoever the company is.
       const chosen = isRequirementItem ? headlineShowsVendorChosen(result.title) : null;
@@ -2297,6 +2328,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector)`);
         continue;
       }
+      // Defence and military buyers and stories are not leads (checked again with the company profile).
+      const defenseByName = defenseReason({ name: companyName, title: result.title || '', publisher: result.publisher || null });
+      if (defenseByName) {
+        console.log(`   ⏭️  Skipped: ${companyName} (${defenseByName})`);
+        continue;
+      }
       const required = search.requireIndustry ? [].concat(search.requireIndustry) : null;
       if (required && !required.includes(industry)) {
         console.log(`   ⏭️  Skipped: ${companyName} (${industry}, not ${required.join(' / ')})`);
@@ -2363,6 +2400,14 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           return;
         }
         const needsReview = vendorCheck?.decision === 'review';
+        // RFPs and tenders: the submission deadline, read from the RFP page (lib/rfpDeadline.js).
+        const isRfp =
+          !fromTender &&
+          isRequirementItem &&
+          (vendorCheck?.status === 'open' || /\b(rfps?|rfqs?|rfis?|tenders?|request for (proposals?|quotations?|information|qualifications)|solicitations?|bids?)\b/i.test(`${result.title || ''} ${search.intent || ''}`));
+        const rfpDeadline = isRfp
+          ? await findRfpDeadline({ url: result.url, title: result.title, text: result.content, postedAt: published ? published.date : null }).catch(() => null)
+          : null;
         const score = needsReview
           ? scoreLead(industry, 50, 64)
           : vendorCheck?.status === 'open'
@@ -2392,9 +2437,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           return;
         }
         // IT and software companies are not leads (2026-12-03).
+        const companyInfo = await withAiIndustry(companyName, profile, result.title || '');
+        const defenseCompany = companyDefenseReason(companyName, companyInfo, result.title || '', result.publisher || null);
+        if (defenseCompany) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${defenseCompany})`);
+          return;
+        }
         const techCompany = techCompanyReason({
           industry,
-          signals: { company: await withAiIndustry(companyName, profile, result.title || ''), requirement, searchContext: `${result.title || ''} ${result.content || ''}` },
+          signals: { company: companyInfo, requirement, searchContext: `${result.title || ''} ${result.content || ''}` },
         });
         if (techCompany) {
           console.log(`   ⏭️  Skipped: ${companyName} (${techCompany})`);
@@ -2495,6 +2546,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
                 ] || 'Web search',
               // Official tenders: the deadline feeds the lead page's RFP panel.
               ...(fromTender ? { rfp: { deadline: result.deadline ? String(result.deadline).slice(0, 10) : null }, tender: { feed: result.provider, value: result.value, country: result.country } } : {}),
+              ...(rfpDeadline ? { rfp: { ...rfpDeadline, deadlineCheckedAt: new Date().toISOString() } } : {}),
               tavilyUrl: result.url,
               ...(itOpen ? { openItRoles: { ...itOpen, checkedAt: new Date().toISOString() } } : {}),
               postedAt: published ? published.date : null,

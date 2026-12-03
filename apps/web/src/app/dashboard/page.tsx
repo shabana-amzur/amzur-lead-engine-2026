@@ -593,7 +593,8 @@ export default function DashboardPage() {
   const hiringThisWeek = hiringLeads.filter(foundThisWeek).length;
   // Tenders whose deadline (from the notice or set on the lead) is within 7 days.
   const tendersClosingSoon = tenderLeads.filter((l: any) => {
-    const deadline = l.signals?.rfp?.deadline ? new Date(`${l.signals.rfp.deadline}T23:59:59`).getTime() : null;
+    const due = l.signals?.rfp?.deadline || l.signals?.rfp?.detectedDeadline;
+    const deadline = due ? new Date(`${due}T23:59:59`).getTime() : null;
     return deadline !== null && deadline >= Date.now() && deadline - Date.now() <= 7 * DAY_MS;
   }).length;
 

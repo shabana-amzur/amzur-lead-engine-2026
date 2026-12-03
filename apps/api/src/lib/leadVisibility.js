@@ -8,6 +8,7 @@ const { isServicesFirm } = require('./staffing');
 const { jobBoardOf } = require('./jobBoard');
 const { assessEnquiry } = require('./inbound');
 const { techCompanyReason } = require('./techCompany');
+const { leadDefenseReason } = require('./defense');
 
 // In a target region (or location unknown), and the kind of work wanted there
 // (Africa: ERP / NetSuite only).
@@ -25,6 +26,8 @@ function inTargetRegion(lead) {
   if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
   // IT and software companies are not leads (2026-12-03).
   if (techCompanyReason(lead)) return false;
+  // Defence and military buyers are not leads (2026-12-03).
+  if (leadDefenseReason(lead)) return false;
   const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
     .filter(Boolean)
     .join(' ');
@@ -34,7 +37,8 @@ function inTargetRegion(lead) {
 // An RFP whose deadline hasn't passed stays in the current view however old
 // the post (e.g. posted 26 days ago, proposals due tomorrow).
 function openDeadline(lead) {
-  const deadline = lead.signals?.rfp?.deadline;
+  // Set by hand, else read from the RFP page (lib/rfpDeadline.js).
+  const deadline = lead.signals?.rfp?.deadline || lead.signals?.rfp?.detectedDeadline;
   if (!deadline) return false;
   const end = new Date(`${deadline}T23:59:59`).getTime();
   return !Number.isNaN(end) && end >= Date.now();

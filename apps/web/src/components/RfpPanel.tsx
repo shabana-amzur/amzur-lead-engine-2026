@@ -30,7 +30,8 @@ export default function RfpPanel({ lead, onChange }: { lead: any; onChange: () =
   const signals = lead.signals || {};
   const saved = signals.rfp || {};
   const text = [signals.sourceTitle, signals.searchContext, signals.requirement?.headline, signals.requirement?.summary].filter(Boolean).join(' ');
-  const detected = findDeadline(text, signals.postedAt);
+  // Set by hand, else read by the scan from the RFP page (saved.detectedDeadline), else from the headline here.
+  const detected = saved.detectedDeadline || findDeadline(text, signals.postedAt);
   const deadline: string | null = saved.deadline || detected;
   const [editingDeadline, setEditingDeadline] = useState(false);
   const [deadlineInput, setDeadlineInput] = useState(deadline || '');
@@ -93,8 +94,11 @@ export default function RfpPanel({ lead, onChange }: { lead: any; onChange: () =
               </div>
               <div className="text-xs text-gray-600">
                 {daysLeft === null ? '' : daysLeft < 0 ? 'Deadline passed' : daysLeft === 0 ? 'Due today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
-                {!saved.deadline && detected ? ' · read from the source, please confirm' : ''}
+                {!saved.deadline && detected ? ` · read from ${saved.detectedDeadline ? (saved.deadlineFrom || 'the source').replace(/^The /, 'the ') : 'the headline'}, please confirm` : ''}
               </div>
+              {!saved.deadline && saved.detectedDeadline && saved.deadlineQuote && (
+                <div className="mt-1 text-[11px] italic text-gray-500">“{saved.deadlineQuote}”</div>
+              )}
             </>
           ) : (
             <div className="text-sm text-gray-500">Not stated in the source</div>
