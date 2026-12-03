@@ -18,8 +18,12 @@ const LABELS =
   'ID|Website|Legal name|Headquarters|LinkedIn|Industry codes|Industry|Company type|Type|Founded|Business model|SaaS|Social profiles|Social Profiles|Phone|Description|Employees|Leadership|Products and services|Keywords|Specialties|Company size';
 
 const field = (text, label) => {
-  const match = text.match(new RegExp(`${label}:\\s*(.+?)(?=\\s+(?:${LABELS}):|\\s*##|\\s*\\[\\.\\.\\.\\]|$)`));
-  return match ? match[1].trim().replace(/[,·]\s*$/, '') : null;
+  const match =
+    text.match(new RegExp(`${label}:\\s*(.+?)(?=\\s+(?:${LABELS}):|\\s*##|\\s*\\[\\.\\.\\.\\]|$)`)) ||
+    // Markdown layout some Tavily profiles use: "### Industry Software Development ### Company size ..."
+    text.match(new RegExp(`#{2,}\\s*${label}\\s+(?!#)(.+?)(?=\\s*#{2,}|\\s*\\[\\.\\.\\.\\]|$)`));
+  const value = match ? match[1].trim().replace(/[,·]\s*$/, '') : null;
+  return value && !/^n\/?a$/i.test(value) ? value : null;
 };
 
 const toUrl = (value) => {
@@ -287,7 +291,10 @@ async function findLinkedInIndustry(companyName) {
     const same = (heading && companyKey(heading) === key) || slugKey === key || (slugKey.startsWith(key) && key.length >= 4);
     if (!same) continue;
     const linkedinIndustry = field(text, 'Industry');
-    const linkedinDescription = cleanDescription(shorten(field(text, 'Description')));
+    // Some results are only the page's "About" text, without labels: use it as the description.
+    // Its pieces are joined: "[...]" marks a gap, and the first piece can be a sentence fragment.
+    const plain = !/\b(Description|Industry|Website):|#{2,}\s*(Description|Industry)\b/.test(text) ? text.replace(/\s*\[\.\.\.\]\s*/g, ' … ').slice(0, 700) : null;
+    const linkedinDescription = cleanDescription(shorten(field(text, 'Description') || plain));
     if (linkedinIndustry || linkedinDescription) {
       return { linkedinIndustry, linkedinDescription, linkedinUrl: `https://www.linkedin.com/company/${slug}` };
     }

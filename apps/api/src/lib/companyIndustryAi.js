@@ -15,10 +15,11 @@ const cache = new Map();
 
 const PROMPT = `Classify a company for a B2B IT services firm's lead list.
 Answer with exactly one category:
-- "Software / internet product company": its main business is its own software, SaaS, app, online platform or marketplace, or internet service (e.g. Airbnb, Twilio, Dropbox, Robinhood, a fintech or insurtech app).
+- "Software / internet product company": its main business is its own software, SaaS, app, online platform or marketplace, or internet service (e.g. Airbnb, Twilio, Dropbox, Robinhood, a fintech or insurtech app). A company selling its own technology platform counts here even when experts deliver part of it (e.g. Karat's interviewing platform).
 - "IT services / consulting firm": what it sells is IT work for clients: software development, IT consulting, IT staffing or managed IT. Management, financial, legal, translation, engineering, energy or other non-IT consulting is NOT this category.
 - "Other industry": any other business (manufacturer, energy or utility company, retailer, airline, hospital, insurer, bank, distributor, advisory firm, research institute, non-profit...), even if it uses or builds software internally.
-- "Unknown": you can't tell which company this is (a short or common name with no website or description), or you're unsure.
+- "Unknown": you don't recognise the company and the details given don't say what it does.
+Use what you know about the company (most are real, named companies such as Zeta Global or Karat), together with the details given.
 Use the LinkedIn industry, website and description when given; they describe the company itself. If the website seems to belong to a different company than the name and description, trust the description. The context only says why it is a lead: a company hiring developers or IT staff tells you nothing about what it sells.
 Return only JSON: {"category": "...", "industry": "<the company's industry in a few words>", "confidence": "high" | "medium" | "low"}.`;
 
