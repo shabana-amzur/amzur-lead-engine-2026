@@ -1,8 +1,11 @@
 // Public-sector buyers (governments, councils, agencies, public health bodies,
 // universities, official tenders) are not Amzur leads (decided 2026-12-01):
 // they are skipped by the scan and hidden from the lists. Website enquiries
-// are kept: someone contacted Amzur directly. CommonJS so scripts and tests can use it.
+// are kept: someone contacted Amzur directly. Texas public bodies are kept too:
+// they can buy from Amzur through its Texas DIR contracts (lib/texasDir.js,
+// decided 2026-12-03). CommonJS so scripts and tests can use it.
 const { PUBLIC_BODY, LARGE_PUBLIC_BODY } = require('./icp');
+const { isTexasDirBuyer } = require('./texasDir');
 
 // "agency" alone is too broad for names (a marketing agency is a business).
 const PUBLIC_NAME = new RegExp(PUBLIC_BODY.source.replace('|agency|', '|'), 'i');
@@ -21,10 +24,17 @@ const NON_PROFIT_NAME =
 const NON_PROFIT_INDUSTRY = /\b(religious institutions|non-?profit organi[sz]ations|civic (and|&) social organi[sz]ations|philanthropic fundraising services|philanthropy)\b/i;
 
 /**
- * @param {{ name?: string, industry?: string|null, linkedinIndustry?: string|null, tender?: boolean, leadType?: string }} lead
- * @returns {string|null} why the lead is public sector, or null
+ * @param {{ name?: string, industry?: string|null, linkedinIndustry?: string|null, tender?: boolean, leadType?: string, title?: string, location?: string }} lead
+ * @returns {string|null} why the lead is public sector (and not a lead), or null
  */
-function publicSectorReason({ name = '', industry = null, linkedinIndustry = null, tender = false, leadType, title = '' } = {}) {
+function publicSectorReason(lead = {}) {
+  const reason = publicSectorKind(lead);
+  // A Texas public body buys through Amzur's DIR contracts. Churches and non-profits stay out.
+  if (reason && reason !== 'church / non-profit' && isTexasDirBuyer(lead)) return null;
+  return reason;
+}
+
+function publicSectorKind({ name = '', industry = null, linkedinIndustry = null, tender = false, leadType, title = '' } = {}) {
   if (leadType === 'inbound_form') return null;
   if (tender) return 'official public tender';
   if (industry === 'Public Sector') return 'public sector';
@@ -45,6 +55,7 @@ function leadPublicSectorReason(lead) {
     tender: !!s.tender,
     leadType: s.leadType,
     title: [s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '),
+    location: [s.location, lead.hq].filter(Boolean).join(' '),
   });
 }
 

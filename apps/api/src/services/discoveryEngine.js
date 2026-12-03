@@ -115,6 +115,14 @@ const SEARCHES = [
     service: 'NetSuite & ERP Services',
     intent: 'Hiring for an ERP / NetSuite implementation',
   },
+  // InvoiceSyncPortal (amzur.com/erp/invoicesyncportal/): suppliers whose
+  // accounts-receivable staff upload invoices to customers' procurement portals by hand.
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("Accounts Receivable" OR "AR Specialist" OR "Billing Specialist") (Coupa OR Ariba OR Jaggaer) portal invoices',
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Hiring AR staff to upload invoices to customer portals (Coupa / Ariba)',
+  },
   {
     query: 'site:greenhouse.io OR site:lever.co "Senior Software Engineer" OR "Full Stack Engineer" OR "Mobile Engineer" new product',
     lob: 'Application Development',
@@ -614,6 +622,18 @@ const SEARCHES = [
     query: `${OPEN_CALL_TERMS} (cybersecurity OR "data analytics" OR "data platform" OR "IT services" OR "systems integrator" OR DevOps)`,
     lob: 'auto',
     intent: 'Open RFP / tender for IT services',
+  },
+  // Texas public bodies (amzur.com/dir-dbits-texas/, /dir-it-staffing-texas/):
+  // they can buy from Amzur through its Texas DIR contracts (DBITS DIR-CPO-6247,
+  // ITSAC DIR-CPO-5449), so they are leads though other public bodies are not
+  // (lib/texasDir.js, 2026-12-03). Free (Google News).
+  {
+    kind: 'news',
+    query: `(Texas OR TX) ("City of" OR County OR ISD OR "school district" OR "Texas Department" OR university OR "state agency") ${OPEN_CALL_TERMS} (software OR ERP OR "application development" OR modernization OR cloud OR "data analytics" OR "staff augmentation" OR IT)`,
+    lob: 'auto',
+    requireRegion: 'USA',
+    allowUnknownRegion: true,
+    intent: 'Texas public body: open RFP for IT (can buy through Amzur\'s Texas DIR contracts)',
   },
   {
     kind: 'news',

@@ -15,6 +15,7 @@
 //   unverified  nothing fails but something couldn't be confirmed: shown, flagged
 // CommonJS so scripts can require it too.
 const { largeEnterpriseReason } = require('./largeEnterprise');
+const { isTexasDirBuyer, DIR_CONTRACTS } = require('./texasDir');
 
 const ICP = {
   minRevenue: 10e6,
@@ -201,7 +202,10 @@ function checkIcp(lead) {
   const forService = rules.label ? ` for ${rules.label}` : '';
   let size;
   const tooLarge = largeEnterpriseReason(name);
+  // Texas public bodies buy through Amzur's Texas DIR contracts, whatever their size.
+  const texasDir = publicSector && isTexasDirBuyer({ name, title: signals.sourceTitle || '', location: `${signals.location || ''} ${lead.hq || ''}` });
   if (tooLarge) size = { status: 'outside', reason: `Large enterprise, well above ${money(rules.maxRevenue)} revenue` };
+  else if (texasDir) size = { status: 'match', reason: `Texas public body: can buy from Amzur directly through its Texas DIR contracts (${DIR_CONTRACTS})` };
   else if (LARGE_PUBLIC_BODY.test(name)) size = { status: 'outside', reason: 'National / federal public body, far larger than the ICP' };
   else if (typeof revenue === 'number' && revenue > 0) {
     if (revenue < rules.minRevenue) size = { status: 'outside', reason: `Revenue ${money(revenue)} is below ${money(rules.minRevenue)}${forService}` };

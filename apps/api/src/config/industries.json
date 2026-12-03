@@ -103,7 +103,14 @@
         "senior living",
         "revenue cycle",
         "hl7",
-        "fhir"
+        "fhir",
+        "pharmacy benefit manager",
+        "pharmacy benefit management",
+        "pbm",
+        "patient portal",
+        "care coordination",
+        "clinical decision support",
+        "claims denials"
       ]
     },
     {
@@ -135,7 +142,13 @@
         "managing general agent",
         "actuarial",
         "guidewire",
-        "duck creek"
+        "duck creek",
+        "quote-to-bind",
+        "claims adjudication",
+        "first notice of loss",
+        "fnol",
+        "sapiens",
+        "policy admin"
       ]
     },
     {
@@ -172,7 +185,17 @@
         "oil pipeline",
         "gas pipeline",
         "atomic",
-        "atomics"
+        "atomics",
+        "smart grid",
+        "grid modernization",
+        "scada",
+        "electric cooperative",
+        "water utility",
+        "substation",
+        "demand response",
+        "distributed energy resources",
+        "meter data management",
+        "customer information system"
       ]
     },
     {
@@ -295,7 +318,10 @@
         "glass manufacturer",
         "commercial printing",
         "manufacturing plant",
-        "production plant"
+        "production plant",
+        "smart manufacturing",
+        "production scheduling",
+        "quality inspection"
       ]
     },
     {
@@ -338,7 +364,12 @@
         "beverage distributor",
         "parts distributor",
         "industrial distributor",
-        "warehousing and distribution"
+        "warehousing and distribution",
+        "third-party logistics",
+        "3pl",
+        "logistics provider",
+        "fulfillment center",
+        "fulfilment centre"
       ]
     },
     {
@@ -362,7 +393,12 @@
         "omnichannel",
         "point of sale",
         "merchandising",
-        "shopify"
+        "shopify",
+        "loyalty program",
+        "store operations",
+        "multi-location retail",
+        "consumer goods",
+        "trade promotion"
       ]
     },
     {

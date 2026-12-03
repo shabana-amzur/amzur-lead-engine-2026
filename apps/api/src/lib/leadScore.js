@@ -25,15 +25,15 @@ const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.pr
 
 const SERVICE_AREAS = [
   // Traceability (e.g. pharma track-and-trace rules) is ERP / supply-chain work.
-  ['ERP / NetSuite', /\b(netsuite|erp|sap|s\/4 ?hana|oracle|dynamics 365|workday|business central|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking|inventory management|supply chain|quickbooks|tally( prime)?|zoho books|ap automation|(2|3|two|three)[- ]way match(ing)?|wms|warehouse management|etims|m-pesa reconciliation|oneworld)\b/i],
-  ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|data cent(er|re)|migration)\b/i],
-  ['Application development', /\b(software|application|app|portal|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|api)\b/i],
-  ['Legacy modernization', /\b(legacy|mainframe|cobol|moderni[sz]\w*|system replacement|core (system|banking))\b/i],
-  ['Automation / AI', /\b(automation|rpa|uipath|ai|machine learning|llm|agentic|scada)\b/i],
-  ['Data', /\b(data (platform|engineering|warehouse|analytics|pipeline)|analytics|business intelligence|snowflake|databricks)\b/i],
+  ['ERP / NetSuite', /\b(netsuite|erp|sap|s\/4 ?hana|oracle|dynamics 365|workday|business central|track[- ](and|&)[- ]trace|traceability|seriali[sz]ation|lot tracking|inventory management|supply chain|quickbooks|tally( prime)?|zoho books|ap automation|(2|3|two|three)[- ]way match(ing)?|wms|warehouse management|etims|m-pesa reconciliation|oneworld|sage (50|100|200|300|intacct|x3)|month[- ]end close|financial close|procure[- ]to[- ]pay|order[- ]to[- ]cash|(coupa|ariba|jaggaer) (supplier|invoic\w*)|cpq (for|in|with|on|and) netsuite|netsuite cpq|point[- ]of[- ]sale|demand planning)\b/i],
+  ['Cloud', /\b(cloud|aws|azure|gcp|google cloud|data cent(er|re)|migration|disaster recovery|business continuity|finops|well[- ]architected)\b/i],
+  ['Application development', /\b(software|application|app|portal|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|api|saas (product|platform) (build|development)|mvp|prototype|marketplace|build\w* (an? |our |the )?iot (platform|app|solution)|iot (platform|app|solution) development|multi[- ]tenant|policy administration|quote[- ]to[- ]bind|claims (platform|system|portal)|patient portal|telehealth|hl7|fhir)\b/i],
+  ['Legacy modernization', /\b(legacy|mainframe|cobol|moderni[sz]\w*|system replacement|core (system|banking)|as\/?400|iseries|powerbuilder|oracle forms|vb6|\.net framework|java ee|j2ee|angularjs|silverlight|client[- ]server)\b/i],
+  ['Automation / AI', /\b(automation|rpa|uipath|ai|machine learning|llm|agentic|scada|computer vision|ocr|document (intelligence|processing)|predictive (maintenance|analytics)|demand forecasting|load forecasting|fraud detection|anomaly detection|defect detection|chatbots?|nlp)\b/i],
+  ['Data', /\b(data (platform|engineering|warehouse|analytics|pipeline|quality)|analytics|business intelligence|snowflake|databricks|power bi|tableau|etl|esg reporting|sustainability reporting)\b/i],
   ['DevOps / platform', /\b(devops|sre|kubernetes|terraform|ci\/cd|platform engineer\w*)\b/i],
-  ['IT staffing / extended team', /\b(contract[- ]to[- ]hire|\(contract\)|contract (role|position|developers?|engineers?)|it staffing|staff augmentation|team augmentation|extended team|dedicated (team|developers))\b/i],
-  ['Integration / IT services', /\b(integrat\w+|managed services|service desk|it services|cyber ?security)\b/i],
+  ['IT staffing / extended team', /\b(contract[- ]to[- ]hire|\(contract\)|contract (role|position|developers?|engineers?)|it staffing|staff augmentation|team augmentation|extended team|dedicated (team|developers)|temp[- ]to[- ]perm|permanent placement|direct[- ]hire|build[- ]operate[- ]transfer|nearshore|offshore (team|development))\b/i],
+  ['Integration / IT services', /\b(integrat\w+|managed services|service desk|it services|cyber ?security|application (support|maintenance)|managed application|load testing|performance testing|accessibility (testing|audit)|wcag|test automation|qa (outsourcing|partner)|noc)\b/i],
 ];
 
 // Job posts: a plain full-time hire is weak intent (they want an employee).
@@ -41,9 +41,9 @@ const SERVICE_AREAS = [
 // an end (a migration, an ERP rollout, a go-live), or working with partners.
 const JOB_OUTSIDE_HELP = [
   [/\b(contract(-to-hire)?|contractor|fixed[- ]term|interim|temporary|freelance|\d+[- ]month (contract|assignment|project)|project[- ]based|statement of work)\b/i, 'contract or interim role'],
-  [/\b((netsuite|sap|s\/4 ?hana|erp|salesforce|dynamics( 365)?|workday|oracle|crm) (implementation|rollout|roll-out|migration|go[- ]live|upgrade)|(implement|roll out|migrate to|move to) (a new |our new )?(netsuite|sap|erp|salesforce|dynamics|workday|crm))\b/i, 'system rollout or migration'],
-  [/\b(migrat(e|ing|ion) (from|to|off|of)|moderni[sz](e|ing|ation) (of )?(our|the|a|legacy)|legacy (system|platform|application)s? (replacement|modernization|migration)|go[- ]live|greenfield)\b/i, 'modernization or migration project'],
-  [/\b(implementation partners?|systems? integrators?|consultan(t|cy|cies) (partners?|firms?)|outsourc\w+|offshore (team|partner|vendor)s?|managed service providers?|third[- ]party (vendors?|partners?|consultants?))\b/i, 'works with outside partners'],
+  [/\b((netsuite|sap|s\/4 ?hana|erp|salesforce|dynamics( 365)?|workday|oracle|crm) (implementation|rollout|roll-out|migration|go[- ]live|upgrade)|(implement|roll out|migrate to|move to) (a new |our new )?(netsuite|sap|erp|salesforce|dynamics|workday|crm)|(sage|quickbooks|tally|zoho books) to netsuite|netsuite (rescue|optimi[sz]ation|re-?implementation))\b/i, 'system rollout or migration'],
+  [/\b(migrat(e|ing|ion) (from|to|off|of)|moderni[sz](e|ing|ation) (of )?(our|the|a|legacy)|legacy (system|platform|application)s? (replacement|modernization|migration)|go[- ]live|greenfield|(as\/?400|iseries|powerbuilder|oracle forms|vb6|\.net framework|java ee|angularjs) (migration|modernization|modernisation|rewrite|replacement)|end[- ]of[- ](life|support) (system|platform|application|software))\b/i, 'modernization or migration project'],
+  [/\b(implementation partners?|systems? integrators?|consultan(t|cy|cies) (partners?|firms?)|outsourc\w+|offshore (team|partner|vendor)s?|managed service providers?|third[- ]party (vendors?|partners?|consultants?)|build[- ]operate[- ]transfer|manag(e|ing) (external|offshore|outsourced|vendor) (teams?|vendors?|partners?|delivery)|vendor (management|oversight))\b/i, 'works with outside partners'],
 ];
 
 function jobOutsideHelp(lead, signals) {
