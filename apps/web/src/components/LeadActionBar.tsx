@@ -1,12 +1,13 @@
 'use client';
 
 // The strip at the top of a lead: the explainable lead score and its
-// breakdown. (Sales-activity controls such as status, owner, next action and
-// "not relevant" are hidden for now; the API still supports them via
-// PATCH /api/leads/:id/workflow.)
+// breakdown, Verified / Not relevant, and (verified leads only) follow-up:
+// email sent, call scheduled with whom, lead status. (Owner and next action
+// are hidden for now; the API still supports them via PATCH /api/leads/:id/workflow.)
 import { useState } from 'react';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
+import FollowUpControls from '@/components/FollowUpControls';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { useMarketingUser } from '@/lib/marketingUser';
 
@@ -49,6 +50,14 @@ export default function LeadActionBar({ lead, onChange }: { lead: any; onChange?
           {!user && <GoogleSignIn size="small" />}
         </div>
       </div>
+
+      {/* Follow-up: only once the lead is verified. */}
+      {lead.signals?.workflow?.verified && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-100 pt-3">
+          <span className="text-xs font-medium uppercase text-gray-500">Follow-up</span>
+          <FollowUpControls lead={lead} onChange={onChange} />
+        </div>
+      )}
 
       {showScore && lead.scoreBreakdown && (
         <div className="mt-3 border-t border-gray-100 pt-3">

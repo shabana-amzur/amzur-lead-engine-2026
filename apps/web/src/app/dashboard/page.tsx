@@ -10,6 +10,7 @@ import { REGION_OPTIONS, leadRegion, regionLabel } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
+import FollowUpControls from '@/components/FollowUpControls';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import NotRelevantCheckbox, { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -1344,6 +1345,11 @@ export default function DashboardPage() {
                           <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Review required</span>
                         )}
                       </div>
+                      {verifiedView && (
+                        <div className="mt-2 rounded-md border border-gray-200 bg-white px-2.5 py-2">
+                          <FollowUpControls lead={lead} onChange={() => refreshLeads()} />
+                        </div>
+                      )}
                       <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-gray-500">
                         <span>
                           {source.type} · {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -1379,6 +1385,11 @@ export default function DashboardPage() {
                         Not relevant
                       </th>
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '160px'}}>Company</th>
+                      {verifiedView && (
+                        <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{ width: '200px' }} title="Email sent, call scheduled (with whom) and lead status">
+                          Follow-up
+                        </th>
+                      )}
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
                       {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '104px')}
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '110px'}}>Intent Signal</th>
@@ -1441,6 +1452,11 @@ export default function DashboardPage() {
                               : 'Location unknown'}
                           </div>
                         </td>
+                        {verifiedView && (
+                          <td className="px-2.5 2xl:px-4 py-3 align-top" onClick={(e) => e.stopPropagation()}>
+                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact />
+                          </td>
+                        )}
                         <td className="px-2.5 2xl:px-4 py-3">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
                             {lead.industry || 'Other'}

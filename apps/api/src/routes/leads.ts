@@ -74,6 +74,8 @@ function creditUser(req: AuthRequest, res: Response) {
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { searchNews } = require('../lib/freeSources');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { hasFollowUp, applyFollowUp } = require('../lib/followUp');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { findAboutDescription } = require('../lib/companyAbout');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { readLinkedInPost, requirementFromPost } = require('../lib/linkedinPost');
@@ -851,6 +853,16 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
       workflow.verifiedAt = verified ? new Date().toISOString() : null;
       workflow.verifiedBy = verified ? who : null;
       workflow.verifiedByEmail = verified ? user.email : null;
+    }
+    // Follow-up on a verified lead: email sent, call scheduled (with whom) and
+    // lead status. Needs Google sign-in and a verified lead (lib/followUp.js).
+    if (hasFollowUp(body)) {
+      const user = signedInUser(req);
+      if (!user) return res.status(401).json({ error: 'Sign in with Google to update follow-up.' });
+      req.user = { userId: user.userId, email: user.email };
+      const result = applyFollowUp(workflow, body, user.name || user.email);
+      if (result.error) return res.status(400).json({ error: result.error });
+      entries.push(...result.entries);
     }
     if (body.owner !== undefined) {
       const owner = String(body.owner || '').trim() || null;
