@@ -550,9 +550,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
                   )}
                   {(lead.secondaryServices || []).length > 0 && (
-                    <span className="text-gray-500" title="Other Amzur services the same need calls for">
+                    <span className="text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>
                       {' '}· also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
                     </span>
+                  )}
+                  {lead.noItTeam && (lead.secondaryServices || []).length > 0 && (
+                    <span className="mt-0.5 block text-xs text-gray-500">{lead.noItTeam}</span>
                   )}
                 </span>
                 {sourceUrl && (

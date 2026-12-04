@@ -1507,7 +1507,7 @@ export default function DashboardPage() {
                             lead.recommendedService || '-'
                           )}
                           {(lead.secondaryServices || []).length > 0 && (
-                            <div className="mt-0.5 text-[11px] text-gray-500" title="Other Amzur services the same need calls for">also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
+                            <div className="mt-0.5 text-[11px] text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
                           )}
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">

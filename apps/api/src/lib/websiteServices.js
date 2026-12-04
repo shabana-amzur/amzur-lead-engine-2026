@@ -4,7 +4,8 @@
 // needs, read from its text. Each belongs to a dashboard line of business
 // (lead.lob); only that line's services are considered, most specific first.
 // IT Staffing, Extended Team and Process Automation leads have no website
-// service. CommonJS so scripts and tests can use it.
+// service (but see noItTeamServices). CommonJS so scripts and tests can use it.
+const { noItTeamReason } = require('./noItTeam');
 
 /** @type {{ name: string, group: string, lob: string, pattern: RegExp }[]} */
 const WEBSITE_SERVICES = [
@@ -98,6 +99,30 @@ const LINE_CONTEXT = {
 const HIRING_LINES = new Set(['Staffing', 'Extended', 'Offshore']);
 const MAX_SECONDARY = 2;
 
+// Hiring leads at a company with no IT team of its own (decided 2026-12-04):
+// besides IT Staffing / Extended Team, the service the role points to (most
+// specific first; managed IT when nothing else fits), and for IT Staffing an
+// Extended Team too: with no one in-house to manage contractors, a managed
+// team fits.
+const ROLE_SERVICES = [
+  ['NetSuite Support Services', /\b(netsuite|erp)\b/i],
+  ['Managed Testing Services', /\b(qa|quality assurance|test(ers?|ing)?|sdet)\b/i],
+  ['Managed Application Services', /\b(application support|app support|production support)\b/i],
+  ['Machine Learning & Deep Learning', /\b(machine learning|ml engineer|data scien\w+|ai engineer)\b/i],
+  ['Managed Infrastructure Services', /\b(help ?desk|service desk|it support|desktop support|support technician|it technician|it (specialist|generalist|administrator|manager|coordinator|director)|sys(tems?)? ?admin\w*|network|infrastructure|devops|cloud|aws|azure|security)\b/i],
+  ['Custom Software Development', /\b(developers?|programmers?|software|full[- ]?stack|front[- ]?end|back[- ]?end|web|mobile|ios|android|\.net|java|python|react)\b/i],
+];
+const FALLBACK_ROLE_SERVICE = 'Managed Infrastructure Services';
+
+function noItTeamServices(lead) {
+  const text = needText(lead);
+  const name = (ROLE_SERVICES.find(([, pattern]) => pattern.test(text)) || [FALLBACK_ROLE_SERVICE])[0];
+  const service = WEBSITE_SERVICES.find((candidate) => candidate.name === name);
+  const found = [{ name: service.name, group: service.group }];
+  if (lead.lob === 'Staffing') found.push({ name: 'Extended Team', group: 'Extended Team' });
+  return found;
+}
+
 /**
  * Other services the need calls for, besides its main one.
  * @returns {{ name: string, group: string }[]}
@@ -105,7 +130,8 @@ const MAX_SECONDARY = 2;
 function secondaryServicesOf(lead) {
   const s = (lead && lead.signals) || {};
   const req = s.requirement || {};
-  if (!lead || !lead.lob || HIRING_LINES.has(lead.lob)) return [];
+  if (lead && HIRING_LINES.has(lead.lob)) return noItTeamReason(lead) ? noItTeamServices(lead) : [];
+  if (!lead || !lead.lob) return [];
   if (req.kind === 'job' || /greenhouse\.io|lever\.co|ashbyhq\.com|\/\/jobs\./i.test(s.tavilyUrl || '') || s.netsuiteHiring) return [];
   const text = needText(lead);
   if (!text) return [];

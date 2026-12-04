@@ -26,6 +26,9 @@ const { scoreLead } = require('../lib/leadScore');
 const { websiteServiceOf, secondaryServicesOf } = require('../lib/websiteServices');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { LOB_SERVICES } = require('../config/lobServices');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { noItTeamReason } = require('../lib/noItTeam');
+const HIRING_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);
 
 function withChecks(lead: any) {
   const icp = checkIcp(lead);
@@ -43,7 +46,10 @@ function withChecks(lead: any) {
   const recommendedService = (lead.lob && LOB_SERVICES[lead.lob]) || lead.recommendedService;
   // Other services the same need calls for ("also: NetSuite Integration").
   const secondaryServices = secondaryServicesOf(lead);
-  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, ...(enquiry ? { enquiry } : {}) };
+  // IT Staffing / Extended Team leads at a company with no IT team of its own
+  // get those extra services; the reason is shown beside them.
+  const noItTeam = HIRING_LOBS.has(lead.lob) ? noItTeamReason(lead) : null;
+  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)
