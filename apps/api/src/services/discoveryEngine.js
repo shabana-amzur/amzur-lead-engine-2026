@@ -17,6 +17,7 @@ import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
+import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { sendScanAlert } from '../lib/alerts';
 import { techCompanyReason, TECH_LINKEDIN_INDUSTRY } from '../lib/techCompany';
@@ -875,9 +876,10 @@ function extractCompanyName(result) {
   
   // For job boards, extract company name from title
   if (domain?.includes('greenhouse.io') || domain?.includes('lever.co') || domain?.includes('jobs.')) {
-    // Title format: "DevOps Engineer at Stripe" or "Stripe - DevOps Engineer"
-    const atMatch = result.title.match(/at\s+([A-Z][a-zA-Z0-9\s&]+?)(?:\s*[-|]|$)/);
-    if (atMatch) return atMatch[1].trim();
+    // Title format: "DevOps Engineer at Stripe" or "Stripe - DevOps Engineer".
+    // A hyphenated name stays whole ("NetSuite Lead at Myers-Holum" was saved as "Myers").
+    const atName = employerInTitle(result.title);
+    if (atName) return atName;
     
     const dashMatch = result.title.match(/^([A-Z][a-zA-Z0-9\s&]+?)\s+[-–|]\s+/);
     if (dashMatch) return dashMatch[1].trim();
@@ -929,7 +931,7 @@ const GENERIC_NAMES = new Set(['government', 'govt', 'state', 'city', 'county', 
 // (lib/companyIndustryAi.js). Stored on the profile, so it is saved with the
 // lead. Called only for companies that passed every other check.
 // Defence and military buyers are not leads (lib/defense.js, 2026-12-03).
-function companyDefenseReason(name, company, title = '', publisher = null) {
+function companyDefenseReason(name, company, title = '', publisher = null, jobText = null) {
   return defenseReason({
     name,
     website: company?.website,
@@ -938,6 +940,7 @@ function companyDefenseReason(name, company, title = '', publisher = null) {
     description: [company?.description, company?.linkedinDescription].filter(Boolean).join(' '),
     title,
     publisher,
+    jobText,
   });
 }
 
@@ -2248,6 +2251,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (IT services / staffing firm: a competitor, not a buyer)`);
           return;
         }
+        // The same, read on the job page itself, plus government-contract work
+        // (Myers-Holum, Netlight, RIVA Solutions, 2026-12-05).
+        const providerJob = isJobBoard(domain)
+          ? providerJobReason({ companyName, title: result.title || '', summary: [requirement?.headline, requirement?.summary].filter(Boolean).join('. '), text: result.content || '' })
+          : null;
+        if (providerJob) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${providerJob})`);
+          return;
+        }
         // IT and software companies are not leads (2026-12-03).
         const companyInfo = await withAiIndustry(companyName, profile, result.title || '');
         // The AI's answer can name a public body ("Other industry: government").
@@ -2256,7 +2268,8 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByAi}: public sector)`);
           return;
         }
-        const defenseCompany = companyDefenseReason(companyName, companyInfo, result.title || '', result.publisher || null);
+        // A job ad's own introduction of the company counts (CHAOS Industries: "empowering warfighters").
+        const defenseCompany = companyDefenseReason(companyName, companyInfo, result.title || '', result.publisher || null, isJobBoard(domain) ? [requirement?.headline, requirement?.summary].filter(Boolean).join('. ') : null);
         if (defenseCompany) {
           console.log(`   ⏭️  Skipped: ${companyName} (${defenseCompany})`);
           return;

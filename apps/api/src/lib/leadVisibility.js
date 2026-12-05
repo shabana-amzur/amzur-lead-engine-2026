@@ -9,6 +9,7 @@ const { jobBoardOf } = require('./jobBoard');
 const { assessEnquiry } = require('./inbound');
 const { techCompanyReason } = require('./techCompany');
 const { leadDefenseReason } = require('./defense');
+const { leadProviderJobReason } = require('./providerHiring');
 const { HIRING_LOBS } = require('./searchValidation');
 const { isNetSuiteHiringLead } = require('./netsuiteHiring');
 
@@ -26,6 +27,9 @@ function inTargetRegion(lead) {
   if (leadPublicSectorReason(lead)) return false;
   // A job posting from an IT services / consulting / staffing firm is a competitor hiring.
   if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
+  // Read on the job page itself: a competitor named in the title, a firm hiring
+  // for its client or calling itself a consultancy, or government-contract work (2026-12-05).
+  if (leadProviderJobReason(lead)) return false;
   // IT and software companies are not leads (2026-12-03).
   if (techCompanyReason(lead)) return false;
   // A job posting is only an IT Staffing / Extended Team lead, not a requirement

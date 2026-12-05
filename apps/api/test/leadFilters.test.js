@@ -232,3 +232,40 @@ test('Dedupe keeps the copy marked not relevant, so the company stays in that li
   assert.equal([newer, unmarked, older].sort(keepOrder)[0].id, 'unmarked');
   assert.equal([newer, older].sort(keepOrder)[0].id, 'older');
 });
+
+test('Job postings from competitors, consultancies and government contractors are not leads (flagged 2026-12-05)', () => {
+  const { providerJobReason, employerInTitle } = require('../src/lib/providerHiring');
+  const { defenseReason } = require('../src/lib/defense');
+  // Myers-Holum: a competitor, saved as "Myers" when the name was cut at the hyphen.
+  assert.equal(employerInTitle('MHI Talent Solutions - NetSuite Lead at Myers-Holum'), 'Myers-Holum');
+  assert.equal(employerInTitle('Job Application for Software Engineer (Scheduler), London at Isomorphic Labs'), 'Isomorphic Labs');
+  assert.match(providerJobReason({ companyName: 'Myers', title: 'MHI Talent Solutions - NetSuite Lead at Myers-Holum' }), /competitor \(Myers Holum\)/);
+  assert.match(
+    providerJobReason({ companyName: 'MHI', summary: 'This pivotal position resides with one of our Talent Solutions client where we have established a strong partnership. The client is implementing NetSuite ERP (Phase 1).' }),
+    /hiring for its client/
+  );
+  // Netlight: a consultancy, with no LinkedIn industry found.
+  assert.match(
+    providerJobReason({ companyName: 'Netlight', title: 'Netlight - Backend & Cloud Engineer', summary: 'Netlight is an international digital consulting firm, helping leading companies to succeed in the digital landscape, from advice to implementation. Our service contains the collective intelligence of more than 2000 consultants.' }),
+    /consulting firm/
+  );
+  // RIVA Solutions: government-contract work.
+  assert.match(
+    providerJobReason({ companyName: 'RIVA Solutions, Inc.', title: 'Job Application for Application Developer at RIVA Solutions, Inc.', summary: 'RIVA Solutions is hiring an Application Developer to maintain and extend the Manufacturing Extension Partnership Enterprise Information System (MEIS) for NIST MEP at the U.S. Department of Commerce.' }),
+    /government contractor/
+  );
+  // CHAOS Industries: defence, said only in the job ad.
+  assert.match(
+    defenseReason({ name: 'CHAOS Industries', jobText: "CHAOS Industries is redefining modern defense with a multi-product portfolio. The company's products are powered by Coherent Distributed Networks, empowering warfighters, commercial air operators, and border protection teams." }),
+    /defence industry \(job ad/
+  );
+  // Genuine buyers hiring stay leads.
+  for (const job of [
+    { companyName: 'CI Azumano', title: 'Job Application for Senior Cloud Engineer at CI Azumano', summary: "CI Azumano is Seneca Holdings' full-service travel management company for businesses, governments, and personal travelers." },
+    { companyName: 'Bluesight', title: 'Bluesight - Senior Software Engineer - 340B', summary: "Bluesight is looking for a Senior Full-Stack Software Engineer to help us grow our suite of healthcare data products. Our hospital and pharmacy customers rely on us." },
+    { companyName: 'Acme Health', title: 'Data Engineer at Acme Health', summary: 'Acme Health is a leading provider of home healthcare services.', text: 'Know your rights: workplace discrimination is illegal. Poster from the U.S. Department of Labor.' },
+  ]) {
+    assert.equal(providerJobReason(job), null, job.companyName);
+  }
+  assert.equal(defenseReason({ name: 'Bluesight', jobText: 'Bluesight powers hospital and pharmacy operations.' }), null);
+});

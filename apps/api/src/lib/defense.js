@@ -14,6 +14,11 @@ const DEFENSE_INDUSTRY = /\b(defen[cs]e|armed forces|military)\b/i;
 // The company's own description: defence as its business, not one market among many.
 const DEFENSE_DESCRIPTION =
   /\b(defen[cs]e (contractor|company|firm|prime|agency|industry)|warfighters?|armed forces|department of (defen[cs]e|the (army|navy|air force))|(u\.?s\.?|united states|royal|british) (army|navy|air force|space force|marine corps|military)|military (branch|command|unit|service|organi[sz]ation)|space force|missile defen[cs]e|ministry of defen[cs]e)\b/i;
+// A job ad's own introduction of the company (CHAOS Industries, flagged
+// 2026-12-05: "redefining modern defense ... empowering warfighters", with no
+// company profile found). Strong wording only: a job ad may name defence as one market.
+const DEFENSE_JOB_TEXT =
+  /\b(warfighters?|(redefining|reimagining|transforming) (modern |national )?defen[cs]e|modern defen[cs]e|defen[cs]e (contractor|company|tech(nology)? company|prime)|armed forces|missile defen[cs]e)\b/i;
 // Headlines about defence buying ("Pentagon awards ...", "Army seeks ...").
 const DEFENSE_HEADLINE =
   /\b(defen[cs]e (department|contracts?|contractors?|industry|industrial|programs?|acquisition|procurement|agency|logistics|sector|budget|primes?)|department of (defen[cs]e|the (army|navy|air force))|ministry of defen[cs]e|military|warfighters?|missiles?|munitions|weapons? systems?)\b/i;
@@ -25,9 +30,9 @@ const DEFENSE_PUBLISHER =
 
 /**
  * Why the company or story is defence / military, or null.
- * @param {{ name?: string, website?: string|null, linkedinIndustry?: string|null, aiIndustry?: string|null, description?: string|null, title?: string, publisher?: string|null, leadType?: string, addedManually?: boolean }} item
+ * @param {{ name?: string, website?: string|null, linkedinIndustry?: string|null, aiIndustry?: string|null, description?: string|null, title?: string, publisher?: string|null, jobText?: string|null, leadType?: string, addedManually?: boolean }} item
  */
-function defenseReason({ name = '', website = null, linkedinIndustry = null, aiIndustry = null, description = null, title = '', publisher = null, leadType, addedManually } = {}) {
+function defenseReason({ name = '', website = null, linkedinIndustry = null, aiIndustry = null, description = null, title = '', publisher = null, jobText = null, leadType, addedManually } = {}) {
   if (leadType === 'inbound_form' || addedManually) return null;
   if (DEFENSE_NAME.test(name)) return `defence / military (${name})`;
   if (website && /\.mil(\/|:|$)/i.test(String(website).replace(/^https?:\/\//i, '').split(/[/?#]/)[0] + '/')) return `defence / military (${website})`;
@@ -35,6 +40,8 @@ function defenseReason({ name = '', website = null, linkedinIndustry = null, aiI
   if (DEFENSE_INDUSTRY.test(String(aiIndustry || '').replace(/^[^:]*:/, ''))) return `defence industry (${aiIndustry})`;
   const described = String(description || '').match(DEFENSE_DESCRIPTION);
   if (described) return `defence industry ("${described[0]}")`;
+  const jobDescribed = String(jobText || '').match(DEFENSE_JOB_TEXT);
+  if (jobDescribed) return `defence industry (job ad: "${jobDescribed[0]}")`;
   const headline = String(title || '').match(DEFENSE_HEADLINE) || String(title || '').match(DEFENSE_HEADLINE_NAMES);
   if (headline) return `defence / military story ("${headline[0]}")`;
   if (publisher && DEFENSE_PUBLISHER.test(publisher)) return `defence news (${publisher})`;
@@ -56,6 +63,8 @@ function leadDefenseReason(lead) {
     // LinkedIn posts: the asker's words, not a headline about a buyer.
     title: s.leadType === 'linkedin_post' ? '' : [s.sourceTitle, req.headline].filter(Boolean).join(' '),
     publisher,
+    // The job ad's own introduction of the company (job postings only).
+    jobText: req.kind === 'job' || /greenhouse\.io|lever\.co|ashbyhq\.com/i.test(s.tavilyUrl || '') ? [req.headline, req.summary].filter(Boolean).join('. ') : null,
     leadType: s.leadType,
     addedManually: s.addedManually,
   });
