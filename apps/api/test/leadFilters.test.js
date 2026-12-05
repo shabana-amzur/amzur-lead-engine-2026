@@ -28,6 +28,8 @@ const BUYERS = {
     'Looking for a development company to build a web application for our clinic, with a patient portal.',
   'website plus customer portal':
     'Can anyone recommend a web development company to build our website and customer portal?',
+  'owner of several businesses asking for a partner':
+    'I run three distribution companies and our businesses need a NetSuite partner. Can anyone recommend a NetSuite implementation partner?',
   'company that already has a fractional CTO':
     'Our fractional CTO is leading the roadmap and we are looking for a development partner to build our mobile app.',
 };
@@ -68,6 +70,14 @@ const NOT_LEADS = {
   'finding AI agencies for her students, not for herself (Ariel Renous, marked not relevant 2026-12-01)': [
     "Ariel Renous' Post LinkedIn friends, any recommendations for exceptional AI implementation agencies or consultants? A little-known fact about Augment is that 45% of our students are business owners. They come to us because they want to learn how to implement AI in their businesses, but many also ask us to find someone to implement it for them. Which brings me to my question: If you know someone great (or you are one), I'd love to connect!",
     /reseller/,
+  ],
+  'MSP introducing itself and listing its services (Technology Unlimited of Malvern, flagged 2026-12-05)': [
+    "Nearly Three Decades of Experience. A Renewed Vision for Technology. We are excited to officially introduce Technology Unlimited of Malvern to the LinkedIn business community! Established in 1997, Technology Unlimited of Malvern was founded on the principles of reliability, innovation, integrity, and professional excellence. With over 29 years of information technology experience and 21 years of military service, our leadership brings a diverse background spanning military, government, municipal, healthcare, and Fortune 40+ corporate environments. As technology continues to evolve, so do the challenges organizations face. From increasingly sophisticated cybersecurity threats to complex infrastructure requirements, businesses need more than traditional IT support—they need a trusted strategic technology partner. Our core services include: 🔷 Managed IT & Co-Managed IT Services 🔷 Cybersecurity & Vulnerability Management 🔷 Enterprise Network & Systems Administration 🔷 Cloud & Hybrid Infrastructure Solutions 🔷 Virtual CIO & CISO Advisory Services 🔷 Business Continuity & Disaster Recovery 🔷 IT Governance, Risk & Compliance Readiness 🔷 Government & Municipal Technology Solutions 🔷 Strategic Technology Consulting Our mission is to make enterprise-level technology expertise accessible to organizations of all sizes while strengthening security, improving operational efficiency, and maximizing technology investments. Follow our page for cybersecurity insights, technology best practices, industry developments, and business technology solutions.",
+    /self-promotion/,
+  ],
+  'general claim that "businesses need a technology partner" (same post, without the services list)': [
+    'As technology continues to evolve, so do the challenges organizations face. Businesses need more than traditional IT support—they need a trusted strategic technology partner.',
+    /other companies look for/,
   ],
   'vendor article (BrightLink Technologies)': [
     'Custom Software Development in Kigali: Costs, Services, and What Businesses Should Know. Looking for custom software development in Kigali? Discover what influences software development costs in Rwanda. Read the full article: https://lnkd.in/dPYB3QuG',

@@ -9,6 +9,7 @@
 // Safe to run repeatedly. DRY_RUN=1 lists what would be deleted.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
+const { markedNotRelevant } = require(path.join(__dirname, '..', 'src', 'lib', 'notRelevant.js'));
 const { classifyLinkedInPost } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinFilters.js'));
 const { findRequirementDetails } = require(path.join(__dirname, '..', 'src', 'lib', 'requirementDetails.js'));
 const { readLinkedInPost, requirementFromPost } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinPost.js'));
@@ -28,7 +29,8 @@ const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, signals: true } });
-  const linkedInLeads = leads.filter((lead) => lead.signals && lead.signals.leadType === 'linkedin_post');
+  // Leads the team marked not relevant stay in that list (not re-checked or deleted).
+  const linkedInLeads = leads.filter((lead) => lead.signals && lead.signals.leadType === 'linkedin_post' && !markedNotRelevant(lead));
 
   const invalid = [];
   const valid = [];

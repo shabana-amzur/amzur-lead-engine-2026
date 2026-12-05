@@ -5,6 +5,7 @@
 // Safe to run repeatedly. DRY_RUN=1 lists what would be deleted.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
+const { markedNotRelevant } = require(path.join(__dirname, '..', 'src', 'lib', 'notRelevant.js'));
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -23,7 +24,7 @@ function companyKey(name) {
 async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
   // Inbound leads (someone contacted Amzur through amzur.com) are never removed here.
-  const toDelete = leads.filter((lead) => lead.signals?.leadType !== 'inbound_form' && nonBuyers.has(companyKey(lead.companyName)));
+  const toDelete = leads.filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead) && nonBuyers.has(companyKey(lead.companyName)));
 
   if (toDelete.length === 0) {
     console.log(`No non-buyer leads (${leads.length} leads checked).`);

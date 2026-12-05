@@ -54,7 +54,7 @@ const NOT_A_REAL_ASK =
 // a managed IT provider are worried about...", DutchE LLC; "Organizations are
 // no longer just looking for a tech partner...", James McCormick; both flagged 2026-12-02).
 const THIRD_PARTY_ASK =
-  /\b((\d+|one|two|three|four|five|six|seven|eight|nine|ten|half|most|many|some) (in|of|out of) (\d+|two|three|four|five|ten|every|all) (companies|businesses|organi[sz]ations|firms|leaders|smbs|teams|buyers|ctos|cios|cfos|executives)|(most|many) (companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders)|(companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders|enterprises) (that are |who are |that |who |are |were )?(no longer |now |still |increasingly |often |always |typically |usually )?(just |only |simply )?(looking for|searching for|shopping for|evaluating|choosing) (a|an|their|the right)|when (companies|businesses|organi[sz]ations|teams|leaders|you) (look|are looking|start looking|go looking) for)\b/i;
+  /\b((\d+|one|two|three|four|five|six|seven|eight|nine|ten|half|most|many|some) (in|of|out of) (\d+|two|three|four|five|ten|every|all) (companies|businesses|organi[sz]ations|firms|leaders|smbs|teams|buyers|ctos|cios|cfos|executives)|(most|many) (companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders)|(companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders|enterprises) (that are |who are |that |who |are |were )?(no longer |now |still |increasingly |often |always |typically |usually )?(just |only |simply )?(looking for|searching for|shopping for|evaluating|choosing) (a|an|their|the right)|(?<!\bour )(companies|businesses|organi[sz]ations|firms|smbs|teams|leaders|enterprises) (now |still |increasingly |today )?need (more than|a|an)\b|when (companies|businesses|organi[sz]ations|teams|leaders|you) (look|are looking|start looking|go looking) for)\b/i;
 
 // Awareness / thought-leadership posts that quote a request as an example
 // ("Posts like: 'We're looking for a software development partner'") and then
@@ -81,6 +81,13 @@ const SELF_PROMOTION =
 // requires the right engineering partner".
 const SELLER_PITCH =
   /\b(open to (business|technology|tech|new|software|project) (and technology )?(collaborations?|projects|opportunities|clients)|(i'?m|i am|we'?re|we are) (inviting|looking to (work|partner) with|open to working with) (business owners|founders|startups|agencies|companies|clients)|have a (business|startup|product|app) idea|my (experience|expertise|portfolio) includes|(requires|needs|takes) the right (engineering|technology|tech|development|software|ai) partner)\b/i;
+
+// A provider introducing itself and listing what it sells (Technology Unlimited
+// of Malvern, flagged 2026-12-05: "We are excited to officially introduce ...
+// Established in 1997 ... Our core services include: Managed IT ..."). Checked
+// over the whole post: a buyer doesn't list "our core services".
+const PROVIDER_ANNOUNCEMENT =
+  /\b(introduce [^.!?]{0,80}\bto the (linkedin|business) (business )?community|introduce (ourselves|our (company|firm|business|agency))|our (core |key |main |full |range of |suite of )?(services|offerings|capabilities|specialties) (include|includes|cover|span)|follow our page for)\b/i;
 
 // A question aimed at the reader ("Need an elite development partner?",
 // "Looking for a reliable app developer?") is how agencies advertise, unlike a
@@ -146,6 +153,7 @@ function classifyLinkedInPost(url, text) {
   if (RESELLER.test(cleanPostText(text))) return { ok: false, reason: 'reseller looking for a delivery partner (not a buyer)' };
   if (CONTENT_MARKETING.test(cleanPostText(text))) return { ok: false, reason: 'article / list of companies (content marketing)' };
   if (SELLER_PITCH.test(cleanPostText(text))) return { ok: false, reason: 'self-promotion' };
+  if (PROVIDER_ANNOUNCEMENT.test(cleanPostText(text))) return { ok: false, reason: 'self-promotion (a provider introducing its services)' };
   const ask = findAsk(text);
   if (!ask) return { ok: false, reason: SELF_PROMOTION.test(text || '') ? 'self-promotion' : 'not asking for a provider' };
   if (ask.quoted) return { ok: false, reason: 'quoting other people’s asks (marketing)' };

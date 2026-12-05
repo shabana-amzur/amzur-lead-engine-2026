@@ -5,6 +5,7 @@
 // Safe to run repeatedly. DRY_RUN=1 lists what would be deleted.
 require('dotenv').config();
 const { PrismaClient } = require('@prisma/client');
+const { markedNotRelevant } = require('../src/lib/notRelevant');
 const { largeEnterpriseReason } = require('../src/lib/largeEnterprise');
 
 const prisma = new PrismaClient();
@@ -14,7 +15,7 @@ async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, employees: true, signals: true } });
   // Inbound leads (someone contacted Amzur through amzur.com) are never removed here.
   const toDelete = leads
-    .filter((lead) => lead.signals?.leadType !== 'inbound_form')
+    .filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead))
     .map((lead) => ({
       lead,
       reason: largeEnterpriseReason(lead.companyName, lead.employees ?? lead.signals?.company?.employees ?? null),
