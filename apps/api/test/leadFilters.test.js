@@ -269,3 +269,18 @@ test('Job postings from competitors, consultancies and government contractors ar
   }
   assert.equal(defenseReason({ name: 'Bluesight', jobText: 'Bluesight powers hospital and pharmacy operations.' }), null);
 });
+
+test("Company websites: a data vendor's page about the company is not its website (flagged 2026-12-05)", () => {
+  const { siteResemblesName, notOfficial } = require('../src/lib/companyProfile');
+  // RIVA Solutions got cience.com (with CIENCE's blurb, contact@cience.com and CIENCE staff as contacts).
+  assert.equal(siteResemblesName('https://www.cience.com/company/riva-solutions', ['rivasolutions']), false);
+  assert.equal(siteResemblesName('https://myersbriggs.org', ['myersholum']), false);
+  for (const [url, key] of [['https://rivasolutionsinc.com', 'rivasolutions'], ['https://octopus.energy/careers', 'octopusenergygroup'], ['https://www.myersholum.com', 'myersholum'], ['https://www.acme.co.uk/about', 'acme'], ['https://ciazumano.com', 'ciazumano']]) {
+    assert.equal(siteResemblesName(url, [key]), true, url);
+  }
+  for (const url of ['https://www.cience.com', 'https://www.visualvisitor.com', 'https://www.konaequity.com', 'https://crustdata.com', 'https://ads.tiktok.com', 'https://www.zoominfo.com/c/acme']) {
+    assert.equal(notOfficial(url), true, url);
+  }
+  assert.equal(notOfficial('https://www.elementbiosciences.com'), false);
+  assert.equal(notOfficial('https://www.ui.com'), false);
+});

@@ -147,6 +147,16 @@ function parseLinkedInCompany(result) {
 // Sites that are never a company's own website.
 const NOT_OFFICIAL = /(linkedin|wikipedia|crunchbase|glassdoor|indeed|lever\.co|greenhouse|prnewswire|businesswire|bloomberg|zoominfo|facebook|twitter|x\.com|youtube|instagram|builtin|wellfound|pitchbook|cbinsights|dnb\.com|apollo|leadiq|rocketreach|tavily|yahoo|reuters|forbes|craft\.co|owler|comparably|tracxn|signalhire|salezshark|globaldata)/i;
 
+// Company-data and lead-data vendors whose pages about a company were saved as
+// its website (and its contact@ address and Apollo contacts taken from them):
+// 32 live leads on 2026-12-05, e.g. cience.com for RIVA Solutions.
+const DATA_VENDOR_SITE =
+  /(^|\.)(cience\.com|visualvisitor\.com|konaequity\.com|bitscale\.ai|crustdata\.com|getlatka\.com|dealroom\.co|exa\.ai|akta\.pro|loice\.ai|meritveri\.com|compworth\.com|agilebrandguide\.com|thebrandhopper\.com|graphiq\.ai|dfkcompany\.com|ivc-online\.com|megaleads\.com|tiktok\.com|growjo\.com|lusha\.com|datanyze\.com|6sense\.com|clay\.com|seamless\.ai|contactout\.com|kaspr\.io|cognism\.com|uplead\.com|aeroleads\.com|startupranking\.com|f6s\.com|golden\.com|companiesmarketcap\.com|macrotrends\.net|stockanalysis\.com|zippia\.com)$/i;
+const notOfficial = (url) => {
+  const name = host(String(url).startsWith('http') ? url : `https://${url}`);
+  return NOT_OFFICIAL.test(name) || DATA_VENDOR_SITE.test(name);
+};
+
 // LinkedIn company result from Google (Serper): "RapidAI | LinkedIn" / "25,253 followers on LinkedIn. RapidAI delivers..."
 function parseGenericLinkedIn(result) {
   const title = (result.title || '').split(/\s+[|\-–]\s+/)[0].trim();
@@ -177,6 +187,31 @@ function parseOfficialSite(result) {
     description: shorten(result.content),
     revenue: parseRevenue(result.content),
   };
+}
+
+// The domain's own name: "careers.ciazumano.com" -> "ciazumano", "acme.co.uk" -> "acme".
+function siteLabel(url) {
+  const parts = host(url).split('.').filter(Boolean);
+  if (parts.length >= 3 && /^(co|com|org|net|ac|gov|ltd)$/.test(parts[parts.length - 2]) && parts[parts.length - 1].length === 2) {
+    return parts[parts.length - 3];
+  }
+  return (parts.length >= 2 ? parts[parts.length - 2] : parts[0] || '').replace(/[^a-z0-9]/g, '');
+}
+
+// Whether a site's domain is plausibly the company's own: "rivasolutionsinc.com"
+// for RIVA Solutions, "octopus.energy" for Octopus Energy Group. A directory or
+// data vendor's page about the company is not (cience.com's profile of RIVA
+// Solutions became its website and description, flagged 2026-12-05).
+function siteResemblesName(url, names) {
+  const label = siteLabel(url);
+  if (!label) return false;
+  return names.filter(Boolean).some(
+    (name) =>
+      label === name ||
+      (label.length >= 3 && name.startsWith(label)) ||
+      (name.length >= 3 && label.startsWith(name)) ||
+      (name.length >= 4 && label.includes(name))
+  );
 }
 
 // How likely a parsed profile is the lead's company.
@@ -221,8 +256,11 @@ async function findCompanyProfile(companyName, hints = {}) {
     ...results
       .filter((r) => /linkedin\.com\/company\/[^/?#]+\/?$/.test(r.url))
       .map((r) => (/^#\s/.test(r.content || '') ? parseLinkedInCompany(r) : parseGenericLinkedIn(r))),
+    // A page counts as the company's own site only when its domain resembles
+    // the company's name (or job-board account): a page on someone else's site
+    // with the company's name in its title is about the company, not by it.
     ...results
-      .filter((r) => !NOT_OFFICIAL.test(host(r.url)))
+      .filter((r) => !notOfficial(r.url) && siteResemblesName(r.url, [key, boardSlug]))
       .map(parseOfficialSite)
       .filter(Boolean),
   ];
@@ -262,7 +300,10 @@ async function findCompanyProfile(companyName, hints = {}) {
   // A LinkedIn "About us" can be just "Website: https://example.com": use the
   // site and don't show the leftover text as the description.
   const stated = (profile.description || '').match(/\bwebsite\s*[:\-]?\s*((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+)/i);
-  if (stated && !profile.website && !NOT_OFFICIAL.test(stated[1])) profile.website = toUrl(stated[1]);
+  if (stated && !profile.website && !notOfficial(stated[1])) profile.website = toUrl(stated[1]);
+  // A data vendor's page is never the company's website (a Tavily profile's
+  // "Website:" field can point to one too).
+  if (profile.website && notOfficial(profile.website)) profile.website = null;
   profile.description = cleanDescription(profile.description);
   if (!profile.website && !profile.linkedinUrl && !profile.description) return null;
   return { ...profile, source: `Public company profile / LinkedIn (via ${provider})` };
@@ -302,4 +343,4 @@ async function findLinkedInIndustry(companyName) {
   return null;
 }
 
-module.exports = { findCompanyProfile, findLinkedInIndustry, parseRevenue, parseCompanySize };
+module.exports = { findCompanyProfile, findLinkedInIndustry, parseRevenue, parseCompanySize, siteResemblesName, notOfficial, DATA_VENDOR_SITE };
