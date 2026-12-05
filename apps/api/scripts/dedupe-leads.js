@@ -1,10 +1,11 @@
 // Remove duplicate leads: older scans re-added the same company on every run.
 // Keeps the highest-scoring copy of each company (earliest discovered on a tie)
-// and deletes the rest. Safe to run repeatedly; does nothing once clean.
+// and deletes the rest. A copy the team marked "Not relevant" is always the one
+// kept, so the company stays in that list instead of coming back unmarked. Safe to run repeatedly; does nothing once clean.
 // DRY_RUN=1 lists what would be deleted without deleting.
 const { PrismaClient } = require('@prisma/client');
+const { markedNotRelevant } = require('../src/lib/notRelevant');
 
-const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 
 // Must match companyKey() in src/services/discoveryEngine.js.
@@ -15,7 +16,25 @@ function companyKey(name) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+// Order a company's copies: the one to keep first.
+function keepOrder(a, b) {
+  return (
+    Number(markedNotRelevant(b)) - Number(markedNotRelevant(a)) ||
+    (b.leadScore ?? 0) - (a.leadScore ?? 0) ||
+    new Date(a.discoveredAt).getTime() - new Date(b.discoveredAt).getTime()
+  );
+}
+
 async function main() {
+  const prisma = new PrismaClient();
+  try {
+    await dedupe(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+async function dedupe(prisma) {
   const leads = await prisma.lead.findMany({
     select: { id: true, companyName: true, leadScore: true, discoveredAt: true, signals: true },
   });
@@ -33,13 +52,9 @@ async function main() {
   const toDelete = [];
   for (const group of groups.values()) {
     if (group.length < 2) continue;
-    group.sort(
-      (a, b) =>
-        (b.leadScore ?? 0) - (a.leadScore ?? 0) ||
-        new Date(a.discoveredAt).getTime() - new Date(b.discoveredAt).getTime()
-    );
+    group.sort(keepOrder);
     const [keep, ...duplicates] = group;
-    console.log(`${keep.companyName}: keeping 1 (score ${keep.leadScore}), removing ${duplicates.length}`);
+    console.log(`${keep.companyName}: keeping 1 (score ${keep.leadScore}${markedNotRelevant(keep) ? ', not relevant' : ''}), removing ${duplicates.length}`);
     toDelete.push(...duplicates.map((lead) => lead.id));
   }
 
@@ -57,11 +72,11 @@ async function main() {
   console.log(`Removed ${count} duplicate leads; ${leads.length - count} remain.`);
 }
 
-main()
-  .catch((error) => {
+if (require.main === module) {
+  main().catch((error) => {
     console.error('Failed to remove duplicate leads:', error);
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });
+}
+
+module.exports = { keepOrder, companyKey };

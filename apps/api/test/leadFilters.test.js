@@ -220,3 +220,15 @@ test('Adverts quoting asks or asking the reader are not asks (Apify test posts, 
     true
   );
 });
+
+test('Dedupe keeps the copy marked not relevant, so the company stays in that list (2026-12-05)', () => {
+  const { keepOrder } = require('../scripts/dedupe-leads');
+  const marked = { id: 'marked', leadScore: 40, discoveredAt: '2026-12-05', signals: { workflow: { status: 'not_relevant' } } };
+  const unmarked = { id: 'unmarked', leadScore: 90, discoveredAt: '2026-12-01', signals: {} };
+  assert.equal([unmarked, marked].sort(keepOrder)[0].id, 'marked');
+  // Otherwise the highest score, then the earliest found.
+  const older = { id: 'older', leadScore: 70, discoveredAt: '2026-12-01', signals: {} };
+  const newer = { id: 'newer', leadScore: 70, discoveredAt: '2026-12-04', signals: {} };
+  assert.equal([newer, unmarked, older].sort(keepOrder)[0].id, 'unmarked');
+  assert.equal([newer, older].sort(keepOrder)[0].id, 'older');
+});
