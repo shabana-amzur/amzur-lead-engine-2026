@@ -390,7 +390,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
         {/* Tab bar: stays visible while scrolling, with the lead's name, verdict and score. */}
         <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
-          <div className="flex items-center gap-3 overflow-x-auto">
+          <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
               {TABS.filter((t) => t.id !== 'company' || companyKnown || fromLinkedIn).map((t) => (
                 <button
