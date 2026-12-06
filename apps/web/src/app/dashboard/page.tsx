@@ -6,7 +6,7 @@ import { LOB_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isLinkedInLead, leadSource } from '@/lib/sources';
 import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
-import { REGION_OPTIONS, leadRegion, regionLabel } from '@/lib/regions';
+import { REGION_OPTIONS, leadRegion, regionLabel, shortLocation } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import { EligibilityBadge } from '@/components/EligibilityPanel';
@@ -691,7 +691,7 @@ export default function DashboardPage() {
     const value = chosen.length === 0 ? 'all' : chosen.length === 1 ? chosen[0] : '__several';
     const shown = options.map((option) => ({ ...option, count: countWith(key, option.value) })).filter((option) => option.count > 0 || chosen.includes(option.value));
     return (
-      <th className="px-2.5 2xl:px-4 py-2 text-left whitespace-nowrap">
+      <th className="px-3 py-2 text-left whitespace-nowrap">
         <select
           value={value}
           onChange={(e) => e.target.value !== '__several' && setFilter(key, e.target.value)}
@@ -1319,7 +1319,7 @@ export default function DashboardPage() {
                             {lead.isNew && <NewTag />}
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-gray-400">
-                            {leadRegion(lead) !== 'Unknown' ? `${regionLabel(leadRegion(lead))}${lead.signals?.location ? ` · ${lead.signals.location}` : ''}` : 'Location unknown'}
+                            {leadRegion(lead) !== 'Unknown' ? `${regionLabel(leadRegion(lead))}${shortLocation(lead.signals?.location) ? ` · ${shortLocation(lead.signals?.location)}` : ''}` : 'Location unknown'}
                           </div>
                         </div>
                         <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono text-xs font-medium ${getScoreClass(lead.leadScore)}`}>
@@ -1332,7 +1332,7 @@ export default function DashboardPage() {
                       )}
                       {lead.eligibility && (
                         <div className="mt-1">
-                          <EligibilityBadge eligibility={lead.eligibility} />
+                          <EligibilityBadge eligibility={lead.eligibility} subtle />
                         </div>
                       )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -1381,157 +1381,172 @@ export default function DashboardPage() {
                 })}
               </ul>
               <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full">
+                {/* Fixed column widths; the opportunity column takes the rest (2026-12-06). */}
+                <table className="w-full table-fixed">
+                  <colgroup>
+                    <col style={{ width: '68px' }} />
+                    <col style={{ width: '22%' }} />
+                    {verifiedView && <col style={{ width: '200px' }} />}
+                    <col />
+                    <col style={{ width: '176px' }} />
+                    <col style={{ width: '140px' }} />
+                    <col style={{ width: '64px' }} />
+                    <col style={{ width: '120px' }} />
+                    <col style={{ width: '72px' }} />
+                  </colgroup>
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50">
-                      <th className="pl-3 2xl:pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '44px'}} title="Verified by marketing">
-                        Verified
+                      <th className="pl-4 pr-1 py-2.5 text-left">
+                        <span className="flex items-center gap-3 text-gray-400">
+                          <span title="Verified by marketing" className="flex w-4 justify-center">
+                            <SidebarIcon name="check" className="h-3.5 w-3.5" />
+                            <span className="sr-only">Verified</span>
+                          </span>
+                          <span title="Not relevant: moves the lead to the Not relevant group" className="flex w-4 justify-center">
+                            <SidebarIcon name="x" className="h-3.5 w-3.5" />
+                            <span className="sr-only">Not relevant</span>
+                          </span>
+                        </span>
                       </th>
-                      <th className="px-2 py-2.5 text-center text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{ width: '56px' }} title="Not relevant: moves the lead to the Not relevant group">
-                        Not relevant
-                      </th>
-                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '160px'}}>Company</th>
+                      <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">Company</th>
                       {verifiedView && (
-                        <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{ width: '200px' }} title="Email sent, call scheduled (with whom) and lead status">
+                        <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap" title="Email sent, call scheduled (with whom) and lead status">
                           Follow-up
                         </th>
                       )}
-                      {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
-                      {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '104px')}
-                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '110px'}}>Intent Signal</th>
-                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '46px'}}>Score</th>
-                      {headerFilter('source', 'Source', SOURCE_TYPES.map((type) => ({ value: type, label: type })), '104px')}
-                      <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Discovered</th>
-                      
+                      <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">Opportunity</th>
+                      {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '150px')}
+                      {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '118px')}
+                      <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">Score</th>
+                      {headerFilter('source', 'Source', SOURCE_TYPES.map((type) => ({ value: type, label: type })), '100px')}
+                      <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">Found</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {filteredLeads.map((lead: any) => (
-                      <tr 
-                        key={lead.id}
-                        onClick={() => openLead(lead)}
-                        className={`border-b border-gray-200 cursor-pointer transition-colors ${lead.signals?.workflow?.verified ? 'bg-green-50/60 hover:bg-green-50' : 'hover:bg-gray-50'}`}
-                      >
-                        <td className="pl-3 2xl:pl-4 pr-1 py-3 align-top">
-                          <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
-                        </td>
-                        <td className="px-2 py-3 text-center align-top" onClick={(e) => e.stopPropagation()}>
-                          <NotRelevantCheckbox
-                            lead={lead}
-                            onChange={async (moved, toNotRelevant) => {
-                              setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
-                              await refreshLeads();
-                            }}
-                          />
-                        </td>
-                        <td className="px-2.5 2xl:px-4 py-3 text-sm">
-                          <div className="font-medium text-gray-900">
-                            {lead.companyName}
-                            {lead.isNew && <NewTag />}
-                            {isInternalTest(lead) && (
-                              <span className="ml-1.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 align-middle">
-                                Internal test enquiry
-                              </span>
-                            )}
-                          </div>
-                          {notRelevantView && notRelevantByLine(lead) && (
-                            <div className="mt-0.5 text-[11px] text-red-700">Not relevant · {notRelevantByLine(lead)}</div>
-                          )}
-                          {verifiedView && lead.signals?.workflow?.verified && (
-                            <div className="mt-0.5 text-[11px] text-green-700">
-                              Verified{lead.signals.workflow.verifiedBy ? ` by ${lead.signals.workflow.verifiedBy}` : ''}
-                              {lead.signals.workflow.verifiedAt
-                                ? ` on ${new Date(lead.signals.workflow.verifiedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
-                                : ''}
-                            </div>
-                          )}
-                          {isLinkedInLead(lead) && (
-                            <div className="text-[10px] text-blue-700 mt-0.5">in LinkedIn post · company unknown</div>
-                          )}
-                          <div
-                            className="text-[10px] text-gray-400 mt-0.5 line-clamp-2"
-                            title={lead.signals?.location || undefined}
-                          >
-                            {leadRegion(lead) !== 'Unknown'
-                              ? `${regionLabel(leadRegion(lead))}${lead.signals?.location ? ` · ${lead.signals.location}` : ''}`
-                              : 'Location unknown'}
-                          </div>
-                        </td>
-                        {verifiedView && (
-                          <td className="px-2.5 2xl:px-4 py-3 align-top" onClick={(e) => e.stopPropagation()}>
-                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact />
+                  <tbody className="divide-y divide-gray-100">
+                    {filteredLeads.map((lead: any) => {
+                      const source = leadSource(lead);
+                      // "Hiring Data Engineer · 3 open IT roles": the need, then the detail in grey.
+                      const signal = String(lead.intentSignal || 'N/A');
+                      const cut = signal.lastIndexOf(' · ');
+                      const need = cut > 0 ? signal.slice(0, cut) : signal;
+                      const detail = cut > 0 ? signal.slice(cut + 3) : '';
+                      const flags = lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review';
+                      return (
+                        <tr
+                          key={lead.id}
+                          onClick={() => openLead(lead)}
+                          className={`cursor-pointer align-top transition-colors ${lead.signals?.workflow?.verified ? 'bg-green-50/60 hover:bg-green-50' : 'hover:bg-gray-50'}`}
+                        >
+                          <td className="pl-4 pr-1 py-3.5" onClick={(e) => e.stopPropagation()}>
+                            <span className="flex items-center gap-3">
+                              <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
+                              <NotRelevantCheckbox
+                                lead={lead}
+                                onChange={async (moved, toNotRelevant) => {
+                                  setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
+                                  await refreshLeads();
+                                }}
+                              />
+                            </span>
                           </td>
-                        )}
-                        <td className="px-2.5 2xl:px-4 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
-                            {lead.industry || 'Other'}
-                            {isPriorityIndustry(lead.industry) && <SidebarIcon name="star" className="w-3 h-3 ml-1 fill-current" />}
-                          </span>
-                        </td>
-                        <td className="px-2.5 2xl:px-4 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${serviceBadge(lead)}`}>
-                            {serviceLabel(lead)}
-                          </span>
-                          {/* The specific amzur.com service to pitch, and other services the need calls for
-                              (the Recommended Service column was removed, 2026-12-06). */}
-                          {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
-                            <div className="mt-1 text-[11px] text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>{lead.websiteService.name}</div>
-                          )}
-                          {(lead.secondaryServices || []).length > 0 && (
-                            <div className="text-[11px] text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
-                          )}
-                        </td>
-                        <td className="px-2.5 2xl:px-4 py-3">
-                          <span className="inline-flex items-center gap-1 text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-lg border border-gray-200">
-                            <SidebarIcon name="energy" className="w-3 h-3 text-amber-500" /> {lead.intentSignal || 'N/A'}
-                          </span>
-                          {lead.signals?.netsuiteHiring && (
-                            <div
-                              className="mt-1 inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
-                              title="A company hiring for a NetSuite job: a potential opportunity, not a confirmed requirement"
-                            >
-                              NetSuite hiring signal
+                          <td className="px-3 py-3.5">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-sm font-semibold text-gray-900" title={lead.companyName}>
+                                {lead.companyName}
+                              </span>
+                              {lead.isNew && <NewTag />}
                             </div>
-                          )}
-                          {vendorStatus(lead) === 'review' && (
-                            <div
-                              className="mt-1 inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
-                              title={vendorStatusReason(lead) || 'Vendor selection status unclear'}
-                            >
-                              <SidebarIcon name="warning" className="w-3 h-3 mr-1" /> Review required
+                            {isInternalTest(lead) && (
+                              <span className="mt-0.5 inline-block text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">Internal test enquiry</span>
+                            )}
+                            <div className="mt-0.5 truncate text-xs text-gray-500" title={lead.signals?.location || undefined}>
+                              {leadRegion(lead) !== 'Unknown'
+                                ? `${regionLabel(leadRegion(lead))}${shortLocation(lead.signals?.location) ? ` · ${shortLocation(lead.signals?.location)}` : ''}`
+                                : 'Location unknown'}
                             </div>
+                            {isLinkedInLead(lead) && <div className="mt-0.5 text-[11px] text-blue-700">in LinkedIn post · company unknown</div>}
+                            {notRelevantView && notRelevantByLine(lead) && (
+                              <div className="mt-0.5 text-[11px] text-red-700">Not relevant · {notRelevantByLine(lead)}</div>
+                            )}
+                            {verifiedView && lead.signals?.workflow?.verified && (
+                              <div className="mt-0.5 text-[11px] text-green-700">
+                                Verified{lead.signals.workflow.verifiedBy ? ` by ${lead.signals.workflow.verifiedBy}` : ''}
+                                {lead.signals.workflow.verifiedAt
+                                  ? ` on ${new Date(lead.signals.workflow.verifiedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
+                                  : ''}
+                              </div>
+                            )}
+                          </td>
+                          {verifiedView && (
+                            <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
+                              <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact />
+                            </td>
                           )}
-                          {/* Eligibility agent's verdict: can Amzur apply / reach out. */}
-                          {lead.eligibility && (
-                            <div className="mt-1">
-                              <EligibilityBadge eligibility={lead.eligibility} />
+                          <td className="px-3 py-3.5">
+                            <div className="line-clamp-2 text-sm text-gray-800" title={signal}>
+                              {need}
+                              {detail && <span className="text-gray-500"> · {detail}</span>}
                             </div>
-                          )}
-                        </td>
-                        <td className="px-2.5 2xl:px-4 py-3">
-                          <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full text-xs font-medium font-mono ${getScoreClass(lead.leadScore)}`}>
-                            {lead.leadScore}
-                          </span>
-                        </td>
-                        <td className="px-2.5 2xl:px-4 py-3 text-xs text-gray-500">
-                          {(() => {
-                            const source = leadSource(lead);
-                            return (
-                              <>
-                                <div className="text-gray-700">
-                                  {source.type}
-                                </div>
-                                <div className="text-[10px] text-gray-400">{source.where}</div>
-                              </>
-                            );
-                          })()}
-                        </td>
-                        <td className="px-2.5 2xl:px-4 py-3 text-xs text-gray-500">
-                          {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        </td>
-                        
-                      </tr>
-                    ))}
+                            {flags && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                {/* Eligibility agent's verdict: can Amzur apply / reach out. */}
+                                <EligibilityBadge eligibility={lead.eligibility} subtle />
+                                {lead.signals?.netsuiteHiring && (
+                                  <span
+                                    className="inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
+                                    title="A company hiring for a NetSuite job: a potential opportunity, not a confirmed requirement"
+                                  >
+                                    NetSuite hiring signal
+                                  </span>
+                                )}
+                                {vendorStatus(lead) === 'review' && (
+                                  <span
+                                    className="inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
+                                    title={vendorStatusReason(lead) || 'Vendor selection status unclear'}
+                                  >
+                                    <SidebarIcon name="warning" className="w-3 h-3 mr-1" /> Review required
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-3.5">
+                            <span className={`inline-flex max-w-full items-center px-2 py-0.5 rounded-md text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
+                              <span className="truncate" title={lead.industry || 'Other'}>{lead.industry || 'Other'}</span>
+                              {isPriorityIndustry(lead.industry) && <SidebarIcon name="star" className="w-3 h-3 ml-1 shrink-0 fill-current" />}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3.5">
+                            <span className={`inline-flex max-w-full items-center px-2 py-0.5 rounded-md text-xs font-medium ${serviceBadge(lead)}`}>
+                              <span className="truncate" title={serviceLabel(lead)}>{serviceLabel(lead)}</span>
+                            </span>
+                            {/* The specific amzur.com service to pitch, and other services the need calls for. */}
+                            {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                              <div className="mt-1 truncate text-[11px] text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
+                                {lead.websiteService.name}
+                              </div>
+                            )}
+                            {(lead.secondaryServices || []).length > 0 && (
+                              <div className="truncate text-[11px] text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>
+                                also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-3.5">
+                            <span className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-semibold font-mono ${getScoreClass(lead.leadScore)}`}>
+                              {lead.leadScore}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3.5">
+                            <div className="truncate text-xs text-gray-700">{source.type}</div>
+                            <div className="truncate text-[11px] text-gray-400">{source.where}</div>
+                          </td>
+                          <td className="px-3 py-3.5 text-xs text-gray-500 whitespace-nowrap">
+                            {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

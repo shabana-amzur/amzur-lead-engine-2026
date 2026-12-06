@@ -27,10 +27,18 @@ const CHECK_LABELS: Record<string, string> = {
 const formatDate = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
-/** Small badge for lists. */
-export function EligibilityBadge({ eligibility }: { eligibility: any }) {
+/** Small badge for lists. subtle: "Eligible" as a quiet tick, so Needs review / Not eligible stand out. */
+export function EligibilityBadge({ eligibility, subtle = false }: { eligibility: any; subtle?: boolean }) {
   const style = eligibility && ELIGIBILITY[eligibility.verdict as keyof typeof ELIGIBILITY];
   if (!style) return null;
+  if (subtle && eligibility.verdict === 'eligible') {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-700" title={eligibility.summary || style.label}>
+        <Icon name="check" className="h-3 w-3" />
+        {style.label}
+      </span>
+    );
+  }
   return (
     <span className={`inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded ${style.badge}`} title={eligibility.summary || style.label}>
       {style.label}
