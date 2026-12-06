@@ -20,6 +20,7 @@ import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { sendScanAlert } from '../lib/alerts';
+import { validatePendingLeads } from '../lib/eligibilityAgent';
 import { techCompanyReason, TECH_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
@@ -2481,6 +2482,16 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           return 0;
         });
 
+  // Eligibility agent (lib/eligibilityAgent.js): reads each lead the team can
+  // see that has no verdict yet and decides whether Amzur can apply / reach out.
+  // Only in the time left (the scheduled call gives up at 330 s; full scans take
+  // 200-290 s): leads left over are checked by the next scan.
+  const eligibility = await validatePendingLeads(prisma, { limit: 20, until: scanRun.startedAt.getTime() + 260000, log: () => {} }).catch((error) => {
+    console.error('Eligibility checks failed:', error.message);
+    return { checked: 0, failed: 0, due: 0 };
+  });
+  console.log(`🧭 Eligibility: ${eligibility.checked} checked, ${eligibility.due - eligibility.checked} left for the next scan`);
+
   // Email this scan's new leads to the marketing inboxes (lib/alerts.js): only
   // leads found by this scan, never earlier ones (decided 2026-12-03). A failed
   // email never fails the scan; the result is kept with the scan run.
@@ -2507,6 +2518,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     companiesScanned: totalCompaniesScanned,
     newLeadsFound,
     enrichedExisting,
+    eligibilityChecked: eligibility.checked,
     jobsRechecked: jobStatus.checked,
     jobsClosed: jobStatus.closed,
     linkedInRechecked: linkedInStatus.checked,

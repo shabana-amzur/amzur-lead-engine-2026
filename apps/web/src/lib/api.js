@@ -115,6 +115,9 @@ export const leadsAPI = {
     fetchAPI(`/api/leads/${id}/workflow`, { method: 'PATCH', body: JSON.stringify(changes) }),
 
   teamMembers: async () => fetchAPI('/api/leads/team/members'),
+
+  // Run the eligibility agent again on one lead (needs Google sign-in; uses the AI model).
+  checkEligibility: async (id) => fetchAPI(`/api/leads/${id}/eligibility`, { method: 'POST' }),
 };
 
 // Apollo contacts for a lead. Search is free; reveal and company lookup use

@@ -1,0 +1,124 @@
+'use client';
+
+// Can Amzur apply / reach out? The eligibility agent's verdict on the lead
+// (API lib/eligibilityAgent.js): one finding per check, with a quote from the
+// source. Badge only: the agent never moves a lead to Not relevant; the team
+// decides (2026-12-06). "Check again" re-runs it (Google sign-in).
+import { useState } from 'react';
+import { leadsAPI } from '@/lib/api';
+import { useMarketingUser } from '@/lib/marketingUser';
+import Icon from '@/components/SidebarIcon';
+
+export const ELIGIBILITY = {
+  eligible: { label: 'Eligible', badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200', box: 'border-emerald-200 bg-emerald-50/40' },
+  needs_review: { label: 'Needs review', badge: 'bg-amber-50 text-amber-800 border border-amber-200', box: 'border-amber-200 bg-amber-50/40' },
+  not_eligible: { label: 'Not eligible', badge: 'bg-red-50 text-red-700 border border-red-200', box: 'border-red-200 bg-red-50/40' },
+} as const;
+
+const CHECK_LABELS: Record<string, string> = {
+  opportunity: 'Real opportunity',
+  timing: 'Still open',
+  buyer: 'Buyer Amzur sells to',
+  service: 'Amzur service and region',
+  requirements: 'Vendor requirements',
+  contact: 'Way to respond',
+};
+
+const formatDate = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+/** Small badge for lists. */
+export function EligibilityBadge({ eligibility }: { eligibility: any }) {
+  const style = eligibility && ELIGIBILITY[eligibility.verdict as keyof typeof ELIGIBILITY];
+  if (!style) return null;
+  return (
+    <span className={`inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded ${style.badge}`} title={eligibility.summary || style.label}>
+      {style.label}
+    </span>
+  );
+}
+
+export default function EligibilityPanel({ lead, onChange }: { lead: any; onChange?: () => void }) {
+  const user = useMarketingUser();
+  const [running, setRunning] = useState(false);
+  const [message, setMessage] = useState('');
+  const eligibility = lead.eligibility;
+  const style = eligibility && ELIGIBILITY[eligibility.verdict as keyof typeof ELIGIBILITY];
+
+  const recheck = async () => {
+    if (running) return;
+    if (!user) {
+      setMessage('Sign in with Google to run the check.');
+      return;
+    }
+    setRunning(true);
+    setMessage('');
+    try {
+      await leadsAPI.checkEligibility(lead.id);
+      onChange?.();
+    } catch (error: any) {
+      setMessage(error?.message || 'The check failed. Try again.');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <section className={`mb-4 rounded-lg border p-5 ${style ? style.box : 'border-gray-200 bg-white'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-3">
+          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Can Amzur apply?</h2>
+          {style && <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${style.badge}`}>{style.label}</span>}
+        </div>
+        <button
+          onClick={recheck}
+          disabled={running}
+          className="text-xs font-medium text-gray-600 hover:text-gray-900 border border-gray-200 bg-white rounded-md px-2.5 py-1 disabled:opacity-50"
+          title={user ? 'Read the source again and re-check (uses the AI model)' : 'Sign in with Google to run the check'}
+        >
+          {running ? 'Checking…' : eligibility ? 'Check again' : 'Run check'}
+        </button>
+      </div>
+
+      {!eligibility ? (
+        <p className="text-sm text-gray-500">Not checked yet. Leads are checked automatically after each scan.</p>
+      ) : (
+        <>
+          {eligibility.summary && <p className="text-[15px] leading-relaxed text-gray-900">{eligibility.summary}</p>}
+          {eligibility.nextStep && (
+            <p className="mt-2 text-sm text-gray-700">
+              <span className="font-medium">Next step:</span> {eligibility.nextStep}
+            </p>
+          )}
+          <ul className="mt-3 space-y-2">
+            {Object.keys(CHECK_LABELS).map((key) => {
+              const check = eligibility.checks?.[key];
+              if (!check) return null;
+              return (
+                <li key={key} className="flex gap-2 text-sm">
+                  <span
+                    className={`mt-0.5 shrink-0 w-4 text-center ${
+                      check.status === 'pass' ? 'text-emerald-600' : check.status === 'fail' ? 'text-red-600' : 'text-amber-600'
+                    }`}
+                  >
+                    {check.status === 'pass' ? <Icon name="check" className="w-4 h-4" /> : check.status === 'fail' ? <Icon name="x" className="w-4 h-4" /> : '?'}
+                  </span>
+                  <div className="min-w-0">
+                    <span className="font-medium text-gray-900">{CHECK_LABELS[key]}</span>
+                    <span className="text-gray-600"> · {check.finding}</span>
+                    {check.quote && <blockquote className="mt-0.5 text-xs text-gray-500 italic break-words">“{check.quote}”</blockquote>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-[11px] text-gray-400">
+            Checked {formatDate(eligibility.checkedAt)} · {eligibility.sourceRead ? `read the ${eligibility.sourceRead.toLowerCase()}` : 'source page unreadable: judged from the saved details'} · AI
+            check, confirm before applying
+          </p>
+        </>
+      )}
+      {message && <p className="mt-2 text-xs text-red-600">{message}</p>}
+    </section>
+  );
+}

@@ -1,0 +1,354 @@
+// Eligibility agent: reads each opportunity in full and decides whether Amzur
+// can apply for it or reach out (user, 2026-12-06, after Pennsylvania SERS, a
+// planning-only state RFI with a passed deadline, showed as an open RFP).
+//
+// For every lead except website enquiries it reads the source page (RFP / tender
+// notice, LinkedIn post, job ad, news story), gives the model Amzur's profile and
+// what the rules already found, and stores a verdict with one finding (and a
+// quote from the source) per check:
+//
+//   opportunity   a real, open way in: a solicitation accepting responses, a
+//                 buyer asking for a provider, an open job, an upcoming project
+//   timing        deadline / posting still open
+//   buyer         a buyer Amzur sells to (not public sector except Texas,
+//                 defence, IT / software firms, competitors, resellers, non-profits)
+//   service       the need is work Amzur delivers, in a region it serves
+//   requirements  what the notice demands of vendors: set-asides, in-state
+//                 presence, registrations, clearances, certifications, mandatory
+//                 meetings, bonding, minimum experience
+//   contact       a way to respond or reach out
+//
+// Verdict: not_eligible when any check fails; needs_review when a check can't
+// be told from the source (contact excepted); else eligible. Badge only: the
+// agent never moves a lead to Not relevant (user's decision, 2026-12-06).
+// Stored as signals.eligibility. CommonJS so scripts and tests can use it.
+const axios = require('axios');
+const { LOB_SERVICES } = require('../config/lobServices');
+const { leadPublicSectorReason } = require('./publicSector');
+const { leadDefenseReason } = require('./defense');
+const { techCompanyReason } = require('./techCompany');
+const { leadProviderJobReason } = require('./providerHiring');
+const { inTargetRegion, inCurrentWindow, stillOpen } = require('./leadVisibility');
+const { regionAllows, isOutsideRegion } = require('./geography');
+const { readLinkedInPost } = require('./linkedinPost');
+
+const VERSION = 1;
+const MODEL = process.env.OPENAI_ELIGIBILITY_MODEL || 'gpt-4o';
+const CHECKS = ['opportunity', 'timing', 'buyer', 'service', 'requirements', 'contact'];
+const CHECK_LABELS = {
+  opportunity: 'Real opportunity',
+  timing: 'Still open',
+  buyer: 'Buyer Amzur sells to',
+  service: 'Amzur service and region',
+  requirements: 'Vendor requirements',
+  contact: 'Way to respond',
+};
+const STATUSES = new Set(['pass', 'fail', 'unknown']);
+
+// What Amzur is and can bid as. Keep in step with the rules in lib/ and the
+// user's decisions (see what-counts-as-a-lead). Amzur facts confirmed by the
+// user 2026-12-06: a US small business (SBA), no diversity certifications.
+const AMZUR_PROFILE = `Amzur Technologies: a US technology services company.
+
+Set-aside status: a US small business under SBA size standards, so small-business set-asides are open to it.
+It holds NO 8(a), MBE / DBE / minority-owned, WOSB / EDWOSB, SDVOSB / VOSB, HUBZone or other diversity / veteran certification: an opportunity reserved for those is not eligible.
+Not known (treat a hard requirement for these as "unknown", not "fail"): security clearances or US-citizen-only staffing, an office in a particular state or city, specific certifications (ISO 27001, CMMI, SOC 2, FedRAMP, StateRAMP), bid / performance bonds, a minimum years-in-business or revenue threshold, a state vendor registration.
+
+Services Amzur delivers (lines of business): ${Object.entries(LOB_SERVICES)
+  .map(([lob, service]) => `${service} (${lob})`)
+  .join('; ')}. That covers software and application development, mobile and web applications (not websites), NetSuite and other ERP implementation / integration / support, cloud migration and managed cloud, AI / ML and data engineering, process automation / RPA, legacy modernization, offshore and extended teams, and IT staffing (contract IT people).
+Amzur does NOT offer: cybersecurity, Shopify store work, low-code development, website-only work (websites, WordPress, landing pages, web design), fractional / interim executives (CTO, CIO ...), hardware, construction, telecoms infrastructure or other non-technology work.
+
+Buyers Amzur sells to: private-sector companies (listed or privately held). NOT buyers: governments and public bodies (agencies, cities, counties, states, public universities, schools, public hospitals, public pension / retirement systems, state utilities), EXCEPT Texas public bodies, which can buy through Amzur's Texas DIR contracts; defence and military; IT services, consulting, staffing and software / SaaS companies (they are competitors); resellers and middlemen finding providers for their own clients; churches and non-profits.
+
+Regions: USA (first priority), UAE, Europe, and Africa for ERP / NetSuite only. IT Staffing is USA only; Extended / Offshore teams USA and Europe; Cloud, Solution Engineering, Application Development and Legacy Modernization USA and UAE. India and other regions are out.
+
+Kinds of opportunity:
+- RFP / RFQ / tender / RFI: must be accepting responses from vendors. An RFI or sources-sought notice that says it is for planning only / not a solicitation is not an opportunity to bid. A notice only announcing a future procurement is not open yet.
+- LinkedIn post: the author must be a buyer asking for a provider for their own organisation, not a provider advertising, a job ad or someone finding vendors for others.
+- Job posting (IT Staffing / Extended Team leads): an open IT role at a company that is not itself an IT / staffing firm. Amzur does NOT apply for the job as a candidate: it approaches the hiring company to offer contract staff or a team. So candidate requirements (work authorisation, right to work, degrees, years of experience, location of the person) are NOT vendor requirements; only terms that shut out providers count ("no agencies", "no third parties", "no C2C", "W2 only", "direct hires only", "principals only"). The way in is the hiring company (its talent team or hiring manager), not the "Apply" button.
+- News / trigger event: an upcoming technology need with no vendor chosen yet.`;
+
+const PROMPT = `You are Amzur's opportunity validation agent. Decide whether Amzur Technologies can apply for, or reach out about, this opportunity. Read the whole source, not keywords. Quote the source for each finding.
+
+${AMZUR_PROFILE}
+
+For each check give status "pass", "fail" or "unknown" (the source doesn't say), a short finding in plain English, and a short verbatim quote from the SOURCE TEXT (the page or post, never the lead details listed above it) when there is one, else null:
+- opportunity: is there a real, open way in for a provider (see "Kinds of opportunity")?
+- timing: is it still open on today's date (response deadline, closing date, posting still live)? A passed deadline fails. No deadline stated: "unknown" for RFPs, "pass" for other kinds if recent.
+- buyer: is the buyer an organisation Amzur sells to?
+- service: is the need work Amzur delivers, in a region Amzur serves for that service?
+- requirements: do the vendor requirements stated in the notice allow Amzur (set-asides, location / in-state presence, registrations, clearances, certifications, mandatory pre-bid meetings already held, bonding, experience thresholds)? "pass" when none stated or all met; "fail" when one rules Amzur out; "unknown" when one is required that Amzur may not meet.
+- contact: is there a way to respond or reach out (a portal, procurement contact, the post's author, the hiring company)?
+
+Also give "summary": one or two sentences saying whether Amzur can apply / reach out and why, and "nextStep": what the team should do next (or null when not eligible).
+
+Return only JSON: {"checks": {"opportunity": {"status": "...", "finding": "...", "quote": "..."}, "timing": {...}, "buyer": {...}, "service": {...}, "requirements": {...}, "contact": {...}}, "summary": "...", "nextStep": "..."}`;
+
+// ---- reading the source ----
+
+const TIMEOUT_MS = 12000;
+const HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+  Accept: 'text/html,application/xhtml+xml',
+};
+const MAX_PAGE_CHARS = 14000;
+
+function pageText(html) {
+  return String(html || '')
+    .replace(/<(script|style|noscript|svg|nav|footer|header)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|td|section)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&nbsp;?/g, ' ')
+    .replace(/&#39;|&rsquo;/g, '’')
+    .replace(/&quot;|&ldquo;|&rdquo;/g, '"')
+    .replace(/&[a-z]+;/gi, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim();
+}
+
+/** The full source text of the lead's page, or null when it can't be read. */
+async function readSource(url) {
+  if (!url) return null;
+  try {
+    if (url.includes('linkedin.com/posts/')) {
+      const { post } = await readLinkedInPost(url);
+      return post?.body ? { text: post.body.slice(0, MAX_PAGE_CHARS), from: 'LinkedIn post (full text)' } : null;
+    }
+    const { data } = await axios.get(url, { timeout: TIMEOUT_MS, headers: HEADERS, responseType: 'text', maxContentLength: 5_000_000 });
+    const text = typeof data === 'string' ? pageText(data) : '';
+    return text.length > 200 ? { text: text.slice(0, MAX_PAGE_CHARS), from: 'Source page' } : null;
+  } catch {
+    return null;
+  }
+}
+
+// What the lead already holds: headline, requirement, search snippet.
+function storedText(lead) {
+  const s = lead.signals || {};
+  const r = s.requirement || {};
+  return [
+    r.headline && `Headline: ${r.headline}`,
+    r.summary && `Summary: ${r.summary}`,
+    ...(r.facts || []).map((f) => f && `${f.label}: ${f.value}`),
+    ...(r.sections || []).flatMap((section) => (section.bullets || []).map((b) => `${section.title}: ${b}`)),
+    s.searchContext && `Search snippet: ${s.searchContext}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+// ---- rules that settle a check without the model ----
+
+function deadlineOf(lead) {
+  return lead.signals?.rfp?.deadline || lead.signals?.rfp?.detectedDeadline || null;
+}
+
+function deadlinePassed(lead, now = Date.now()) {
+  const deadline = deadlineOf(lead);
+  if (!deadline) return false;
+  const end = new Date(`${deadline}T23:59:59`).getTime();
+  return !Number.isNaN(end) && end < now;
+}
+
+const CLOSED_VENDOR_STATUSES = new Set(['selected', 'awarded', 'partnership', 'done', 'caseStudy', 'closed', 'notTech', 'notRequirement', 'inPlace', 'notSolicitation']);
+
+/** Findings from the existing rules: a failed check each, keyed by check. */
+function ruleFindings(lead, now = Date.now()) {
+  const s = lead.signals || {};
+  const found = {};
+  const fail = (check, finding) => {
+    if (!found[check]) found[check] = { status: 'fail', finding, quote: null, by: 'rules' };
+  };
+  if (deadlinePassed(lead, now)) fail('timing', `Deadline passed (${deadlineOf(lead)})${s.rfp?.deadlineQuote ? `: "${s.rfp.deadlineQuote}"` : ''}`);
+  if (s.jobOpen === false) fail('timing', 'The job posting has closed');
+  if (s.linkedinPost?.removed) fail('timing', 'The LinkedIn post was deleted');
+  // The vendor-intent check (lib/vendorIntent.js) found no open call.
+  if (CLOSED_VENDOR_STATUSES.has(s.vendorCheck?.status)) fail('opportunity', s.vendorCheck.reason || 'Vendor already chosen or no open call');
+  const publicSector = leadPublicSectorReason(lead);
+  if (publicSector) fail('buyer', `Public sector (${publicSector}): Amzur doesn't sell to public bodies outside Texas`);
+  const defense = leadDefenseReason(lead);
+  if (defense) fail('buyer', `Defence / military (${defense})`);
+  const tech = techCompanyReason(lead);
+  if (tech) fail('buyer', `IT or software company (${tech}): a competitor, not a buyer`);
+  const providerJob = leadProviderJobReason(lead);
+  if (providerJob) fail('buyer', providerJob);
+  // The region alone (inTargetRegion also applies the buyer rules above).
+  const regionText = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary].filter(Boolean).join(' ');
+  const region = isOutsideRegion(s.geography) ? { ok: false, reason: `${s.geography} is outside Amzur's regions` } : regionAllows(s.geography, { lob: lead.lob, text: regionText });
+  if (!s.addedManually && !region.ok) fail('service', `Region: ${region.reason}`);
+  return found;
+}
+
+/** Overall verdict from the checks. */
+function verdictOf(checks) {
+  const list = CHECKS.map((key) => checks[key]).filter(Boolean);
+  if (list.some((c) => c.status === 'fail')) return 'not_eligible';
+  if (CHECKS.filter((key) => key !== 'contact').some((key) => !checks[key] || checks[key].status === 'unknown')) return 'needs_review';
+  return 'eligible';
+}
+
+// ---- the model ----
+
+let openai = null;
+let modelDisabled = !process.env.OPENAI_API_KEY;
+
+async function askModel({ lead, source, rules, today }) {
+  if (modelDisabled) return null;
+  if (!openai) {
+    const OpenAI = require('openai');
+    openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY, timeout: 45000, maxRetries: 1 });
+  }
+  const s = lead.signals || {};
+  const user = [
+    `Today: ${today}`,
+    `Lead type: ${s.leadType || (s.tender ? 'tender' : s.rfp ? 'rfp' : 'web')}`,
+    `Organisation: ${lead.companyName}`,
+    `Line of business: ${lead.lob || 'unknown'} (${LOB_SERVICES[lead.lob] || lead.recommendedService || 'service unknown'})`,
+    `Region: ${s.geography || 'unknown'}${s.location ? ` (${s.location})` : ''}`,
+    `Posted: ${s.postedAt ? String(s.postedAt).slice(0, 10) : 'unknown'}`,
+    deadlineOf(lead) ? `Deadline found earlier: ${deadlineOf(lead)}` : null,
+    `Source URL: ${s.tavilyUrl || 'none'}`,
+    Object.keys(rules).length ? `Amzur's rules already found: ${Object.entries(rules).map(([k, v]) => `${k}: ${v.finding}`).join('; ')}` : null,
+    '',
+    `Saved details:\n${storedText(lead) || '(none)'}`,
+    '',
+    source ? `${source.from}:\n${source.text}` : 'Source page: could not be read; judge from the saved details.',
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
+  try {
+    const completion = await openai.chat.completions.create({
+      model: MODEL,
+      temperature: 0,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: PROMPT },
+        { role: 'user', content: user },
+      ],
+    });
+    return JSON.parse(completion.choices[0].message.content || '{}');
+  } catch (error) {
+    if (error?.status === 401 || error?.status === 403 || error?.status === 404 || error?.code === 'insufficient_quota') {
+      modelDisabled = true;
+      console.warn(`Eligibility model unavailable (${error.status || error.code}).`);
+    } else {
+      console.warn('Eligibility check failed:', error.message);
+    }
+    return null;
+  }
+}
+
+function cleanCheck(raw) {
+  if (!raw || !STATUSES.has(raw.status)) return null;
+  const quote = typeof raw.quote === 'string' && raw.quote.trim() ? raw.quote.trim().slice(0, 300) : null;
+  return { status: raw.status, finding: String(raw.finding || '').slice(0, 400), quote, by: 'agent' };
+}
+
+/**
+ * Check one lead. Returns the eligibility record to store in
+ * signals.eligibility, or null when the model can't be reached (the lead is
+ * tried again next time).
+ */
+async function checkEligibility(lead, { now = Date.now(), readPage = readSource } = {}) {
+  const s = lead.signals || {};
+  const today = new Date(now).toISOString().slice(0, 10);
+  const rules = ruleFindings(lead, now);
+  const source = await readPage(s.tavilyUrl);
+  const answer = await askModel({ lead, source, rules, today });
+  if (!answer || !answer.checks) return null;
+  const checks = {};
+  for (const key of CHECKS) checks[key] = rules[key] || cleanCheck(answer.checks[key]) || { status: 'unknown', finding: 'Not assessed', quote: null, by: 'agent' };
+  const verdict = verdictOf(checks);
+  return {
+    version: VERSION,
+    verdict,
+    checks,
+    summary: String(answer.summary || '').slice(0, 600),
+    nextStep: verdict === 'not_eligible' ? null : answer.nextStep ? String(answer.nextStep).slice(0, 300) : null,
+    sourceRead: source ? source.from : null,
+    model: MODEL,
+    checkedAt: new Date(now).toISOString(),
+  };
+}
+
+/**
+ * The stored record as of now: a deadline that has passed since the check
+ * (or a job closed, a post deleted) fails "timing" without asking the model again.
+ */
+function currentEligibility(lead, now = Date.now()) {
+  const stored = lead?.signals?.eligibility;
+  if (!stored || !stored.checks) return null;
+  const rules = ruleFindings(lead, now);
+  if (!rules.timing || stored.checks.timing?.status === 'fail') return stored;
+  const checks = { ...stored.checks, timing: rules.timing };
+  return { ...stored, checks, verdict: verdictOf(checks) };
+}
+
+/** Leads the agent looks at: everything the team can see, except website enquiries. */
+function needsCheck(lead, { force = false } = {}) {
+  const s = lead.signals || {};
+  if (s.leadType === 'inbound_form') return false;
+  if (s.workflow?.status === 'not_relevant') return false;
+  if (!inCurrentWindow(lead) || !inTargetRegion(lead) || !stillOpen(lead)) return false;
+  return force || !s.eligibility || (s.eligibility.version || 0) < VERSION;
+}
+
+// A batch takes up to ~20 s (page read + model): no new batch starts within that of `until`.
+const BATCH_MS = 20000;
+async function inBatches(items, size, task, until) {
+  for (let i = 0; i < items.length; i += size) {
+    if (until && Date.now() > until - BATCH_MS) return false;
+    await Promise.all(items.slice(i, i + size).map(task));
+  }
+  return true;
+}
+
+/**
+ * Check leads that have no verdict yet (newest first), up to `limit`.
+ * Used at the end of every scan (with `until`, the time the scan must finish
+ * by: leads left over are checked by the next scan) and by scripts/validate-leads.js.
+ */
+async function validatePendingLeads(prisma, { limit = 40, force = false, ids = null, dryRun = false, until = null, log = console.log } = {}) {
+  const leads = await prisma.lead.findMany({
+    where: ids ? { id: { in: ids } } : undefined,
+    orderBy: { discoveredAt: 'desc' },
+  });
+  const due = leads.filter((lead) => (ids ? lead.signals?.leadType !== 'inbound_form' : needsCheck(lead, { force }))).slice(0, limit);
+  const result = { due: due.length, checked: 0, failed: 0, outOfTime: false, verdicts: { eligible: 0, needs_review: 0, not_eligible: 0 } };
+  if (dryRun) {
+    due.forEach((lead) => log(`would check: ${lead.companyName} (${lead.lob || '-'})`));
+    return result;
+  }
+  const finished = await inBatches(due, 4, async (lead) => {
+    const eligibility = await checkEligibility(lead);
+    if (!eligibility) {
+      result.failed++;
+      return;
+    }
+    // Re-read so a change made meanwhile (e.g. marked not relevant) isn't overwritten.
+    const fresh = await prisma.lead.findUnique({ where: { id: lead.id }, select: { signals: true } });
+    await prisma.lead.update({ where: { id: lead.id }, data: { signals: { ...(fresh?.signals || lead.signals), eligibility } } });
+    result.checked++;
+    result.verdicts[eligibility.verdict]++;
+    log(`${eligibility.verdict.padEnd(12)} ${lead.companyName}: ${eligibility.summary}`);
+  }, until);
+  result.outOfTime = !finished;
+  return result;
+}
+
+module.exports = {
+  checkEligibility,
+  currentEligibility,
+  validatePendingLeads,
+  needsCheck,
+  ruleFindings,
+  verdictOf,
+  pageText,
+  CHECKS,
+  CHECK_LABELS,
+  VERSION,
+};

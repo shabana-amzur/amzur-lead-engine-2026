@@ -9,6 +9,7 @@ import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VE
 import { REGION_OPTIONS, leadRegion, regionLabel } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
+import { EligibilityBadge } from '@/components/EligibilityPanel';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import GoogleSignIn from '@/components/GoogleSignIn';
@@ -1329,6 +1330,11 @@ export default function DashboardPage() {
                       {lead.signals?.netsuiteHiring && (
                         <span className="mt-1 inline-flex text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">NetSuite hiring signal</span>
                       )}
+                      {lead.eligibility && (
+                        <div className="mt-1">
+                          <EligibilityBadge eligibility={lead.eligibility} />
+                        </div>
+                      )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
@@ -1493,6 +1499,12 @@ export default function DashboardPage() {
                               title={vendorStatusReason(lead) || 'Vendor selection status unclear'}
                             >
                               <SidebarIcon name="warning" className="w-3 h-3 mr-1" /> Review required
+                            </div>
+                          )}
+                          {/* Eligibility agent's verdict: can Amzur apply / reach out. */}
+                          {lead.eligibility && (
+                            <div className="mt-1">
+                              <EligibilityBadge eligibility={lead.eligibility} />
                             </div>
                           )}
                         </td>

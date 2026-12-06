@@ -19,6 +19,7 @@ import CompanyIntelligence from '@/components/CompanyIntelligence';
 import LinkedInAuthor from '@/components/LinkedInAuthor';
 import { InboundContact, InboundJourney, InboundSummary, cameFromLabel, deviceLabel } from '@/components/InboundPanels';
 import Icon from '@/components/SidebarIcon';
+import EligibilityPanel from '@/components/EligibilityPanel';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -402,6 +403,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </ul>
           )}
         </section>
+
+        {/* Eligibility agent: can Amzur apply / reach out (not for website enquiries). */}
+        {!fromWebsite && <EligibilityPanel lead={lead} onChange={() => mutate()} />}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Main column */}

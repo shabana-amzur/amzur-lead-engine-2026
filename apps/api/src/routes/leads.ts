@@ -29,6 +29,10 @@ const { LOB_SERVICES } = require('../config/lobServices');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { noItTeamReason } = require('../lib/noItTeam');
 const HIRING_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);
+// Can Amzur apply / reach out: the eligibility agent's verdict (lib/eligibilityAgent.js),
+// with a deadline passed since the check applied on every read.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { currentEligibility, checkEligibility } = require('../lib/eligibilityAgent');
 
 function withChecks(lead: any) {
   const icp = checkIcp(lead);
@@ -49,7 +53,8 @@ function withChecks(lead: any) {
   // IT Staffing / Extended Team leads at a company with no IT team of its own
   // get those extra services; the reason is shown beside them.
   const noItTeam = HIRING_LOBS.has(lead.lob) ? noItTeamReason(lead) : null;
-  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, ...(enquiry ? { enquiry } : {}) };
+  const eligibility = lead.signals?.leadType === 'inbound_form' ? null : currentEligibility(lead);
+  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, eligibility, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)
@@ -668,6 +673,32 @@ router.post('/:id/company/enrich', async (req: AuthRequest, res: Response) => {
     res.json({ lead: withChecks(updated) });
   } catch (error) {
     apolloFailure(res, error);
+  }
+});
+
+// Run the eligibility agent again on one lead ("Check again" on the lead page).
+// Uses the OpenAI model (a few cents), so it needs a Google sign-in and is
+// recorded in the lead's activity.
+router.post('/:id/eligibility', async (req: AuthRequest, res: Response) => {
+  try {
+    const viewer = signedInUser(req);
+    if (!viewer) return res.status(401).json({ error: 'Sign in with Google to run the eligibility check.' });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead) return res.status(404).json({ error: 'Lead not found' });
+    const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
+    if (signals.leadType === 'inbound_form') return res.status(400).json({ error: 'Website enquiries are not checked: they contacted Amzur directly.' });
+    const eligibility = await checkEligibility(lead);
+    if (!eligibility) return res.status(502).json({ error: 'The eligibility check could not run right now. Try again in a minute.' });
+    req.user = { userId: viewer.userId, email: viewer.email };
+    const label = { eligible: 'Eligible', needs_review: 'Needs review', not_eligible: 'Not eligible' }[eligibility.verdict as string];
+    const updated = await prisma.lead.update({
+      where: { id: lead.id },
+      data: { signals: { ...signals, eligibility, activity: logActivity(signals, req, 'eligibility', `Eligibility checked again: ${label}`) } },
+    });
+    res.json({ lead: withChecks(updated) });
+  } catch (error) {
+    console.error('Eligibility check failed:', (error as any)?.message);
+    res.status(500).json({ error: 'The eligibility check failed' });
   }
 });
 
