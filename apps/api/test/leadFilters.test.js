@@ -30,6 +30,8 @@ const BUYERS = {
     'Can anyone recommend a web development company to build our website and customer portal?',
   'owner of several businesses asking for a partner':
     'I run three distribution companies and our businesses need a NetSuite partner. Can anyone recommend a NetSuite implementation partner?',
+  'buyer looking to connect with a specific kind of partner':
+    'We are looking to connect with a NetSuite implementation partner for our distribution business. Can anyone recommend a NetSuite partner?',
   'company that already has a fractional CTO':
     'Our fractional CTO is leading the roadmap and we are looking for a development partner to build our mobile app.',
 };
@@ -78,6 +80,14 @@ const NOT_LEADS = {
   'general claim that "businesses need a technology partner" (same post, without the services list)': [
     'As technology continues to evolve, so do the challenges organizations face. Businesses need more than traditional IT support—they need a trusted strategic technology partner.',
     /other companies look for/,
+  ],
+  'IT firm looking for clients and partners abroad (VSpireInnovations, flagged 2026-12-06)': [
+    '🌍 Taking VSpireInnovations Beyond Borders – Building Global Partnerships! After exploring and strengthening our presence in the Indian market, VSpireInnovations is now expanding its reach into international markets. We are looking to connect with businesses, technology partners, consultants, and organizations across the UAE,USA, UK, Europe, Middle East, and other global markets to explore mutually beneficial business opportunities. We are open to collaborations across both B2B engagements, including: 🔹 Strategic Business Partnerships 🔹 IT Services & Technology Collaborations 🔹 Software Development & Project Delivery 🔹 Cloud, DevOps, AI/ML & Data Engineering Solutions 🔹 IT Resource Partnerships & Staff Augmentation 🔹 Joint Business Development Opportunities Our goal is to build long-term partnerships, complement each other\'s strengths, and create opportunities for shared business growth. Are you looking for a reliable technology partner or interested in exploring international business collaboration? Let\'s connect and explore what we can build together! 📩 sales@vspireinnovations.com 📞 +91 9272102406 🌐 https://lnkd.in/gCNaEBT8',
+    /self-promotion/,
+  ],
+  'search snippet of the same post: "Are you looking for a reliable technology partner?"': [
+    "VSpireInnovations' Post ... Are you looking for a reliable technology partner or interested in exploring international business collaboration?",
+    /self-promotion/,
   ],
   'vendor article (BrightLink Technologies)': [
     'Custom Software Development in Kigali: Costs, Services, and What Businesses Should Know. Looking for custom software development in Kigali? Discover what influences software development costs in Rwanda. Read the full article: https://lnkd.in/dPYB3QuG',

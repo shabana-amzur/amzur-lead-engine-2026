@@ -89,6 +89,20 @@ const SELLER_PITCH =
 const PROVIDER_ANNOUNCEMENT =
   /\b(introduce [^.!?]{0,80}\bto the (linkedin|business) (business )?community|introduce (ourselves|our (company|firm|business|agency))|our (core |key |main |full |range of |suite of )?(services|offerings|capabilities|specialties) (include|includes|cover|span)|follow our page for)\b/i;
 
+// A firm looking for clients and partners, not for help (VSpireInnovations,
+// flagged 2026-12-06: "now expanding its reach into international markets. We
+// are looking to connect with businesses, technology partners ... to explore
+// mutually beneficial business opportunities. We are open to collaborations
+// ..."). Checked over the whole post. "Looking to connect with" counts only
+// when it is aimed at businesses in general, not at "a NetSuite partner".
+const PARTNERSHIP_PITCH =
+  /\b((looking|eager|keen|excited) to connect with (businesses|companies|organi[sz]ations|enterprises|clients|founders|startups|business owners|brands)|explore (mutually beneficial|potential|new) (business )?(opportunities|partnerships|collaborations?)|mutually beneficial (business )?(opportunities|partnerships|collaborations?)|open to (b2b )?collaborations?|expanding (its|our) (reach|presence|footprint|operations|services|business) (into|to|in|across)|(build|building) (long-term|strategic|global) partnerships)\b/i;
+
+// The ask is a question to the reader: "Are you looking for a reliable
+// technology partner ...?" (VSpireInnovations, same post). The text just before
+// the ask is checked, so it works on search snippets too.
+const ASKS_THE_READER = /\b(are you|is your (company|business|team|organi[sz]ation)|do you)\s*$/i;
+
 // A question aimed at the reader ("Need an elite development partner?",
 // "Looking for a reliable app developer?") is how agencies advertise, unlike a
 // genuine "Can anyone recommend ...?".
@@ -135,6 +149,8 @@ function findAsk(text) {
     text: ask,
     askOnly,
     before: clean.slice(0, match.index + match[0].length),
+    // The few words just before the request phrase ("Are you ").
+    preceding: clean.slice(Math.max(0, match.index - 40), match.index),
     fromAsk: clean.slice(match.index),
     around: clean.slice(Math.max(0, match.index - 60), match.index + match[0].length + 200),
     // The ask is inside quotation marks: someone quoting others' asks (an advert).
@@ -154,9 +170,14 @@ function classifyLinkedInPost(url, text) {
   if (CONTENT_MARKETING.test(cleanPostText(text))) return { ok: false, reason: 'article / list of companies (content marketing)' };
   if (SELLER_PITCH.test(cleanPostText(text))) return { ok: false, reason: 'self-promotion' };
   if (PROVIDER_ANNOUNCEMENT.test(cleanPostText(text))) return { ok: false, reason: 'self-promotion (a provider introducing its services)' };
+  if (PARTNERSHIP_PITCH.test(cleanPostText(text))) return { ok: false, reason: 'self-promotion (a firm looking for clients and partners)' };
   const ask = findAsk(text);
   if (!ask) return { ok: false, reason: SELF_PROMOTION.test(text || '') ? 'self-promotion' : 'not asking for a provider' };
   if (ask.quoted) return { ok: false, reason: 'quoting other people’s asks (marketing)' };
+  // "Are you looking for a reliable technology partner?": asking the reader is an advert.
+  if (ASKS_THE_READER.test(ask.preceding)) {
+    return { ok: false, reason: 'self-promotion (asks the reader if they need a provider)' };
+  }
   // "Looking for the right NetSuite partner for your energy company?": a question to the reader is an advert.
   if (READER_QUESTION.test(ask.fromAsk) && /^[^?]{0,120}\bfor (your|you)\b[^?]*\?/i.test(ask.fromAsk)) return { ok: false, reason: 'self-promotion' };
   // Only the author's own text up to the ask: replies from vendors come after it.
