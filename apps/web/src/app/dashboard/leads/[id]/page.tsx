@@ -299,8 +299,22 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
-                <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${serviceBadge(lead)}`}>
-                  {serviceLabel(lead)}
+                {/* The service, the specific amzur.com service and other services the need
+                    calls for, visible on every tab (user, 2026-12-06). */}
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${serviceBadge(lead)}`}>
+                    {serviceLabel(lead)}
+                  </span>
+                  {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                    <span className="text-xs font-medium text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
+                      {lead.websiteService.name}
+                    </span>
+                  )}
+                  {(lead.secondaryServices || []).length > 0 && (
+                    <span className="text-xs text-gray-600" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>
+                      also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
+                    </span>
+                  )}
                 </span>
                 <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
                   {lead.industry || 'Other'}{isPriorityIndustry(lead.industry) && (
