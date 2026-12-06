@@ -10,7 +10,9 @@ const { US_STATES } = require('./geography');
 
 // "agency" alone is too broad for names (a marketing agency is a business).
 const PUBLIC_NAME = new RegExp(PUBLIC_BODY.source.replace('|agency|', '|'), 'i');
-const PUBLIC_EXTRA = /\b(airports?|railways?|pension fund|social security|governor|mayor|nhs|state agency|federal agency|government agency|public (schools?|health|sector|library|hospital)|police|fire (department|service)|ministry|parliament|senate|legislature)\b/i;
+// Public pension / retirement systems (Pennsylvania SERS, flagged 2026-12-06):
+// "Retirement System", "State Employees", and the usual abbreviations.
+const PUBLIC_EXTRA = /\b(airports?|railways?|pension fund|(public |state |municipal |county |teachers'? |employees'? )?retirement (system|board|fund)|(state|public|municipal|county) employees'?|sers|psers|pers|calpers|calstrs|strs|opers|ipers|lacera|social security|governor|mayor|nhs|state agency|federal agency|government agency|public (schools?|health|sector|library|hospital)|police|fire (department|service)|ministry|parliament|senate|legislature)\b/i;
 // A tender / RFP headline about a government buyer ("UP AI Stack Tender Plans
 // One AI Platform for All Departments", "Call tenders for ..., Tummala tells officials").
 const PROCUREMENT = /\b(tenders?|rfps?|rfqs?|rfis?|bids?|procurement)\b/i;

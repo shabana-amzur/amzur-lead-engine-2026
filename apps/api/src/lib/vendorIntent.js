@@ -51,6 +51,13 @@ const OPEN_CALL =
 // The open call was cancelled or already closed.
 const CLOSED_CALL = /\bno (open )?(tender|rfp|rfq|bid|bidding|procurement)\b|\b(tender|rfp|rfq|rfi|bid|procurement|solicitation)s? (cancel(l)?ed|scrapped|withdrawn|closed|awarded)\b|\bcancels? (the |its )?(tender|rfp|rfq|rfi|procurement)\b/i;
 
+// The notice says it is not a solicitation: an RFI / sources-sought notice "for
+// planning only", with nothing to bid on (Pennsylvania SERS RFI 26-040, flagged
+// 2026-12-06: "It is for planning only, not a solicitation or contract award").
+// Settles it even when the model reads it as open.
+const NOT_A_SOLICITATION =
+  /\b(not a (solicitation|request for proposals?|rfp|commitment to (issue|procure|award))|(is |are )?(issued |provided )?(solely |only )?for (planning|information(al)?|market research) (purposes )?only|planning purposes only|sources sought (notice|only)?|no (contract|award) will (be made|result))\b/i;
+
 // An upcoming technology project, vendor not mentioned either way.
 const PLANNED =
   /\b(plans? to|planning to|to (replace|modernize|modernise|migrate|implement|build|upgrade|overhaul|digiti[sz]e|automate|launch)|will (replace|modernize|modernise|migrate|implement|build|upgrade|overhaul|launch)|evaluating|exploring|considering|budget(s|ed)? (for|to)|allocates?|earmarks?|approves? (funding|budget|plan)|announces? (a |an |its )?(plan|program|programme|initiative|strategy|roadmap|investment)|launches (a |an |its )?(program|programme|initiative|transformation)|digital transformation (program|programme|initiative|plan|strategy)|moderni[sz]ation (program|programme|initiative|plan))\b/i;
@@ -79,6 +86,7 @@ const REASONS = {
   done: 'Technology already implemented / live',
   caseStudy: 'Case study of a completed engagement',
   closed: 'Tender cancelled or closed',
+  notSolicitation: 'Planning-only RFI / sources sought: not a solicitation',
   notTech: 'Not a technology requirement',
   notRequirement: 'No technology requirement stated',
   inPlace: 'System already chosen and in place (no request for help)',
@@ -122,6 +130,7 @@ function ruleVendorIntent({ title = '', text = '' } = {}) {
     return verdict('exclude', 'inPlace');
   }
   if (CLOSED_CALL.test(all)) return verdict('exclude', 'closed');
+  if (NOT_A_SOLICITATION.test(all)) return verdict('exclude', 'notSolicitation');
   if (COMMENTARY.test(headline)) return verdict('exclude', 'notRequirement');
 
   const isTech = TECHNOLOGY.test(all);
@@ -246,7 +255,8 @@ async function classifyVendorIntent(item = {}) {
   if (cache.has(key)) return cache.get(key);
   const rules = ruleVendorIntent(item);
   let result = rules;
-  if (!(rules.decision === 'exclude' && vendorChosen(item.title || ''))) {
+  // A vendor-chosen headline or a notice that says it isn't a solicitation settles it without the model.
+  if (!(rules.decision === 'exclude' && (vendorChosen(item.title || '') || rules.status === 'notSolicitation'))) {
     result = (await modelVendorIntent(item)) || rules;
   }
   cache.set(key, result);

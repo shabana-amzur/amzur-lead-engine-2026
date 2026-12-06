@@ -29,3 +29,19 @@ test('state governments, government websites, AI industry and government news (2
   assert.ok(publicSectorReason({ name: 'Acme', publisher: 'StateScoop' }));
   assert.equal(publicSectorReason({ name: 'Acme', publisher: 'StateScoop', leadType: 'linkedin_post' }), null);
 });
+
+test('public pension / retirement systems are public bodies (Pennsylvania SERS, flagged 2026-12-06)', () => {
+  const sers = {
+    companyName: 'Pennsylvania SERS',
+    industry: 'Other',
+    website: 'https://pennsylvaniasers.com',
+    signals: { sourceTitle: 'Pension Admin System Modernization Data Assessment' },
+  };
+  assert.ok(leadPublicSectorReason(sers));
+  for (const name of ['CalPERS', 'Ohio Public Employees Retirement System', 'State Employees Retirement Board', 'Pennsylvania PSERS']) {
+    assert.ok(publicSectorReason({ name }), name);
+  }
+  for (const name of ['Persimmon Homes', 'Perspecta', 'Sterling Retirement Advisors']) {
+    assert.equal(publicSectorReason({ name }), null, name);
+  }
+});
