@@ -1399,7 +1399,6 @@ export default function DashboardPage() {
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
                       {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '104px')}
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '110px'}}>Intent Signal</th>
-                      <th className="hidden 2xl:table-cell px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '120px'}}>Recommended Service</th>
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '46px'}}>Score</th>
                       {headerFilter('source', 'Source', SOURCE_TYPES.map((type) => ({ value: type, label: type })), '104px')}
                       <th className="px-2.5 2xl:px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" style={{width: '70px'}}>Discovered</th>
@@ -1473,12 +1472,13 @@ export default function DashboardPage() {
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium ${serviceBadge(lead)}`}>
                             {serviceLabel(lead)}
                           </span>
-                          {/* Laptops: the service column is folded in here. */}
+                          {/* The specific amzur.com service to pitch, and other services the need calls for
+                              (the Recommended Service column was removed, 2026-12-06). */}
                           {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
-                            <div className="mt-1 text-[11px] text-purple-700 2xl:hidden">{lead.websiteService.name}</div>
+                            <div className="mt-1 text-[11px] text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>{lead.websiteService.name}</div>
                           )}
                           {(lead.secondaryServices || []).length > 0 && (
-                            <div className="text-[11px] text-gray-500 2xl:hidden">also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
+                            <div className="text-[11px] text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
                           )}
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">
@@ -1506,20 +1506,6 @@ export default function DashboardPage() {
                             <div className="mt-1">
                               <EligibilityBadge eligibility={lead.eligibility} />
                             </div>
-                          )}
-                        </td>
-                        <td className="hidden 2xl:table-cell px-2.5 2xl:px-4 py-3 text-xs text-gray-600">
-                          {/* The specific amzur.com service to pitch; the LOB name only
-                              when there is none (the LOB column already shows the line). */}
-                          {lead.websiteService ? (
-                            <span className="font-medium text-purple-700" title={`amzur.com service: ${lead.websiteService.group} → ${lead.websiteService.name}`}>
-                              {lead.websiteService.name}
-                            </span>
-                          ) : (
-                            lead.recommendedService || '-'
-                          )}
-                          {(lead.secondaryServices || []).length > 0 && (
-                            <div className="mt-0.5 text-[11px] text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</div>
                           )}
                         </td>
                         <td className="px-2.5 2xl:px-4 py-3">
