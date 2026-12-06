@@ -421,7 +421,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         {/* Overview: can Amzur apply, what they need, who to contact. */}
         {tab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 space-y-4">
+            {/* Laptops: the main column stays in view under the tab bar while the
+                contacts list scrolls; when it is taller than the screen it scrolls
+                on its own (user, 2026-12-06). */}
+            <div className="lg:col-span-2 space-y-4 lg:sticky lg:top-[3.75rem] lg:self-start lg:max-h-[calc(100dvh-4.75rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:pb-4 [scrollbar-width:thin]">
             {possibleVendor && (
               <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 <strong>Check before outreach:</strong> the source text reads like this company <em>sells</em> services or
