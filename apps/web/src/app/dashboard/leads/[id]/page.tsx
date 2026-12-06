@@ -19,9 +19,18 @@ import CompanyIntelligence from '@/components/CompanyIntelligence';
 import LinkedInAuthor from '@/components/LinkedInAuthor';
 import { InboundContact, InboundJourney, InboundSummary, cameFromLabel, deviceLabel } from '@/components/InboundPanels';
 import Icon from '@/components/SidebarIcon';
-import EligibilityPanel from '@/components/EligibilityPanel';
+import EligibilityPanel, { EligibilityBadge } from '@/components/EligibilityPanel';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+
+// The lead page's tabs (2026-12-06): a short Overview, the rest one click away.
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'approach', label: 'Approach' },
+  { id: 'company', label: 'Company' },
+  { id: 'source', label: 'Source' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
 
 function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -111,6 +120,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('view') === 'full') setShowFullInbound(true);
   }, []);
+  // The open tab is kept in the address (#approach), so a refresh or a shared link opens it.
+  const [tab, setTab] = useState<TabId>('overview');
+  useEffect(() => {
+    const fromHash = window.location.hash.slice(1);
+    if (TABS.some((t) => t.id === fromHash)) setTab(fromHash as TabId);
+  }, []);
+  const selectTab = (id: TabId) => {
+    setTab(id);
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${id === 'overview' ? '' : `#${id}`}`);
+  };
   const openFullInbound = () => {
     setShowFullInbound(true);
     window.history.replaceState(null, '', `${window.location.pathname}?view=full`);
@@ -255,13 +274,17 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="min-h-screen bg-gray-50">
       <main className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
-        <div className="mb-4">{backButton}</div>
+        <div className="mb-3">{backButton}</div>
 
-        {/* Header */}
-        <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 sm:p-6">
+        {/* Header: who, what, where, and the team's actions (score, Verified, Not relevant) in one card. */}
+        <div className="bg-white border border-gray-200 rounded-lg mb-4">
+          <div className="p-4 sm:p-6 pb-4 sm:pb-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-xl font-semibold text-gray-900 break-words sm:text-2xl">{company}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-semibold text-gray-900 break-words sm:text-2xl">{company}</h1>
+                {lead.eligibility && <EligibilityBadge eligibility={lead.eligibility} />}
+              </div>
               {fromWebsite && (
                 <p className="text-sm text-gray-600 mt-1">
                   Contacted Amzur through amzur.com{postedAt ? ` on ${formatDate(postedAt)}` : ''}, after arriving from{' '}
@@ -312,7 +335,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 mt-5">
+          <div className="flex flex-wrap gap-2 mt-4">
             {sourceUrl && (
               <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className={actionLink}>
                 <Icon name="tender" className="w-3.5 h-3.5" /> View original {source.type.toLowerCase()}
@@ -361,436 +384,403 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </a>
             )}
           </div>
+          </div>
+          <LeadActionBar lead={lead} onChange={() => mutate()} embedded />
         </div>
 
-        <LeadActionBar lead={lead} onChange={() => mutate()} />
-
-        {possibleVendor && (
-          <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong>Check before outreach:</strong> the source text reads like this company <em>sells</em> services or
-            products (for example a consultancy or vendor announcement), so it may be a competitor or partner rather
-            than a buyer.
-          </div>
-        )}
-
-        {/* Eligibility agent: can Amzur apply / reach out (not for website enquiries). */}
-        {!fromWebsite && <EligibilityPanel lead={lead} onChange={() => mutate()} />}
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Main column */}
-          <div className="lg:col-span-2 space-y-4">
-            <section className="bg-white border border-gray-200 rounded-lg p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">What they need</h2>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium">{requirementLabel}</span>
-                  {signals.netsuiteHiring && (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium border border-amber-200">Hiring signal, not a confirmed requirement</span>
+        {/* Tab bar: stays visible while scrolling, with the lead's name, verdict and score. */}
+        <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
+          <div className="flex items-center gap-3 overflow-x-auto">
+            <nav className="flex gap-1" aria-label="Lead sections">
+              {TABS.filter((t) => t.id !== 'company' || companyKnown || fromLinkedIn).map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => selectTab(t.id)}
+                  className={`whitespace-nowrap px-3 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                    tab === t.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+                  }`}
+                  aria-current={tab === t.id ? 'page' : undefined}
+                >
+                  {t.label}
+                  {t.id === 'approach' && brief.risks.length > 0 && (
+                    <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-800" title="Watch-outs">{brief.risks.length}</span>
                   )}
-                  {signals.vendorStatus === 'review' && (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium border border-amber-200">
-                      <span className="inline-flex items-center gap-1"><Icon name="warning" className="w-3 h-3" /> Review required</span>
-                    </span>
-                  )}
-                  {signals.vendorStatus === 'open' && (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-medium"><span className="inline-flex items-center gap-1"><Icon name="check" className="w-3 h-3" /> Open requirement</span></span>
-                  )}
-                  {signals.jobOpen === false && (
-                    <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-medium">
-                      Posting closed{signals.jobClosedAt ? ` (${formatDate(signals.jobClosedAt)})` : ''}
-                    </span>
-                  )}
-                  {postedAt && (
-                    <span className={postedDaysAgo !== null && postedDaysAgo > 365 ? 'text-amber-700 font-medium' : 'text-gray-500'}>
-                      Posted {formatDate(postedAt)} · {timeAgo(postedAt)}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <h3 className="text-xl font-semibold text-gray-900">
-                {requirement?.headline || lead.intentSignal || 'Requirement not recorded'}
-              </h3>
-
-              {fromLinkedIn && signals.linkedinPost?.removed && (
-                <div className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
-                  <span className="font-medium">This post has been deleted on LinkedIn.</span> It was found through a
-                  search engine that still lists it, so the text below is from that cached copy. There is no post to
-                  reply to: skip this lead. It will be removed in the next cleanup.
-                </div>
-              )}
-
-              {fromLinkedIn && signals.linkedinPost?.isRequest === false && !signals.linkedinPost?.removed && (
-                <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  <span className="font-medium">Not a request for a provider.</span>{' '}
-                  {{
-                    'self-promotion': 'The author is advertising their own services.',
-                    'rhetorical or second-hand': 'The author is commenting on requests (or quoting them), not making one.',
-                    'job ad / recruiting': 'This is a job ad or recruiting post.',
-                    'job ad (hiring in post URL)': 'This is a job ad or recruiting post.',
-                    'not asking for a provider': 'The post doesn’t ask for a provider.',
-                    'not asking for an Amzur service': 'The post asks for something Amzur doesn’t provide.',
-                  }[String(signals.linkedinPost.notRequestReason)] || 'The full post doesn’t read like someone asking for a provider.'}{' '}
-                  The post is shown below as written. Skip outreach unless you know otherwise.
-                </div>
-              )}
-
-              {signals.vendorStatus === 'review' && (
-                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  <span className="font-medium">Review required:</span>{' '}
-                  {signals.vendorCheck?.reason || 'Vendor selection status unclear'}. Check the source to confirm the company
-                  hasn&apos;t already chosen a provider before reaching out.
-                </div>
-              )}
-
-              {requirement?.facts && requirement.facts.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {requirement.facts.map((fact) => (
-                    <span key={fact.label} className="text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700">
-                      <span className="text-gray-400">{fact.label}:</span> {fact.value}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} />}
-
-              {postedDaysAgo !== null && postedDaysAgo > 365 && (
-                <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">
-                  This was posted over a year ago: the need may already be met. Confirm it&apos;s still current.
-                </p>
-              )}
-
-              {needSummary ? (
-                <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
-              ) : needContext ? (
-                <div className="mt-4">
-                  <p className="text-xs text-gray-400 mb-1">From the search result (may be partial):</p>
-                  <p className="text-sm text-gray-700 leading-relaxed">{needContext}{context.length >= 500 ? '…' : ''}</p>
-                </div>
-              ) : null}
-
-              {(requirement?.sections || []).map((section) => (
-                <div key={section.title} className="mt-4">
-                  <h4 className="text-sm font-medium text-gray-700 mb-1.5">{section.title}</h4>
-                  <ul className="space-y-1.5 text-sm text-gray-700">
-                    {section.bullets.map((bullet) => {
-                      // "Lead & Sales Management: lead distribution, ..." -> bold label
-                      const labelled = bullet.match(/^([A-Z][^:]{2,60}):\s+(.+)$/);
-                      return (
-                        <li key={bullet} className="flex gap-2">
-                          <span className="text-gray-400 mt-0.5">•</span>
-                          {labelled ? (
-                            <span>
-                              <span className="font-medium text-gray-900">{labelled[1]}:</span> {labelled[2]}
-                            </span>
-                          ) : (
-                            <span>{bullet}</span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
+                </button>
               ))}
+            </nav>
+            <div className="ml-auto hidden md:flex items-center gap-2 min-w-0 py-2">
+              <span className="truncate text-sm font-medium text-gray-700 max-w-[220px]">{company}</span>
+              {lead.eligibility && <EligibilityBadge eligibility={lead.eligibility} />}
+              <span className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold font-mono text-white ${lead.leadScore >= 75 ? 'bg-emerald-600' : lead.leadScore >= 55 ? 'bg-amber-500' : 'bg-gray-400'}`} title="Lead score">
+                {lead.leadScore}
+              </span>
+            </div>
+          </div>
+        </div>
 
-              {fromLinkedIn && (requirement as any)?.hashtags?.length > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                  {(requirement as any).hashtags.slice(0, 12).map((tag: string) => (
-                    <span key={tag} className="text-xs px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {techMentioned.length > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-gray-500">Technologies:</span>
-                  {techMentioned.map((tech) => (
-                    <span key={tech} className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md text-xs font-medium">
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {sourceUrl && (
-              <div className="mt-5 pt-4 border-t border-gray-100 flex justify-end text-sm">
-                  <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800">
-                    Read the full {source.type.toLowerCase()} ↗
-                  </a>
+        {/* Overview: can Amzur apply, what they need, who to contact. */}
+        {tab === 'overview' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 space-y-4">
+            {possibleVendor && (
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <strong>Check before outreach:</strong> the source text reads like this company <em>sells</em> services or
+                products (for example a consultancy or vendor announcement), so it may be a competitor or partner rather
+                than a buyer.
               </div>
-              )}
-            </section>
+            )}
+              {/* Eligibility agent: can Amzur apply / reach out (not for website enquiries). */}
+              {!fromWebsite && <EligibilityPanel lead={lead} onChange={() => mutate()} />}
+              <section className="bg-white border border-gray-200 rounded-lg p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">What they need</h2>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium">{requirementLabel}</span>
+                    {signals.netsuiteHiring && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium border border-amber-200">Hiring signal, not a confirmed requirement</span>
+                    )}
+                    {signals.vendorStatus === 'review' && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium border border-amber-200">
+                        <span className="inline-flex items-center gap-1"><Icon name="warning" className="w-3 h-3" /> Review required</span>
+                      </span>
+                    )}
+                    {signals.vendorStatus === 'open' && (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-medium"><span className="inline-flex items-center gap-1"><Icon name="check" className="w-3 h-3" /> Open requirement</span></span>
+                    )}
+                    {signals.jobOpen === false && (
+                      <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-medium">
+                        Posting closed{signals.jobClosedAt ? ` (${formatDate(signals.jobClosedAt)})` : ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-            {signals.netsuiteHiring && <NetSuiteHiringPanel hiring={signals.netsuiteHiring} />}
+                <h3 className="text-xl font-semibold text-gray-900">
+                  {requirement?.headline || lead.intentSignal || 'Requirement not recorded'}
+                </h3>
 
-            {isRfp && <RfpPanel lead={lead} onChange={() => mutate()} />}
-
-            {fromWebsite && <InboundJourney lead={lead} />}
-
-            <section className="bg-white border border-gray-200 rounded-lg p-6">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-1">How Amzur fits</h2>
-              {/* The one place on the page for Amzur's fit (the separate fit box and
-                  "Amzur fit:" line were removed 2026-12-06; eligibility is in "Can Amzur apply?"). */}
-              <p className="text-sm text-gray-600 mb-1">
-                <span className="font-medium text-gray-900">{lead.recommendedService || serviceLabel(lead)}</span>
-                {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
-                  <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
+                {fromLinkedIn && signals.linkedinPost?.removed && (
+                  <div className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+                    <span className="font-medium">This post has been deleted on LinkedIn.</span> It was found through a
+                    search engine that still lists it, so the text below is from that cached copy. There is no post to
+                    reply to: skip this lead. It will be removed in the next cleanup.
+                  </div>
                 )}
-                {(lead.secondaryServices || []).length > 0 && (
-                  <span className="text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>
-                    {' '}· also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
-                  </span>
+
+                {fromLinkedIn && signals.linkedinPost?.isRequest === false && !signals.linkedinPost?.removed && (
+                  <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <span className="font-medium">Not a request for a provider.</span>{' '}
+                    {{
+                      'self-promotion': 'The author is advertising their own services.',
+                      'rhetorical or second-hand': 'The author is commenting on requests (or quoting them), not making one.',
+                      'job ad / recruiting': 'This is a job ad or recruiting post.',
+                      'job ad (hiring in post URL)': 'This is a job ad or recruiting post.',
+                      'not asking for a provider': 'The post doesn’t ask for a provider.',
+                      'not asking for an Amzur service': 'The post asks for something Amzur doesn’t provide.',
+                    }[String(signals.linkedinPost.notRequestReason)] || 'The full post doesn’t read like someone asking for a provider.'}{' '}
+                    The post is shown below as written. Skip outreach unless you know otherwise.
+                  </div>
                 )}
-              </p>
-              {lead.noItTeam && (lead.secondaryServices || []).length > 0 && <p className="text-xs text-gray-500 mb-1">{lead.noItTeam}</p>}
-              <p className="text-xs text-gray-400 mb-4">Each need below is taken from the source and mapped to what Amzur delivers.</p>
-              <div className="divide-y divide-gray-100 border border-gray-100 rounded-md">
-                {brief.rows.map((row) => (
-                  <div key={row.need} className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4">
-                    <div>
-                      <div className="text-xs text-gray-400 uppercase tracking-wide mb-1">Their need</div>
-                      <div className="font-medium text-gray-900">{row.need}</div>
-                      {row.evidence && (
-                        <blockquote className="mt-1.5 text-sm text-gray-600 border-l-2 border-gray-200 pl-2 italic">
-                          “{row.evidence}”
-                        </blockquote>
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs text-gray-400 uppercase tracking-wide mb-1">Amzur delivers</div>
-                      <div className="text-sm text-gray-800">{row.amzur}</div>
-                    </div>
+
+                {signals.vendorStatus === 'review' && (
+                  <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <span className="font-medium">Review required:</span>{' '}
+                    {signals.vendorCheck?.reason || 'Vendor selection status unclear'}. Check the source to confirm the company
+                    hasn&apos;t already chosen a provider before reaching out.
+                  </div>
+                )}
+
+                {requirement?.facts && requirement.facts.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {requirement.facts.map((fact) => (
+                      <span key={fact.label} className="text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700">
+                        <span className="text-gray-400">{fact.label}:</span> {fact.value}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} />}
+
+                {postedDaysAgo !== null && postedDaysAgo > 365 && (
+                  <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">
+                    This was posted over a year ago: the need may already be met. Confirm it&apos;s still current.
+                  </p>
+                )}
+
+                {needSummary ? (
+                  <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
+                ) : needContext ? (
+                  <div className="mt-4">
+                    <p className="text-xs text-gray-400 mb-1">From the search result (may be partial):</p>
+                    <p className="text-sm text-gray-700 leading-relaxed">{needContext}{context.length >= 500 ? '…' : ''}</p>
+                  </div>
+                ) : null}
+
+                {(requirement?.sections || []).map((section) => (
+                  <div key={section.title} className="mt-4">
+                    <h4 className="text-sm font-medium text-gray-700 mb-1.5">{section.title}</h4>
+                    <ul className="space-y-1.5 text-sm text-gray-700">
+                      {section.bullets.map((bullet) => {
+                        // "Lead & Sales Management: lead distribution, ..." -> bold label
+                        const labelled = bullet.match(/^([A-Z][^:]{2,60}):\s+(.+)$/);
+                        return (
+                          <li key={bullet} className="flex gap-2">
+                            <span className="text-gray-400 mt-0.5">•</span>
+                            {labelled ? (
+                              <span>
+                                <span className="font-medium text-gray-900">{labelled[1]}:</span> {labelled[2]}
+                              </span>
+                            ) : (
+                              <span>{bullet}</span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
                 ))}
-              </div>
 
-              {brief.angles.length > 0 && (
-                <div className="mt-5">
-                  <h3 className="text-sm font-medium text-gray-700 mb-2">How to position Amzur</h3>
-                  <ul className="space-y-2 text-sm text-gray-700">
-                    {brief.angles.map((angle) => (
-                      <li key={angle} className="flex gap-2">
-                        <span className="text-emerald-600 mt-0.5"><Icon name="check" className="w-4 h-4" /></span>
-                        <span>{angle}</span>
+                {fromLinkedIn && (requirement as any)?.hashtags?.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                    {(requirement as any).hashtags.slice(0, 12).map((tag: string) => (
+                      <span key={tag} className="text-xs px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {techMentioned.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-gray-500">Technologies:</span>
+                    {techMentioned.map((tech) => (
+                      <span key={tech} className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md text-xs font-medium">
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+              </section>
+              {signals.netsuiteHiring && <NetSuiteHiringPanel hiring={signals.netsuiteHiring} />}
+
+              {isRfp && <RfpPanel lead={lead} onChange={() => mutate()} />}
+
+              {fromWebsite && <InboundJourney lead={lead} />}
+            </div>
+            <div className="space-y-4">
+                <section className="bg-white border border-gray-200 rounded-lg p-5">
+                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Who to contact</h2>
+                  {fromWebsite && <InboundContact lead={lead} />}
+                  {fromWebsite && (lead.signals?.apollo?.candidates || []).length > 0 && (
+                    <div className="text-xs text-gray-400 mb-2">Others at {company}:</div>
+                  )}
+                  {companyKnown && (
+                    <div className="mb-4 pb-4 border-b border-gray-100">
+                      <ApolloContacts lead={lead} brief={brief} onChange={() => mutate()} />
+                    </div>
+                  )}
+                  {fromLinkedIn && <LinkedInAuthor lead={lead} brief={brief} onChange={() => mutate()} />}
+                  {companyKnown && <div className="text-xs text-gray-400 mb-2">Roles to target{(lead.signals?.apollo?.candidates || []).length ? ' if you need others' : ''}:</div>}
+                  {companyKnown && (
+                  <ul className="space-y-3">
+                    {brief.contacts.map(({ role, why }) => (
+                      <li key={role} className="text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-gray-900 font-medium">{role}</span>
+                          {!fromLinkedIn && (
+                            <a
+                              href={linkedInPeople(role.replace(/ for .*$| of the .*$|\s*\/.*$/, ''), company)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 shrink-0 text-xs mt-0.5"
+                            >
+                              Find →
+                            </a>
+                          )}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-0.5">{why}</div>
                       </li>
                     ))}
                   </ul>
-                </div>
-              )}
-              {brief.incumbent && (
-                <div className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  <span className="font-medium">Current vendor signal:</span> {brief.incumbent}
-                </div>
-              )}
-
-              <CaseStudyMatch matches={caseStudies} />
-            </section>
-
-            <WhyNowTimeline events={timeline} />
-
-            <section className="bg-white border border-gray-200 rounded-lg p-6">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4">Engagement plan</h2>
-              <ol className="relative border-l border-gray-200 ml-3 space-y-5">
-                {brief.steps.map((step, index) => (
-                  <li key={step.title} className="ml-6">
-                    <span className="absolute -left-3 flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-semibold">
-                      {index + 1}
-                    </span>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="font-medium text-gray-900">{step.title}</h3>
-                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">{step.when}</span>
-                    </div>
-                    <p className="text-sm text-gray-700 mt-1">{step.detail}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <OutreachSequence brief={brief} />
-
-            {companyKnown && <CompanyIntelligence lead={lead} onChange={() => mutate()} showNews={!fromWebsite} />}
-
-            <section className="bg-white border border-gray-200 rounded-lg p-6">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Where we found this</h2>
-              <dl className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-x-4 gap-y-3 text-sm">
-                <dt className="text-gray-500">Discovery link</dt>
-                <dd>
-                  {sourceUrl ? (
-                    <a
-                      href={sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-800 break-all"
-                    >
-                      {sourceUrl} ↗
-                    </a>
-                  ) : (
-                    <span className="text-gray-500">Not recorded</span>
                   )}
-                </dd>
-
-                <dt className="text-gray-500">Source</dt>
-                <dd className="text-gray-900">{source.type} on {source.where}</dd>
-
-                <dt className="text-gray-500">Posted online</dt>
-                <dd>
-                  {postedAt ? (
-                    <>
-                      <span className="text-gray-900 font-medium">{formatDate(postedAt)}</span>
-                      <span className="text-gray-500"> · {timeAgo(postedAt)}</span>
-                      {postedAtSource && <div className="text-xs text-gray-400 mt-0.5">Date from {postedAtSource}</div>}
-                      {postedDaysAgo !== null && postedDaysAgo > 365 && (
-                        <div className="mt-1 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">
-                          Over a year old: the need may already be met. Confirm it&apos;s still current.
-                        </div>
-                      )}
-                      {postedDaysAgo !== null && postedDaysAgo > 90 && postedDaysAgo <= 365 && source.type === 'Job posting' && (
-                        <div className="mt-1 text-xs text-gray-500">
-                          Posted over 3 months ago: the role may be filled. Check the link is still live.
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-gray-500">
-                      {signals.postedAtChecked ? 'The source doesn’t publish a date' : 'Not looked up yet'}
-                    </span>
-                  )}
-                </dd>
-
-                <dt className="text-gray-500">Found by Lead Discovery Engine</dt>
-                <dd className="text-gray-900">{formatDate(lead.discoveredAt)}</dd>
-              </dl>
-            </section>
-
-
-          </div>
-
-          {/* Side column */}
-          <div className="space-y-4">
-            {lead.icp && (
-              <section className="bg-white border border-gray-200 rounded-lg p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">ICP check</h2>
-                  <span
-                    className={`text-xs font-medium px-2 py-0.5 rounded-md ${
-                      lead.icp.status === 'match'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : lead.icp.status === 'outside'
-                          ? 'bg-red-50 text-red-700 border border-red-200'
-                          : 'bg-gray-50 text-gray-600 border border-gray-200'
-                    }`}
-                  >
-                    {lead.icp.status === 'match' ? 'Matches ICP' : lead.icp.status === 'outside' ? 'Outside ICP' : 'Unverified'}
-                  </span>
-                </div>
-                <dl className="space-y-3 text-sm">
-                  {[
-                    ['Size', lead.icp.sizeBand || '$10M–$200M revenue', lead.icp.checks?.size],
-                    ['Maturity', 'Established, existing systems', lead.icp.checks?.maturity],
-                    ['Role', 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
-                  ].map(([label, target, check]: any) => (
-                    <div key={label} className="flex gap-2">
-                      <span
-                        className={`mt-0.5 shrink-0 w-4 text-center ${
-                          check?.status === 'match' ? 'text-emerald-600' : check?.status === 'outside' ? 'text-red-600' : 'text-gray-400'
-                        }`}
-                      >
-                        {check?.status === 'match' ? <Icon name="check" className="w-4 h-4" /> : check?.status === 'outside' ? <Icon name="x" className="w-4 h-4" /> : '?'}
-                      </span>
-                      <div>
-                        <dt className="text-gray-900 font-medium">
-                          {label} <span className="text-gray-400 font-normal text-xs">· {target}</span>
-                        </dt>
-                        <dd className="text-gray-600 text-xs mt-0.5">{check?.reason}</dd>
-                      </div>
-                    </div>
-                  ))}
-                </dl>
-                {companyKnown && <ApolloCompanyButton lead={lead} onChange={() => mutate()} />}
-              </section>
-            )}
-
-              <section className="bg-white border border-gray-200 rounded-lg p-5">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Who to contact</h2>
-                {fromWebsite && <InboundContact lead={lead} />}
-                {fromWebsite && (lead.signals?.apollo?.candidates || []).length > 0 && (
-                  <div className="text-xs text-gray-400 mb-2">Others at {company}:</div>
-                )}
-                {companyKnown && (
-                  <div className="mb-4 pb-4 border-b border-gray-100">
-                    <ApolloContacts lead={lead} brief={brief} onChange={() => mutate()} />
+                  {!fromLinkedIn && !fromWebsite && (
+                  <div className="mt-4 pt-3 border-t border-gray-100 text-sm">
+                    <div className="text-gray-500 mb-1">Email</div>
+                    {reliableEmail ? (
+                      <>
+                        <a href={`mailto:${lead.outreachEmail}`} className="text-blue-600 hover:text-blue-800 break-all">
+                          {lead.outreachEmail}
+                        </a>
+                        <div className="text-xs text-gray-400 mt-0.5">Guessed general inbox, not verified</div>
+                      </>
+                    ) : (
+                      <div className="text-gray-600">No reliable email yet. Use the LinkedIn links above.</div>
+                    )}
                   </div>
-                )}
-                {fromLinkedIn && <LinkedInAuthor lead={lead} brief={brief} onChange={() => mutate()} />}
-                {companyKnown && <div className="text-xs text-gray-400 mb-2">Roles to target{(lead.signals?.apollo?.candidates || []).length ? ' if you need others' : ''}:</div>}
-                {companyKnown && (
-                <ul className="space-y-3">
-                  {brief.contacts.map(({ role, why }) => (
-                    <li key={role} className="text-sm">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-gray-900 font-medium">{role}</span>
-                        {!fromLinkedIn && (
-                          <a
-                            href={linkedInPeople(role.replace(/ for .*$| of the .*$|\s*\/.*$/, ''), company)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 shrink-0 text-xs mt-0.5"
-                          >
-                            Find →
-                          </a>
+                  )}
+                </section>
+              {lead.icp && (
+                <section className="bg-white border border-gray-200 rounded-lg p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">ICP check</h2>
+                    <span
+                      className={`text-xs font-medium px-2 py-0.5 rounded-md ${
+                        lead.icp.status === 'match'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : lead.icp.status === 'outside'
+                            ? 'bg-red-50 text-red-700 border border-red-200'
+                            : 'bg-gray-50 text-gray-600 border border-gray-200'
+                      }`}
+                    >
+                      {lead.icp.status === 'match' ? 'Matches ICP' : lead.icp.status === 'outside' ? 'Outside ICP' : 'Unverified'}
+                    </span>
+                  </div>
+                  <dl className="space-y-3 text-sm">
+                    {[
+                      ['Size', lead.icp.sizeBand || '$10M–$200M revenue', lead.icp.checks?.size],
+                      ['Maturity', 'Established, existing systems', lead.icp.checks?.maturity],
+                      ['Role', 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
+                    ].map(([label, target, check]: any) => (
+                      <div key={label} className="flex gap-2">
+                        <span
+                          className={`mt-0.5 shrink-0 w-4 text-center ${
+                            check?.status === 'match' ? 'text-emerald-600' : check?.status === 'outside' ? 'text-red-600' : 'text-gray-400'
+                          }`}
+                        >
+                          {check?.status === 'match' ? <Icon name="check" className="w-4 h-4" /> : check?.status === 'outside' ? <Icon name="x" className="w-4 h-4" /> : '?'}
+                        </span>
+                        <div>
+                          <dt className="text-gray-900 font-medium">
+                            {label} <span className="text-gray-400 font-normal text-xs">· {target}</span>
+                          </dt>
+                          <dd className="text-gray-600 text-xs mt-0.5">{check?.reason}</dd>
+                        </div>
+                      </div>
+                    ))}
+                  </dl>
+                  {companyKnown && <ApolloCompanyButton lead={lead} onChange={() => mutate()} />}
+                </section>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Approach: how Amzur fits, the plan and the messages. */}
+        {tab === 'approach' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 space-y-4">
+              <section className="bg-white border border-gray-200 rounded-lg p-6">
+                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-1">How Amzur fits</h2>
+                {/* The one place on the page for Amzur's fit (the separate fit box and
+                    "Amzur fit:" line were removed 2026-12-06; eligibility is in "Can Amzur apply?"). */}
+                <p className="text-sm text-gray-600 mb-1">
+                  <span className="font-medium text-gray-900">{lead.recommendedService || serviceLabel(lead)}</span>
+                  {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                    <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
+                  )}
+                  {(lead.secondaryServices || []).length > 0 && (
+                    <span className="text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>
+                      {' '}· also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
+                    </span>
+                  )}
+                </p>
+                {lead.noItTeam && (lead.secondaryServices || []).length > 0 && <p className="text-xs text-gray-500 mb-1">{lead.noItTeam}</p>}
+                <p className="text-xs text-gray-400 mb-4">Each need below is taken from the source and mapped to what Amzur delivers.</p>
+                <div className="divide-y divide-gray-100 border border-gray-100 rounded-md">
+                  {brief.rows.map((row) => (
+                    <div key={row.need} className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4">
+                      <div>
+                        <div className="text-xs text-gray-400 uppercase tracking-wide mb-1">Their need</div>
+                        <div className="font-medium text-gray-900">{row.need}</div>
+                        {row.evidence && (
+                          <blockquote className="mt-1.5 text-sm text-gray-600 border-l-2 border-gray-200 pl-2 italic">
+                            “{row.evidence}”
+                          </blockquote>
                         )}
                       </div>
-                      <div className="text-xs text-gray-500 mt-0.5">{why}</div>
-                    </li>
+                      <div>
+                        <div className="text-xs text-gray-400 uppercase tracking-wide mb-1">Amzur delivers</div>
+                        <div className="text-sm text-gray-800">{row.amzur}</div>
+                      </div>
+                    </div>
                   ))}
-                </ul>
-                )}
-                {!fromLinkedIn && !fromWebsite && (
-                <div className="mt-4 pt-3 border-t border-gray-100 text-sm">
-                  <div className="text-gray-500 mb-1">Email</div>
-                  {reliableEmail ? (
-                    <>
-                      <a href={`mailto:${lead.outreachEmail}`} className="text-blue-600 hover:text-blue-800 break-all">
-                        {lead.outreachEmail}
-                      </a>
-                      <div className="text-xs text-gray-400 mt-0.5">Guessed general inbox, not verified</div>
-                    </>
-                  ) : (
-                    <div className="text-gray-600">No reliable email yet. Use the LinkedIn links above.</div>
-                  )}
                 </div>
+
+                {brief.angles.length > 0 && (
+                  <div className="mt-5">
+                    <h3 className="text-sm font-medium text-gray-700 mb-2">How to position Amzur</h3>
+                    <ul className="space-y-2 text-sm text-gray-700">
+                      {brief.angles.map((angle) => (
+                        <li key={angle} className="flex gap-2">
+                          <span className="text-emerald-600 mt-0.5"><Icon name="check" className="w-4 h-4" /></span>
+                          <span>{angle}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
+                {brief.incumbent && (
+                  <div className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <span className="font-medium">Current vendor signal:</span> {brief.incumbent}
+                  </div>
+                )}
+
+                <CaseStudyMatch matches={caseStudies} />
               </section>
-
-            <section className="bg-white border border-gray-200 rounded-lg p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Questions to ask</h2>
-                <CopyButton text={brief.questions.map((q) => `- ${q}`).join('\n')} />
-              </div>
-              <ol className="space-y-2 text-sm text-gray-700 list-decimal list-inside">
-                {brief.questions.map((question) => (
-                  <li key={question}>{question}</li>
-                ))}
-              </ol>
-            </section>
-
-            {brief.risks.length > 0 && (
-              <section className="bg-white border border-gray-200 rounded-lg p-5">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Watch-outs</h2>
-                <ul className="space-y-2 text-sm text-gray-700">
-                  {brief.risks.map((risk) => (
-                    <li key={risk} className="flex gap-2">
-                      <span className="text-amber-500">!</span>
-                      <span>{risk}</span>
+              <section className="bg-white border border-gray-200 rounded-lg p-6">
+                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4">Engagement plan</h2>
+                <ol className="relative border-l border-gray-200 ml-3 space-y-5">
+                  {brief.steps.map((step, index) => (
+                    <li key={step.title} className="ml-6">
+                      <span className="absolute -left-3 flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-semibold">
+                        {index + 1}
+                      </span>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="font-medium text-gray-900">{step.title}</h3>
+                        <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">{step.when}</span>
+                      </div>
+                      <p className="text-sm text-gray-700 mt-1">{step.detail}</p>
                     </li>
                   ))}
-                </ul>
+                </ol>
               </section>
-            )}
+              <OutreachSequence brief={brief} />
+            </div>
+            <div className="space-y-4">
+              {brief.risks.length > 0 && (
+                <section className="bg-white border border-gray-200 rounded-lg p-5">
+                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Watch-outs</h2>
+                  <ul className="space-y-2 text-sm text-gray-700">
+                    {brief.risks.map((risk) => (
+                      <li key={risk} className="flex gap-2">
+                        <span className="text-amber-500">!</span>
+                        <span>{risk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              <section className="bg-white border border-gray-200 rounded-lg p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Questions to ask</h2>
+                  <CopyButton text={brief.questions.map((q) => `- ${q}`).join('\n')} />
+                </div>
+                <ol className="space-y-2 text-sm text-gray-700 list-decimal list-inside">
+                  {brief.questions.map((question) => (
+                    <li key={question}>{question}</li>
+                  ))}
+                </ol>
+              </section>
+            </div>
+          </div>
+        )}
 
+        {/* Company: what we know about the organisation. */}
+        {tab === 'company' && (
+          <div className="space-y-4">
+            {companyKnown && <CompanyIntelligence lead={lead} onChange={() => mutate()} showNews={!fromWebsite} />}
             {fromLinkedIn && (
               <section className="bg-white border border-gray-200 rounded-lg p-5">
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Company</h2>
@@ -808,28 +798,76 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
               </section>
             )}
+          </div>
+        )}
 
-            <section className="bg-white border border-gray-200 rounded-lg p-5">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Discovery details</h2>
-              <dl className="space-y-2 text-sm">
-                <div>
-                  <dt className="text-gray-500">Found by search</dt>
-                  <dd className="text-gray-700 font-mono text-xs mt-0.5 break-words">
-                    {(lead.source || '').replace(/ \(Tavily\)$/, '') || 'Unknown'}
+        {/* Source: where and when it was found, and the timeline. */}
+        {tab === 'source' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 space-y-4">
+              <section className="bg-white border border-gray-200 rounded-lg p-6">
+                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Where we found this</h2>
+                <dl className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-x-4 gap-y-3 text-sm">
+                  <dt className="text-gray-500">Discovery link</dt>
+                  <dd>
+                    {sourceUrl ? (
+                      <a
+                        href={sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:text-blue-800 break-all"
+                      >
+                        {sourceUrl} ↗
+                      </a>
+                    ) : (
+                      <span className="text-gray-500">Not recorded</span>
+                    )}
                   </dd>
-                </div>
-                <div className="flex justify-between gap-4">
+
+                  <dt className="text-gray-500">Source</dt>
+                  <dd className="text-gray-900">{source.type} on {source.where}</dd>
+
+                  <dt className="text-gray-500">Posted online</dt>
+                  <dd>
+                    {postedAt ? (
+                      <>
+                        <span className="text-gray-900 font-medium">{formatDate(postedAt)}</span>
+                        <span className="text-gray-500"> · {timeAgo(postedAt)}</span>
+                        {postedAtSource && <div className="text-xs text-gray-400 mt-0.5">Date from {postedAtSource}</div>}
+                        {postedDaysAgo !== null && postedDaysAgo > 365 && (
+                          <div className="mt-1 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">
+                            Over a year old: the need may already be met. Confirm it&apos;s still current.
+                          </div>
+                        )}
+                        {postedDaysAgo !== null && postedDaysAgo > 90 && postedDaysAgo <= 365 && source.type === 'Job posting' && (
+                          <div className="mt-1 text-xs text-gray-500">
+                            Posted over 3 months ago: the role may be filled. Check the link is still live.
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-gray-500">
+                        {signals.postedAtChecked ? 'The source doesn’t publish a date' : 'Not looked up yet'}
+                      </span>
+                    )}
+                  </dd>
+
+                  <dt className="text-gray-500">Found by Lead Discovery Engine</dt>
+                  <dd className="text-gray-900">{new Date(lead.discoveredAt).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</dd>
+
+                  <dt className="text-gray-500">Found by search</dt>
+                  <dd className="text-gray-700 font-mono text-xs break-words">{(lead.source || '').replace(/ \(Tavily\)$/, '') || 'Unknown'}</dd>
+
                   <dt className="text-gray-500">Data source</dt>
                   <dd className="text-gray-900">{signals.dataSource || 'Unknown'}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-gray-500">Discovered</dt>
-                  <dd className="text-gray-900">{new Date(lead.discoveredAt).toLocaleString()}</dd>
-                </div>
-              </dl>
-            </section>
+                </dl>
+              </section>
+            </div>
+            <div className="space-y-4">
+              <WhyNowTimeline events={timeline} />
+            </div>
           </div>
-        </div>
+        )}
       </main>
     </div>
   );

@@ -14,13 +14,14 @@ import { useMarketingUser } from '@/lib/marketingUser';
 const scoreClass = (score: number) =>
   score >= 75 ? 'bg-emerald-600 text-white' : score >= 55 ? 'bg-amber-500 text-white' : 'bg-gray-400 text-white';
 
-export default function LeadActionBar({ lead, onChange }: { lead: any; onChange?: () => void }) {
+// embedded: inside the lead page's header card (a row under a divider, no card of its own).
+export default function LeadActionBar({ lead, onChange, embedded = false }: { lead: any; onChange?: () => void; embedded?: boolean }) {
   const [showScore, setShowScore] = useState(false);
   const user = useMarketingUser();
   const top = (lead.scoreBreakdown || []).filter((item: any) => item.points > 0).slice(0, 3);
 
   return (
-    <section className="bg-white border border-gray-200 rounded-lg p-4 mb-4">
+    <section className={embedded ? 'border-t border-gray-100 px-4 py-3 sm:px-6' : 'bg-white border border-gray-200 rounded-lg p-4 mb-4'}>
       <div className="flex flex-wrap items-center gap-4">
         <button type="button" onClick={() => setShowScore((v) => !v)} className="flex items-center gap-3 text-left" title="Show how the score is calculated">
           <span className={`inline-flex items-center justify-center w-12 h-12 rounded-full text-lg font-semibold ${scoreClass(lead.leadScore)}`}>
@@ -32,7 +33,8 @@ export default function LeadActionBar({ lead, onChange }: { lead: any; onChange?
             <span className="text-xs text-blue-600">{showScore ? 'Hide breakdown' : 'Why this score?'}</span>
           </span>
         </button>
-        {!showScore && top.length > 0 && (
+        {/* In the lead page's header the reasons stay behind "Why this score?" (they repeat the fit). */}
+        {!embedded && !showScore && top.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {top.map((item: any) => (
               <span key={item.label} className="text-xs px-2 py-1 rounded-md bg-gray-100 text-gray-700">

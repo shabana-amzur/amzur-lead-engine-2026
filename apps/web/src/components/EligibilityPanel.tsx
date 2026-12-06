@@ -10,9 +10,9 @@ import { useMarketingUser } from '@/lib/marketingUser';
 import Icon from '@/components/SidebarIcon';
 
 export const ELIGIBILITY = {
-  eligible: { label: 'Eligible', badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200', box: 'border-emerald-200 bg-emerald-50/40' },
-  needs_review: { label: 'Needs review', badge: 'bg-amber-50 text-amber-800 border border-amber-200', box: 'border-amber-200 bg-amber-50/40' },
-  not_eligible: { label: 'Not eligible', badge: 'bg-red-50 text-red-700 border border-red-200', box: 'border-red-200 bg-red-50/40' },
+  eligible: { label: 'Eligible', badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200', box: 'border-gray-200 border-l-4 border-l-emerald-500 bg-white' },
+  needs_review: { label: 'Needs review', badge: 'bg-amber-50 text-amber-800 border border-amber-200', box: 'border-gray-200 border-l-4 border-l-amber-500 bg-white' },
+  not_eligible: { label: 'Not eligible', badge: 'bg-red-50 text-red-700 border border-red-200', box: 'border-gray-200 border-l-4 border-l-red-500 bg-white' },
 } as const;
 
 const CHECK_LABELS: Record<string, string> = {
@@ -42,6 +42,8 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
   const user = useMarketingUser();
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState('');
+  // Passed checks fold into one line; failed and unclear ones are always shown.
+  const [showPassed, setShowPassed] = useState(false);
   const eligibility = lead.eligibility;
   const style = eligibility && ELIGIBILITY[eligibility.verdict as keyof typeof ELIGIBILITY];
 
@@ -64,7 +66,7 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
   };
 
   return (
-    <section className={`mb-4 rounded-lg border p-5 ${style ? style.box : 'border-gray-200 bg-white'}`}>
+    <section className={`rounded-lg border p-5 ${style ? style.box : 'border-gray-200 bg-white'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-3">
           <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Can Amzur apply?</h2>
@@ -90,28 +92,52 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
               <span className="font-medium">Next step:</span> {eligibility.nextStep}
             </p>
           )}
-          <ul className="mt-3 space-y-2">
-            {Object.keys(CHECK_LABELS).map((key) => {
-              const check = eligibility.checks?.[key];
-              if (!check) return null;
-              return (
-                <li key={key} className="flex gap-2 text-sm">
-                  <span
-                    className={`mt-0.5 shrink-0 w-4 text-center ${
-                      check.status === 'pass' ? 'text-emerald-600' : check.status === 'fail' ? 'text-red-600' : 'text-amber-600'
-                    }`}
+          {(() => {
+            const keys = Object.keys(CHECK_LABELS).filter((key) => eligibility.checks?.[key]);
+            const passed = keys.filter((key) => eligibility.checks[key].status === 'pass');
+            const shown = showPassed ? keys : keys.filter((key) => eligibility.checks[key].status !== 'pass');
+            return (
+              <>
+                {shown.length > 0 && (
+                  <ul className="mt-3 space-y-2">
+                    {shown.map((key) => {
+                      const check = eligibility.checks[key];
+                      return (
+                        <li key={key} className="flex gap-2 text-sm">
+                          <span
+                            className={`mt-0.5 shrink-0 w-4 text-center ${
+                              check.status === 'pass' ? 'text-emerald-600' : check.status === 'fail' ? 'text-red-600' : 'text-amber-600'
+                            }`}
+                          >
+                            {check.status === 'pass' ? <Icon name="check" className="w-4 h-4" /> : check.status === 'fail' ? <Icon name="x" className="w-4 h-4" /> : '?'}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="font-medium text-gray-900">{CHECK_LABELS[key]}</span>
+                            <span className="text-gray-600"> · {check.finding}</span>
+                            {check.quote && <blockquote className="mt-0.5 text-xs text-gray-500 italic break-words">“{check.quote}”</blockquote>}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {passed.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPassed((v) => !v)}
+                    className="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-left text-xs text-gray-600 hover:text-gray-900"
                   >
-                    {check.status === 'pass' ? <Icon name="check" className="w-4 h-4" /> : check.status === 'fail' ? <Icon name="x" className="w-4 h-4" /> : '?'}
-                  </span>
-                  <div className="min-w-0">
-                    <span className="font-medium text-gray-900">{CHECK_LABELS[key]}</span>
-                    <span className="text-gray-600"> · {check.finding}</span>
-                    {check.quote && <blockquote className="mt-0.5 text-xs text-gray-500 italic break-words">“{check.quote}”</blockquote>}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                    <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                      <Icon name="check" className="w-3.5 h-3.5" />
+                      {passed.length === keys.length ? `All ${passed.length} checks passed` : `${passed.length} more passed`}
+                    </span>
+                    {!showPassed && <span className="text-gray-400">{passed.map((key) => CHECK_LABELS[key]).join(' · ')}</span>}
+                    <span className="text-blue-600">{showPassed ? 'Hide passed' : 'Show details'}</span>
+                  </button>
+                )}
+              </>
+            );
+          })()}
           <p className="mt-3 text-[11px] text-gray-400">
             Checked {formatDate(eligibility.checkedAt)} · {eligibility.sourceRead ? `read the ${eligibility.sourceRead.toLowerCase()}` : 'source page unreadable: judged from the saved details'} · AI
             check, confirm before applying
