@@ -47,6 +47,8 @@ const { readLinkedInPost } = require('./linkedinPost');
 // software companies).
 // 6: software / SaaS product companies are buyers again (user, 2026-12-06: "we
 // can consider SaaS companies"); IT services firms and big-tech units are not.
+// 6 (kept): it_services narrowed to firms doing IT work / supplying IT staff for clients;
+// product platforms for engineering / HR teams are software companies (Karat, 2026-12-06).
 const VERSION = 6;
 const TECH_BUYER_KINDS = new Set(['it_services', 'big_tech']);
 const MODEL = process.env.OPENAI_ELIGIBILITY_MODEL || 'gpt-4o';
@@ -92,7 +94,7 @@ ${AMZUR_PROFILE}
 For each check give status "pass", "fail" or "unknown" (the source doesn't say), a short finding in plain English, and a short verbatim quote from the SOURCE TEXT (the page or post, never the lead details listed above it) when there is one, else null:
 - opportunity: is there a real, open way in for a provider (see "Kinds of opportunity")?
 - timing: is it still open on today's date (response deadline, closing date, posting still live)? A passed deadline fails. No deadline stated: "unknown" for RFPs, "pass" for other kinds if recent.
-- buyer: first name what the organisation sells or does, from the source (e.g. "Knack sells a no-code app-building SaaS product"), then decide. An IT services / consulting / staffing firm or a unit of a big technology group fails (LinkedIn asks excepted). Software / SaaS product companies pass, as do companies running any other business.
+- buyer: first name what the organisation sells or does, from the source (e.g. "Knack sells a no-code app-building SaaS product"), then decide. An IT services / consulting / staffing firm (one whose clients pay it to do IT work or to place IT people with them) or a unit of a big technology group fails (LinkedIn asks excepted). A company whose clients pay for its own software, platform, or assessments / interviews run on that platform is a product company and passes, even if it calls itself a talent or workforce "partner". Software / SaaS product companies pass, as do companies running any other business.
 - service: is the need work Amzur delivers, in a region Amzur serves for that service?
 - requirements: do the vendor requirements stated in the notice allow Amzur (set-asides, location / in-state presence, registrations, clearances, certifications, mandatory pre-bid meetings already held, bonding, experience thresholds)? "pass" when none stated or all met; "fail" when one rules Amzur out; "unknown" when one is required that Amzur may not meet.
 - contact: is there a way to respond or reach out (a portal, procurement contact, the post's author, the hiring company)?
@@ -101,7 +103,7 @@ Only use "fail" when the source clearly rules Amzur out. If you would write "lik
 
 Also give "summary": one or two sentences saying whether Amzur can apply / reach out and why, and "nextStep": what the team should do next (or null when not eligible).
 
-Also give "buyerKind". Decide it by asking what the company mainly sells to its customers: mainly software, a digital platform or app, data / analytics, or AI → "software_company"; mainly physical products (manufactured goods, equipment, medical devices, vehicles, energy) or a non-software service (insurance, healthcare, finance, retail, travel, research, advisory) → "other_business", even when the company describes itself as AI-enabled or tech-led. Exactly one of: "software_company", "it_services" (IT services, consulting or staffing firm), "big_tech" (part of Google / Alphabet, Microsoft, Amazon, Meta, Apple ...), "public_sector", "non_profit", "other_business" (any other company), "individual" (a person whose organisation isn't named), "unknown".
+Also give "buyerKind". Decide it by asking what the company mainly sells to its customers: mainly software, a digital platform or app, data / analytics, or AI → "software_company"; mainly physical products (manufactured goods, equipment, medical devices, vehicles, energy) or a non-software service (insurance, healthcare, finance, retail, travel, research, advisory) → "other_business", even when the company describes itself as AI-enabled or tech-led. Exactly one of: "software_company", "it_services" (a firm whose business is doing IT / software work or supplying IT staff for its clients: IT consultancies, dev shops, digital agencies, staffing and recruitment firms; a company that sells its own software product or platform is "software_company" even when its customers are engineering, IT or HR teams, e.g. a hiring, interviewing or developer-tools platform. Judge by what clients pay for: IT work delivered or IT people placed with them → "it_services"; software, a platform, or assessments / interviews run on the company's own platform → "software_company", whatever "partner" or "workforce" wording it uses), "big_tech" (part of Google / Alphabet, Microsoft, Amazon, Meta, Apple ...), "public_sector", "non_profit", "other_business" (any other company), "individual" (a person whose organisation isn't named), "unknown".
 
 Return only JSON: {"buyerKind": "...", "checks": {"opportunity": {"status": "...", "finding": "...", "quote": "..."}, "timing": {...}, "buyer": {...}, "service": {...}, "requirements": {...}, "contact": {...}}, "summary": "...", "nextStep": "..."}`;
 
