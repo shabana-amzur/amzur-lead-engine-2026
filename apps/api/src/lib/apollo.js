@@ -107,7 +107,9 @@ const normalizeName = (name) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 // Words a company adds to its own name ("Acme Technologies", "Acme Labs").
-const NAME_SUFFIXES = new Set(['technologies', 'technology', 'tech', 'software', 'labs', 'lab', 'systems', 'solutions', 'ai', 'io', 'hq', 'app', 'apps', 'usa', 'us', 'international']);
+// Also legal forms other than those normalizeName drops ("Machinify Kft.").
+const NAME_SUFFIXES = new Set(['technologies', 'technology', 'tech', 'software', 'labs', 'lab', 'systems', 'solutions', 'ai', 'io', 'hq', 'app', 'apps', 'usa', 'us', 'international',
+  'kft', 'sa', 'ag', 'bv', 'nv', 'srl', 'sas', 'sarl', 'spa', 'sl', 'pty', 'ab', 'as', 'oy', 'kk', 'sro', 'zoo', 'lp', 'llp', 'pte', 'bhd', 'sdn', 'fze', 'fzco', 'fz']);
 // The organisation is the company: the same name, or the company's name plus
 // only words like "Technologies". Whole words: "Capco" must not match "Capcom".
 // Another company sharing the name is not a match (contacts from other

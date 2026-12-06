@@ -27,4 +27,6 @@ test('the company name plus other words is another company (Outset, Quince, Tape
   assert.equal(nameMatches('Tapestry Talent Solutions', 'Tapestry'), false);
   assert.equal(nameMatches('The Tapestry', 'Tapestry'), false);
   assert.equal(nameMatches('Dev Technology Group, Inc.', 'Dev Technology'), true);
+  assert.equal(nameMatches('Machinify Kft.', 'Machinify'), true);
+  assert.equal(nameMatches('Acme Pte. Ltd.', 'Acme'), true);
 });
