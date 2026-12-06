@@ -105,16 +105,23 @@ const normalizeName = (name) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\b(inc|llc|ltd|limited|corp|corporation|co|company|group|holdings|plc|gmbh|pvt|private)\b\.?/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/^the /, '')
     .trim();
-// Whole words at the start of the name: "Capco" must not match "Capcom", and
-// "Karat" must not match "24 Karat Health Solutions" (a contact from another
-// company was suggested for Karat, 2026-12-06), nor "Myers" "Bristol Myers Squibb".
+// Words a company adds to its own name ("Acme Technologies", "Acme Labs").
+const NAME_SUFFIXES = new Set(['technologies', 'technology', 'tech', 'software', 'labs', 'lab', 'systems', 'solutions', 'ai', 'io', 'hq', 'app', 'apps', 'usa', 'us', 'international']);
+// The organisation is the company: the same name, or the company's name plus
+// only words like "Technologies". Whole words: "Capco" must not match "Capcom".
+// Another company sharing the name is not a match (contacts from other
+// companies were suggested, 2026-12-06): "24 Karat Health Solutions" or "Bristol
+// Myers Squibb" (name inside), "Outset Studio", "Quince Therapeutics" or
+// "Tapestry Talent Solutions" (name plus other words).
 const nameMatches = (orgName, companyName) => {
   const a = normalizeName(orgName);
   const b = normalizeName(companyName);
+  if (!a || !b) return false;
+  if (a === b) return true;
   const startsWith = (long, short) => `${long} `.startsWith(`${short} `);
-  return !!a && !!b && (a === b || startsWith(a, b) || (startsWith(b, a) && a.length >= 4));
+  if (startsWith(a, b)) return a.slice(b.length).trim().split(' ').every((word) => NAME_SUFFIXES.has(word));
+  return startsWith(b, a) && a.length >= 4;
 };
 
 // The company's name as Apollo would know it: no "UK's" prefix, no quoted
