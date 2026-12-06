@@ -84,6 +84,7 @@ function creditUser(req: AuthRequest, res: Response) {
 }
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { searchNews } = require('../lib/freeSources');
+const { filterCompanyNews, newsName, NEWS_VERSION } = require('../lib/companyNews');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { hasFollowUp, applyFollowUp } = require('../lib/followUp');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -818,21 +819,21 @@ router.get('/:id/company/news', authenticateToken, async (req: AuthRequest, res:
     const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
     if (signals.leadType === 'linkedin_post') return res.json({ items: [], skipped: 'Company not identified' });
     const cached = signals.companyNews;
-    if (cached?.fetchedAt && Date.now() - new Date(cached.fetchedAt).getTime() < NEWS_CACHE_HOURS * 3600000) {
+    if (cached?.fetchedAt && cached.version === NEWS_VERSION && Date.now() - new Date(cached.fetchedAt).getTime() < NEWS_CACHE_HOURS * 3600000) {
       return res.json(cached);
     }
-    const name = lead.companyName.replace(/,?\s+(inc|llc|ltd|corp|corporation|co)\.?$/i, '').trim();
+    const name = newsName(lead.companyName);
     const results = await searchNews(`"${name}"`, { days: 90, max: 20 });
-    // Keep headlines that actually name the company, newest first, no duplicates.
-    const key = name.toLowerCase();
+    // Newest first, no duplicates; then only headlines about this company, not
+    // another one with the same name (lib/companyNews.js, 2026-12-06).
     const seen = new Set<string>();
-    const items = results
-      .filter((item: any) => item.title && item.title.toLowerCase().includes(key))
-      .filter((item: any) => (seen.has(item.title) ? false : (seen.add(item.title), true)))
+    const recent = results
+      .filter((item: any) => item.title && !seen.has(item.title) && seen.add(item.title))
       .sort((a: any, b: any) => new Date(b.published_date || 0).getTime() - new Date(a.published_date || 0).getTime())
-      .slice(0, 6)
+      .slice(0, 12)
       .map((item: any) => ({ title: item.title, url: item.url, publisher: item.publisher, date: item.published_date }));
-    const companyNews = { items, fetchedAt: new Date().toISOString() };
+    const { items: about, checkedBy } = await filterCompanyNews(lead, recent);
+    const companyNews = { items: about.slice(0, 6), fetchedAt: new Date().toISOString(), version: NEWS_VERSION, checkedBy };
     await prisma.lead.update({ where: { id: lead.id }, data: { signals: { ...signals, companyNews } } });
     res.json(companyNews);
   } catch (error) {

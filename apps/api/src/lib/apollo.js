@@ -105,12 +105,16 @@ const normalizeName = (name) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\b(inc|llc|ltd|limited|corp|corporation|co|company|group|holdings|plc|gmbh|pvt|private)\b\.?/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/^the /, '')
     .trim();
+// Whole words at the start of the name: "Capco" must not match "Capcom", and
+// "Karat" must not match "24 Karat Health Solutions" (a contact from another
+// company was suggested for Karat, 2026-12-06), nor "Myers" "Bristol Myers Squibb".
 const nameMatches = (orgName, companyName) => {
   const a = normalizeName(orgName);
   const b = normalizeName(companyName);
-  // Whole words only: "Capco" must not match "Capcom".
-  return !!a && !!b && (a === b || ` ${a} `.includes(` ${b} `) || (` ${b} `.includes(` ${a} `) && a.length >= 4));
+  const startsWith = (long, short) => `${long} `.startsWith(`${short} `);
+  return !!a && !!b && (a === b || startsWith(a, b) || (startsWith(b, a) && a.length >= 4));
 };
 
 // The company's name as Apollo would know it: no "UK's" prefix, no quoted
@@ -392,6 +396,7 @@ const revealByLinkedIn = (linkedinUrl, options = {}) =>
 const revealByEmail = (email) => revealContact(null, { email: String(email).trim().toLowerCase() });
 
 module.exports = {
+  nameMatches,
   isConfigured,
   revealByLinkedIn,
   revealByEmail,
