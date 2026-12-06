@@ -23,17 +23,6 @@ import EligibilityPanel from '@/components/EligibilityPanel';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-const FIT_STYLES: Record<string, string> = {
-  'Strong fit': 'bg-emerald-50 border-emerald-200 text-emerald-900',
-  'Good fit': 'bg-blue-50 border-blue-200 text-blue-900',
-  'Needs qualification': 'bg-amber-50 border-amber-200 text-amber-900',
-};
-const FIT_BADGES: Record<string, string> = {
-  'Strong fit': 'bg-emerald-600 text-white',
-  'Good fit': 'bg-blue-600 text-white',
-  'Needs qualification': 'bg-amber-500 text-white',
-};
-
 function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -384,26 +373,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           </div>
         )}
 
-        {/* Amzur fit summary */}
-        <section className={`mb-4 rounded-lg border p-5 ${FIT_STYLES[brief.fit.level]}`}>
-          <div className="flex flex-wrap items-center gap-3 mb-2">
-            <span className={`px-2.5 py-1 rounded-md text-xs font-semibold uppercase tracking-wide ${FIT_BADGES[brief.fit.level]}`}>
-              {brief.fit.level}
-            </span>
-            <span className="text-sm font-medium">Amzur fit · {brief.primaryService}</span>
-          </div>
-          <p className="text-[15px] leading-relaxed">{brief.summary}</p>
-          {brief.fit.reasons.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {brief.fit.reasons.map((reason) => (
-                <li key={reason} className="text-xs px-2 py-1 rounded-md bg-white/70 border border-current/10">
-                  {reason}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
         {/* Eligibility agent: can Amzur apply / reach out (not for website enquiries). */}
         {!fromWebsite && <EligibilityPanel lead={lead} onChange={() => mutate()} />}
 
@@ -546,28 +515,13 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </div>
               )}
 
-              <div className="mt-5 pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span className="text-gray-600">
-                  <span className="text-gray-400">Amzur fit:</span>{' '}
-                  <span className="font-medium text-gray-900">{lead.recommendedService || serviceLabel(lead)}</span>
-                  {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
-                    <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
-                  )}
-                  {(lead.secondaryServices || []).length > 0 && (
-                    <span className="text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>
-                      {' '}· also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
-                    </span>
-                  )}
-                  {lead.noItTeam && (lead.secondaryServices || []).length > 0 && (
-                    <span className="mt-0.5 block text-xs text-gray-500">{lead.noItTeam}</span>
-                  )}
-                </span>
-                {sourceUrl && (
+              {sourceUrl && (
+              <div className="mt-5 pt-4 border-t border-gray-100 flex justify-end text-sm">
                   <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800">
                     Read the full {source.type.toLowerCase()} ↗
                   </a>
-                )}
               </div>
+              )}
             </section>
 
             {signals.netsuiteHiring && <NetSuiteHiringPanel hiring={signals.netsuiteHiring} />}
@@ -578,6 +532,20 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
             <section className="bg-white border border-gray-200 rounded-lg p-6">
               <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-1">How Amzur fits</h2>
+              {/* The one place on the page for Amzur's fit (the separate fit box and
+                  "Amzur fit:" line were removed 2026-12-06; eligibility is in "Can Amzur apply?"). */}
+              <p className="text-sm text-gray-600 mb-1">
+                <span className="font-medium text-gray-900">{lead.recommendedService || serviceLabel(lead)}</span>
+                {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
+                  <span className="text-purple-700" title={`amzur.com service: ${lead.websiteService.group}`}> · {lead.websiteService.name}</span>
+                )}
+                {(lead.secondaryServices || []).length > 0 && (
+                  <span className="text-gray-500" title={lead.noItTeam || 'Other Amzur services the same need calls for'}>
+                    {' '}· also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
+                  </span>
+                )}
+              </p>
+              {lead.noItTeam && (lead.secondaryServices || []).length > 0 && <p className="text-xs text-gray-500 mb-1">{lead.noItTeam}</p>}
               <p className="text-xs text-gray-400 mb-4">Each need below is taken from the source and mapped to what Amzur delivers.</p>
               <div className="divide-y divide-gray-100 border border-gray-100 rounded-md">
                 {brief.rows.map((row) => (
