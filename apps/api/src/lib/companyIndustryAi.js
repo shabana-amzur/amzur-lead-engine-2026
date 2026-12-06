@@ -1,6 +1,6 @@
 // What kind of company a lead is, from the AI (OpenAI), when its LinkedIn
-// industry isn't known: lib/techCompany.js removes software / internet product
-// companies and IT services firms (decided 2026-12-03). The model knows most
+// industry isn't known: lib/techCompany.js removes IT services firms (decided
+// 2026-12-03); software / internet product companies are leads again (2026-12-06). The model knows most
 // companies by name (Airbnb, Twilio, Quisitive). The answer is stored on the
 // lead (signals.company.aiIndustry), so each company is asked about once.
 // Without OPENAI_API_KEY, or with no credits, it returns null and only the
@@ -52,9 +52,9 @@ async function aiCompanyIndustry({ name, website = null, description = null, con
     const category = ['Software / internet product company', 'IT services / consulting firm', 'Other industry', 'Unknown'].find(
       (c) => c.toLowerCase() === String(parsed.category || '').toLowerCase()
     );
-    // Only a confident software / IT services answer counts (it removes the lead);
+    // Only a confident IT services answer counts (it removes the lead);
     // anything less is stored as "Unsure" so the lead stays.
-    const removing = category && /^(software|it services)/i.test(category);
+    const removing = category && /^it services/i.test(category);
     const label = removing && parsed.confidence !== 'high' ? `Unsure (${category}, ${parsed.confidence || 'no'} confidence)` : category;
     const answer = label ? `${label}${parsed.industry ? `: ${String(parsed.industry).slice(0, 60)}` : ''}` : null;
     cache.set(key, answer);

@@ -21,7 +21,7 @@ import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { sendScanAlert } from '../lib/alerts';
 import { validatePendingLeads } from '../lib/eligibilityAgent';
-import { techCompanyReason, TECH_LINKEDIN_INDUSTRY } from '../lib/techCompany';
+import { techCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
@@ -947,8 +947,8 @@ function companyDefenseReason(name, company, title = '', publisher = null, jobTe
 
 async function withAiIndustry(name, profile, context = '') {
   if (profile?.aiIndustry) return profile;
-  // A software / IT LinkedIn industry already decides it (lib/techCompany.js).
-  if (profile?.linkedinIndustry && TECH_LINKEDIN_INDUSTRY.test(profile.linkedinIndustry)) return profile;
+  // An IT services LinkedIn industry already decides it (lib/techCompany.js).
+  if (profile?.linkedinIndustry && IT_SERVICES_LINKEDIN_INDUSTRY.test(profile.linkedinIndustry)) return profile;
   const found = { ...(profile || {}) };
   if (!found.linkedinIndustry) {
     const linkedIn = await findLinkedInIndustry(name).catch(() => null);
@@ -959,8 +959,8 @@ async function withAiIndustry(name, profile, context = '') {
     }
   }
   // The AI checks every company (LinkedIn can name the industry a software
-  // company serves, e.g. Adyen "Financial Services"), unless LinkedIn says IT / software.
-  if (!(found.linkedinIndustry && TECH_LINKEDIN_INDUSTRY.test(found.linkedinIndustry))) {
+  // company serves, e.g. Adyen "Financial Services"), unless LinkedIn says IT services.
+  if (!(found.linkedinIndustry && IT_SERVICES_LINKEDIN_INDUSTRY.test(found.linkedinIndustry))) {
     const aiIndustry = await aiCompanyIndustry({ name, website: found.website, description: found.linkedinDescription || found.description, linkedinIndustry: found.linkedinIndustry, context });
     if (aiIndustry) found.aiIndustry = aiIndustry;
   }

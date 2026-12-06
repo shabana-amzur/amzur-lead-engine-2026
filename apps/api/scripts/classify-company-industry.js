@@ -2,8 +2,8 @@
 // isn't known: first its LinkedIn company page as search results show it
 // (1 Tavily search each; LinkedIn itself is never fetched), then the AI
 // (needs OpenAI credits). Stores linkedinIndustry / linkedinDescription /
-// aiIndustry on signals.company; the dashboard then hides software / internet
-// product companies and IT services firms (lib/techCompany.js).
+// aiIndustry on signals.company; the dashboard then hides IT services firms
+// (lib/techCompany.js; software product companies are leads since 2026-12-06).
 //
 //   node scripts/classify-company-industry.js [--limit N]          (dry run)
 //   node scripts/classify-company-industry.js [--limit N] --save   (stores them)
@@ -26,7 +26,7 @@ const RECHECK = process.argv.includes('--recheck');
 // --only "Name A,Name B": recheck just these companies, whatever they were marked.
 const onlyArg = process.argv.indexOf('--only');
 const ONLY = onlyArg > -1 ? new Set(String(process.argv[onlyArg + 1] || '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean)) : null;
-const { TECH_LINKEDIN_INDUSTRY } = require('../src/lib/techCompany');
+const { IT_SERVICES_LINKEDIN_INDUSTRY } = require('../src/lib/techCompany');
 const limitArg = process.argv.indexOf('--limit');
 const LIMIT = limitArg > -1 && /^\d+$/.test(process.argv[limitArg + 1] || '') ? parseInt(process.argv[limitArg + 1], 10) : Infinity;
 const DAYS = 60;
@@ -40,7 +40,7 @@ const DAYS = 60;
     // Only leads the dashboard shows (no searches spent on hidden ones).
     if (['inbound_form', 'linkedin_post'].includes(s.leadType) || s.addedManually || !shownInMainList(lead, checkIcp(lead))) return false;
     if (ONLY) return ONLY.has(lead.companyName.toLowerCase());
-    if (RECHECK) return /^(unknown|unsure)/i.test(company.aiIndustry || '') && !TECH_LINKEDIN_INDUSTRY.test(company.linkedinIndustry || '');
+    if (RECHECK) return /^(unknown|unsure)/i.test(company.aiIndustry || '') && !IT_SERVICES_LINKEDIN_INDUSTRY.test(company.linkedinIndustry || '');
     return (AI_ALL || !company.linkedinIndustry) && !company.aiIndustry;
   });
   console.log(`${todo.length} of ${leads.length} recent leads shown on the dashboard have no industry${SAVE ? '' : ' (dry run)'}; checking ${Math.min(LIMIT, todo.length)}`);
@@ -58,7 +58,7 @@ const DAYS = 60;
         linkedinUrl: linkedIn.linkedinUrl || found.linkedinUrl,
       });
     }
-    const decidedByLinkedIn = TECH_LINKEDIN_INDUSTRY.test(found.linkedinIndustry || '');
+    const decidedByLinkedIn = IT_SERVICES_LINKEDIN_INDUSTRY.test(found.linkedinIndustry || '');
     if ((AI_ALL || RECHECK || ONLY || !found.linkedinIndustry) && !decidedByLinkedIn && aiAvailable) {
       const aiIndustry = await aiCompanyIndustry({ name: lead.companyName, website: found.website || lead.website, description: found.linkedinDescription || found.description, linkedinIndustry: found.linkedinIndustry, context: lead.intentSignal || s.sourceTitle || '' });
       if (aiIndustry) found.aiIndustry = aiIndustry;

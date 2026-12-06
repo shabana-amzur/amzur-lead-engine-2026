@@ -27,7 +27,7 @@ test('a job posting filed under a service is hidden', () => {
   assert.equal(inTargetRegion(lead('Staffing')), true);
 });
 
-test('a software company asking for an MVP / product partner stays a lead only above $10M revenue', () => {
+test('a software company is a lead whatever it asks for (SaaS allowed again 2026-12-06; the ICP size check applies separately)', () => {
   const { techCompanyReason } = require('../src/lib/techCompany');
   const lead = (revenue, extra = {}) => ({
     companyName: 'Acme SaaS',
@@ -36,12 +36,8 @@ test('a software company asking for an MVP / product partner stays a lead only a
     signals: { sourceTitle: 'Acme SaaS seeks a development partner to build its MVP for enterprise customers', company: { linkedinIndustry: 'Software Development' }, ...extra },
   });
   assert.equal(techCompanyReason(lead(25e6)), null);
-  assert.ok(techCompanyReason(lead(5e6)));
-  assert.ok(techCompanyReason(lead(null)));
-  // A job advert is not an ask.
-  assert.ok(techCompanyReason(lead(25e6, { tavilyUrl: 'https://job-boards.greenhouse.io/acme/jobs/1' })));
-  // Funding news alone is not an ask.
-  assert.ok(techCompanyReason({ ...lead(25e6), signals: { sourceTitle: 'Acme SaaS raises $20M Series B', company: { linkedinIndustry: 'Software Development' } } }));
+  assert.equal(techCompanyReason(lead(5e6)), null);
+  assert.equal(techCompanyReason(lead(25e6, { tavilyUrl: 'https://job-boards.greenhouse.io/acme/jobs/1' })), null);
 });
 
 test('LinkedIn asks: from $1M revenue, no upper limit; other leads keep their band', () => {

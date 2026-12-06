@@ -11,7 +11,7 @@
 //                 buyer asking for a provider, an open job, an upcoming project
 //   timing        deadline / posting still open
 //   buyer         a buyer Amzur sells to (not public sector except Texas,
-//                 defence, IT / software firms, competitors, resellers, non-profits)
+//                 defence, IT services firms, big-tech units, resellers, non-profits)
 //   service       the need is work Amzur delivers, in a region it serves
 //   requirements  what the notice demands of vendors: set-asides, in-state
 //                 presence, registrations, clearances, certifications, mandatory
@@ -45,8 +45,10 @@ const { readLinkedInPost } = require('./linkedinPost');
 // non-Texas public bodies always fail (v4 passed Wikimedia while calling it a
 // non-profit, and called Bright Machines and Eko, makers of physical products,
 // software companies).
-const VERSION = 5;
-const TECH_BUYER_KINDS = new Set(['software_company', 'it_services', 'big_tech']);
+// 6: software / SaaS product companies are buyers again (user, 2026-12-06: "we
+// can consider SaaS companies"); IT services firms and big-tech units are not.
+const VERSION = 6;
+const TECH_BUYER_KINDS = new Set(['it_services', 'big_tech']);
 const MODEL = process.env.OPENAI_ELIGIBILITY_MODEL || 'gpt-4o';
 const CHECKS = ['opportunity', 'timing', 'buyer', 'service', 'requirements', 'contact'];
 const CHECK_LABELS = {
@@ -73,7 +75,7 @@ Services Amzur delivers (lines of business): ${Object.entries(LOB_SERVICES)
   .join('; ')}. That covers software and application development, mobile and web applications (not websites), NetSuite and other ERP implementation / integration / support, cloud migration and managed cloud, AI / ML and data engineering, process automation / RPA, legacy modernization, offshore and extended teams, and IT staffing (contract IT people).
 Amzur does NOT offer: cybersecurity, Shopify store work, low-code development, website-only work (websites, WordPress, landing pages, web design), fractional / interim executives (CTO, CIO ...), hardware, construction, telecoms infrastructure or other non-technology work.
 
-Buyers Amzur sells to: private-sector companies (listed or privately held). NOT buyers: governments and public bodies (agencies, cities, counties, states, public universities, schools, public hospitals, public pension / retirement systems, state utilities), EXCEPT Texas public bodies, which can buy through Amzur's Texas DIR contracts; defence and military; IT services, consulting and staffing firms (competitors); companies whose main business is software, SaaS, an app or online platform, data / analytics products or AI models, and companies that are part of a big technology group (Google / Alphabet, Microsoft, Amazon, Meta, Apple, Oracle, Salesforce ...): these are not buyers even when they hire engineers, except that LinkedIn asks are not subject to this software-company rule; resellers and middlemen finding providers for their own clients; churches and non-profits.
+Buyers Amzur sells to: private-sector companies (listed or privately held), including software / SaaS / platform / data / AI product companies, which can use Amzur's developers, extended teams and staff. NOT buyers: governments and public bodies (agencies, cities, counties, states, public universities, schools, public hospitals, public pension / retirement systems, state utilities), EXCEPT Texas public bodies, which can buy through Amzur's Texas DIR contracts; defence and military; IT services, consulting and staffing firms (competitors: they sell the same work as Amzur); units of a big technology group (Google / Alphabet, Microsoft, Amazon, Meta, Apple, Oracle, Salesforce ...); resellers and middlemen finding providers for their own clients; churches and non-profits.
 
 Regions: USA (first priority), UAE, Europe, and Africa for ERP / NetSuite only. IT Staffing is USA only; Extended / Offshore teams USA and Europe; Cloud, Solution Engineering, Application Development and Legacy Modernization USA and UAE. India and other regions are out.
 
@@ -90,7 +92,7 @@ ${AMZUR_PROFILE}
 For each check give status "pass", "fail" or "unknown" (the source doesn't say), a short finding in plain English, and a short verbatim quote from the SOURCE TEXT (the page or post, never the lead details listed above it) when there is one, else null:
 - opportunity: is there a real, open way in for a provider (see "Kinds of opportunity")?
 - timing: is it still open on today's date (response deadline, closing date, posting still live)? A passed deadline fails. No deadline stated: "unknown" for RFPs, "pass" for other kinds if recent.
-- buyer: first name what the organisation sells or does, from the source (e.g. "Knack sells a no-code app-building SaaS product"), then decide. Being a private company is not enough: a software / SaaS / platform / data-product / AI company, an IT services or staffing firm, or a unit of a big technology group fails (LinkedIn asks excepted). A company whose product is software counts as a software company even when it serves one industry: power-trading analytics software, a clinical AI platform, healthcare data products, identity verification, a no-code app builder. These companies have their own engineering teams, so they are never Amzur buyers. A company that uses technology to run a non-software business (insurer, hospital, bank, retailer, manufacturer, energy producer, airline, biotech lab) is a buyer, and so is a company that builds physical products (robotics, automation equipment, hardware, vehicles, energy systems, medical devices) even when it writes software for them.
+- buyer: first name what the organisation sells or does, from the source (e.g. "Knack sells a no-code app-building SaaS product"), then decide. An IT services / consulting / staffing firm or a unit of a big technology group fails (LinkedIn asks excepted). Software / SaaS product companies pass, as do companies running any other business.
 - service: is the need work Amzur delivers, in a region Amzur serves for that service?
 - requirements: do the vendor requirements stated in the notice allow Amzur (set-asides, location / in-state presence, registrations, clearances, certifications, mandatory pre-bid meetings already held, bonding, experience thresholds)? "pass" when none stated or all met; "fail" when one rules Amzur out; "unknown" when one is required that Amzur may not meet.
 - contact: is there a way to respond or reach out (a portal, procurement contact, the post's author, the hiring company)?
@@ -194,7 +196,7 @@ function ruleFindings(lead, now = Date.now()) {
   if (defense) fail('buyer', `Defence / military (${defense})`);
   // Without the agent's earlier verdict, which techCompanyReason also reads.
   const tech = techCompanyReason({ ...lead, signals: { ...s, eligibility: undefined } });
-  if (tech) fail('buyer', `IT or software company (${tech}): a competitor, not a buyer`);
+  if (tech) fail('buyer', `${tech}: not a buyer`);
   const providerJob = leadProviderJobReason(lead);
   if (providerJob) fail('buyer', providerJob);
   // The region alone (inTargetRegion also applies the buyer rules above).
@@ -284,9 +286,9 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
   const checks = {};
   for (const key of CHECKS) checks[key] = rules[key] || cleanCheck(answer.checks[key]) || { status: 'unknown', finding: 'Not assessed', quote: null, by: 'agent' };
   const buyerKind = BUYER_KINDS.has(answer.buyerKind) ? answer.buyerKind : 'unknown';
-  // A software / IT / big-tech company is never a buyer (LinkedIn asks excepted), whatever status the model gave.
+  // An IT services firm or big-tech unit is never a buyer (LinkedIn asks excepted), whatever status the model gave.
   if (TECH_BUYER_KINDS.has(buyerKind) && s.leadType !== 'linkedin_post' && checks.buyer.status !== 'fail') {
-    checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} A ${buyerKind.replace('_', ' ')} has its own engineering team: not an Amzur buyer.`.trim() };
+    checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'it_services' ? 'An IT services firm is a competitor' : 'A big-tech unit'}: not an Amzur buyer.`.trim() };
   }
   // Non-profits, and public bodies outside Texas (Texas DIR contracts), are never buyers either.
   const texas = /\btexas\b|,\s*tx\b/i.test([s.location, lead.hq, lead.companyName, s.sourceTitle].filter(Boolean).join(' '));
