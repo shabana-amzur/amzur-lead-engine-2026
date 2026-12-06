@@ -36,7 +36,17 @@ const { readLinkedInPost } = require('./linkedinPost');
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
 // 3: hardware / physical-product makers are buyers; "likely" / "may" is unknown, not fail
 // (v2 failed Symbotic, Bright Machines and Fictiv on guesses).
-const VERSION = 3;
+// 4: records buyerKind; a software / IT / big-tech buyer always fails the buyer
+// check, and lib/techCompany.js hides such leads like other software companies
+// (user, 2026-12-06: "If they have IT team, then its not a good opportunity for
+// us", narrowed to software / tech companies; v3 passed Prove, Yes Energy,
+// Bluesight and RapidAI while describing their software).
+// 5: buyerKind decided on what the company mainly sells; non-profits and
+// non-Texas public bodies always fail (v4 passed Wikimedia while calling it a
+// non-profit, and called Bright Machines and Eko, makers of physical products,
+// software companies).
+const VERSION = 5;
+const TECH_BUYER_KINDS = new Set(['software_company', 'it_services', 'big_tech']);
 const MODEL = process.env.OPENAI_ELIGIBILITY_MODEL || 'gpt-4o';
 const CHECKS = ['opportunity', 'timing', 'buyer', 'service', 'requirements', 'contact'];
 const CHECK_LABELS = {
@@ -80,7 +90,7 @@ ${AMZUR_PROFILE}
 For each check give status "pass", "fail" or "unknown" (the source doesn't say), a short finding in plain English, and a short verbatim quote from the SOURCE TEXT (the page or post, never the lead details listed above it) when there is one, else null:
 - opportunity: is there a real, open way in for a provider (see "Kinds of opportunity")?
 - timing: is it still open on today's date (response deadline, closing date, posting still live)? A passed deadline fails. No deadline stated: "unknown" for RFPs, "pass" for other kinds if recent.
-- buyer: first name what the organisation sells or does, from the source (e.g. "Knack sells a no-code app-building SaaS product"), then decide. Being a private company is not enough: a software / SaaS / platform / data-product / AI company, an IT services or staffing firm, or a unit of a big technology group fails (LinkedIn asks excepted). A company that uses technology to run a non-software business (insurer, hospital, bank, retailer, manufacturer, energy producer, airline, biotech lab) is a buyer, and so is a company that builds physical products (robotics, automation equipment, hardware, vehicles, energy systems, medical devices) even when it writes software for them.
+- buyer: first name what the organisation sells or does, from the source (e.g. "Knack sells a no-code app-building SaaS product"), then decide. Being a private company is not enough: a software / SaaS / platform / data-product / AI company, an IT services or staffing firm, or a unit of a big technology group fails (LinkedIn asks excepted). A company whose product is software counts as a software company even when it serves one industry: power-trading analytics software, a clinical AI platform, healthcare data products, identity verification, a no-code app builder. These companies have their own engineering teams, so they are never Amzur buyers. A company that uses technology to run a non-software business (insurer, hospital, bank, retailer, manufacturer, energy producer, airline, biotech lab) is a buyer, and so is a company that builds physical products (robotics, automation equipment, hardware, vehicles, energy systems, medical devices) even when it writes software for them.
 - service: is the need work Amzur delivers, in a region Amzur serves for that service?
 - requirements: do the vendor requirements stated in the notice allow Amzur (set-asides, location / in-state presence, registrations, clearances, certifications, mandatory pre-bid meetings already held, bonding, experience thresholds)? "pass" when none stated or all met; "fail" when one rules Amzur out; "unknown" when one is required that Amzur may not meet.
 - contact: is there a way to respond or reach out (a portal, procurement contact, the post's author, the hiring company)?
@@ -89,7 +99,9 @@ Only use "fail" when the source clearly rules Amzur out. If you would write "lik
 
 Also give "summary": one or two sentences saying whether Amzur can apply / reach out and why, and "nextStep": what the team should do next (or null when not eligible).
 
-Return only JSON: {"checks": {"opportunity": {"status": "...", "finding": "...", "quote": "..."}, "timing": {...}, "buyer": {...}, "service": {...}, "requirements": {...}, "contact": {...}}, "summary": "...", "nextStep": "..."}`;
+Also give "buyerKind". Decide it by asking what the company mainly sells to its customers: mainly software, a digital platform or app, data / analytics, or AI → "software_company"; mainly physical products (manufactured goods, equipment, medical devices, vehicles, energy) or a non-software service (insurance, healthcare, finance, retail, travel, research, advisory) → "other_business", even when the company describes itself as AI-enabled or tech-led. Exactly one of: "software_company", "it_services" (IT services, consulting or staffing firm), "big_tech" (part of Google / Alphabet, Microsoft, Amazon, Meta, Apple ...), "public_sector", "non_profit", "other_business" (any other company), "individual" (a person whose organisation isn't named), "unknown".
+
+Return only JSON: {"buyerKind": "...", "checks": {"opportunity": {"status": "...", "finding": "...", "quote": "..."}, "timing": {...}, "buyer": {...}, "service": {...}, "requirements": {...}, "contact": {...}}, "summary": "...", "nextStep": "..."}`;
 
 // ---- reading the source ----
 
@@ -160,6 +172,8 @@ function deadlinePassed(lead, now = Date.now()) {
   return !Number.isNaN(end) && end < now;
 }
 
+const BUYER_KINDS = new Set(['software_company', 'it_services', 'big_tech', 'public_sector', 'non_profit', 'other_business', 'individual', 'unknown']);
+
 const CLOSED_VENDOR_STATUSES = new Set(['selected', 'awarded', 'partnership', 'done', 'caseStudy', 'closed', 'notTech', 'notRequirement', 'inPlace', 'notSolicitation']);
 
 /** Findings from the existing rules: a failed check each, keyed by check. */
@@ -178,7 +192,8 @@ function ruleFindings(lead, now = Date.now()) {
   if (publicSector) fail('buyer', `Public sector (${publicSector}): Amzur doesn't sell to public bodies outside Texas`);
   const defense = leadDefenseReason(lead);
   if (defense) fail('buyer', `Defence / military (${defense})`);
-  const tech = techCompanyReason(lead);
+  // Without the agent's earlier verdict, which techCompanyReason also reads.
+  const tech = techCompanyReason({ ...lead, signals: { ...s, eligibility: undefined } });
   if (tech) fail('buyer', `IT or software company (${tech}): a competitor, not a buyer`);
   const providerJob = leadProviderJobReason(lead);
   if (providerJob) fail('buyer', providerJob);
@@ -259,19 +274,30 @@ function cleanCheck(raw) {
  * signals.eligibility, or null when the model can't be reached (the lead is
  * tried again next time).
  */
-async function checkEligibility(lead, { now = Date.now(), readPage = readSource } = {}) {
+async function checkEligibility(lead, { now = Date.now(), readPage = readSource, ask = askModel } = {}) {
   const s = lead.signals || {};
   const today = new Date(now).toISOString().slice(0, 10);
   const rules = ruleFindings(lead, now);
   const source = await readPage(s.tavilyUrl);
-  const answer = await askModel({ lead, source, rules, today });
+  const answer = await ask({ lead, source, rules, today });
   if (!answer || !answer.checks) return null;
   const checks = {};
   for (const key of CHECKS) checks[key] = rules[key] || cleanCheck(answer.checks[key]) || { status: 'unknown', finding: 'Not assessed', quote: null, by: 'agent' };
+  const buyerKind = BUYER_KINDS.has(answer.buyerKind) ? answer.buyerKind : 'unknown';
+  // A software / IT / big-tech company is never a buyer (LinkedIn asks excepted), whatever status the model gave.
+  if (TECH_BUYER_KINDS.has(buyerKind) && s.leadType !== 'linkedin_post' && checks.buyer.status !== 'fail') {
+    checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} A ${buyerKind.replace('_', ' ')} has its own engineering team: not an Amzur buyer.`.trim() };
+  }
+  // Non-profits, and public bodies outside Texas (Texas DIR contracts), are never buyers either.
+  const texas = /\btexas\b|,\s*tx\b/i.test([s.location, lead.hq, lead.companyName, s.sourceTitle].filter(Boolean).join(' '));
+  if ((buyerKind === 'non_profit' || (buyerKind === 'public_sector' && !texas)) && checks.buyer.status !== 'fail') {
+    checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'non_profit' ? 'A non-profit' : 'A public body outside Texas'} is not an Amzur buyer.`.trim() };
+  }
   const verdict = verdictOf(checks);
   return {
     version: VERSION,
     verdict,
+    buyerKind,
     checks,
     summary: String(answer.summary || '').slice(0, 600),
     nextStep: verdict === 'not_eligible' ? null : answer.nextStep ? String(answer.nextStep).slice(0, 300) : null,
@@ -357,4 +383,5 @@ module.exports = {
   CHECKS,
   CHECK_LABELS,
   VERSION,
+  TECH_BUYER_KINDS,
 };

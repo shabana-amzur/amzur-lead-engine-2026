@@ -54,6 +54,13 @@ function techCompanyReason(lead) {
   const req0 = s.requirement || {};
   const askText = [s.sourceTitle, req0.headline, req0.summary, ...(req0.sections || []).flatMap((section) => section.bullets || [])].filter(Boolean).join('. ');
   if (buildPartnerAsk(lead, askText)) return null;
+  // The eligibility agent read the source and found a software / IT / big-tech
+  // company (2026-12-06): catches ones whose LinkedIn industry or saved
+  // description doesn't say so (RapidAI under "Medical Equipment Manufacturing").
+  const kind = s.eligibility && s.eligibility.buyerKind;
+  if (kind === 'software_company' || kind === 'it_services' || kind === 'big_tech') {
+    return `IT / software company (eligibility agent: ${kind.replace('_', ' ')})`;
+  }
   const linkedinIndustry = company.linkedinIndustry || '';
   if (TECH_LINKEDIN_INDUSTRY.test(linkedinIndustry)) return `IT / software company (LinkedIn: ${linkedinIndustry})`;
   if (company.aiIndustry && /^(software|it services)/i.test(company.aiIndustry)) return `IT / software company (${company.aiIndustry})`;

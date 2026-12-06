@@ -30,3 +30,16 @@ test('Descriptions: platform / infrastructure / services wording counts only in 
   // A defense manufacturer hiring a cloud engineer: the job text doesn't make it a software company.
   assert.equal(techCompanyReason(lead('Other', { linkedinIndustry: 'Defense and Space Manufacturing' }, { searchContext: 'Cloud Engineer to run our cloud infrastructure and software engineering tools' })), null);
 });
+
+test('the eligibility agent finding a software company hides the lead like other software companies (RapidAI, 2026-12-06)', () => {
+  const rapid = {
+    companyName: 'RapidAI',
+    industry: 'Medical Devices & Diagnostics',
+    lob: 'Staffing',
+    signals: { company: { linkedinIndustry: 'Medical Equipment Manufacturing' }, eligibility: { buyerKind: 'software_company' } },
+  };
+  assert.match(techCompanyReason(rapid), /eligibility agent: software company/);
+  assert.equal(techCompanyReason({ ...rapid, signals: { ...rapid.signals, eligibility: { buyerKind: 'other_business' } } }), null);
+  // LinkedIn asks are never checked.
+  assert.equal(techCompanyReason({ ...rapid, signals: { ...rapid.signals, leadType: 'linkedin_post' } }), null);
+});

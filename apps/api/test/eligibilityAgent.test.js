@@ -78,8 +78,8 @@ test('which leads are checked: everything visible except website enquiries and n
   assert.equal(needsCheck(visible), true);
   assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, leadType: 'inbound_form' } }), false);
   assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, workflow: { status: 'not_relevant' } } }), false);
-  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 3 } } }), false);
-  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 3 } } }, { force: true }), true);
+  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 5 } } }), false);
+  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 5 } } }, { force: true }), true);
   // Hidden from the lists (India is outside Amzur's regions): not worth a model call.
   assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, geography: 'India' } }), false);
 });
@@ -92,4 +92,32 @@ test('page text: scripts, styles and entities removed', () => {
 test('no model available: no verdict is stored (the lead is tried again later)', async () => {
   if (process.env.OPENAI_API_KEY) return;
   assert.equal(await checkEligibility(sers, { now: NOW, readPage: async () => null }), null);
+});
+
+test('a software company is never a buyer, whatever the model says (Prove, Yes Energy, Bluesight, RapidAI; 2026-12-06)', async () => {
+  const lead = { companyName: 'Yes Energy', lob: 'Extended', signals: { geography: 'USA', postedAt: recent, tavilyUrl: 'https://job-boards.greenhouse.io/yesenergy/jobs/5485712008' } };
+  const answer = {
+    buyerKind: 'software_company',
+    checks: Object.fromEntries(CHECKS.map((key) => [key, { status: 'pass', finding: key === 'buyer' ? 'Provides power trading analytics software, not a software company.' : 'ok', quote: null }])),
+    summary: 'Amzur can reach out.',
+    nextStep: 'Contact the talent team.',
+  };
+  const result = await checkEligibility(lead, { now: NOW, readPage: async () => null, ask: async () => answer });
+  assert.equal(result.buyerKind, 'software_company');
+  assert.equal(result.checks.buyer.status, 'fail');
+  assert.equal(result.verdict, 'not_eligible');
+  assert.equal(result.nextStep, null);
+  // LinkedIn asks are not subject to the software-company rule.
+  const ask = await checkEligibility({ ...lead, signals: { ...lead.signals, leadType: 'linkedin_post' } }, { now: NOW, readPage: async () => null, ask: async () => answer });
+  assert.equal(ask.verdict, 'eligible');
+});
+
+test('non-profits and public bodies outside Texas are never buyers (Wikimedia, 2026-12-06)', async () => {
+  const lead = { companyName: 'Wikimedia Foundation', lob: 'Extended', signals: { geography: 'USA', postedAt: recent } };
+  const answer = (buyerKind) => ({ buyerKind, checks: Object.fromEntries(CHECKS.map((key) => [key, { status: 'pass', finding: 'ok', quote: null }])), summary: '' });
+  const run = (l, kind) => checkEligibility(l, { now: NOW, readPage: async () => null, ask: async () => answer(kind) });
+  assert.equal((await run(lead, 'non_profit')).verdict, 'not_eligible');
+  assert.equal((await run({ ...lead, companyName: 'Port Authority' }, 'public_sector')).verdict, 'not_eligible');
+  assert.equal((await run({ ...lead, companyName: 'Travis County', signals: { ...lead.signals, location: 'Austin, TX' } }, 'public_sector')).verdict, 'eligible');
+  assert.equal((await run({ ...lead, companyName: 'Acme Foods' }, 'other_business')).verdict, 'eligible');
 });
