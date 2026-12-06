@@ -32,7 +32,11 @@ const { inTargetRegion, inCurrentWindow, stillOpen } = require('./leadVisibility
 const { regionAllows, isOutsideRegion } = require('./geography');
 const { readLinkedInPost } = require('./linkedinPost');
 
-const VERSION = 1;
+// 2: the buyer check names what the organisation sells first (v1 passed SaaS
+// companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
+// 3: hardware / physical-product makers are buyers; "likely" / "may" is unknown, not fail
+// (v2 failed Symbotic, Bright Machines and Fictiv on guesses).
+const VERSION = 3;
 const MODEL = process.env.OPENAI_ELIGIBILITY_MODEL || 'gpt-4o';
 const CHECKS = ['opportunity', 'timing', 'buyer', 'service', 'requirements', 'contact'];
 const CHECK_LABELS = {
@@ -59,7 +63,7 @@ Services Amzur delivers (lines of business): ${Object.entries(LOB_SERVICES)
   .join('; ')}. That covers software and application development, mobile and web applications (not websites), NetSuite and other ERP implementation / integration / support, cloud migration and managed cloud, AI / ML and data engineering, process automation / RPA, legacy modernization, offshore and extended teams, and IT staffing (contract IT people).
 Amzur does NOT offer: cybersecurity, Shopify store work, low-code development, website-only work (websites, WordPress, landing pages, web design), fractional / interim executives (CTO, CIO ...), hardware, construction, telecoms infrastructure or other non-technology work.
 
-Buyers Amzur sells to: private-sector companies (listed or privately held). NOT buyers: governments and public bodies (agencies, cities, counties, states, public universities, schools, public hospitals, public pension / retirement systems, state utilities), EXCEPT Texas public bodies, which can buy through Amzur's Texas DIR contracts; defence and military; IT services, consulting, staffing and software / SaaS companies (they are competitors); resellers and middlemen finding providers for their own clients; churches and non-profits.
+Buyers Amzur sells to: private-sector companies (listed or privately held). NOT buyers: governments and public bodies (agencies, cities, counties, states, public universities, schools, public hospitals, public pension / retirement systems, state utilities), EXCEPT Texas public bodies, which can buy through Amzur's Texas DIR contracts; defence and military; IT services, consulting and staffing firms (competitors); companies whose main business is software, SaaS, an app or online platform, data / analytics products or AI models, and companies that are part of a big technology group (Google / Alphabet, Microsoft, Amazon, Meta, Apple, Oracle, Salesforce ...): these are not buyers even when they hire engineers, except that LinkedIn asks are not subject to this software-company rule; resellers and middlemen finding providers for their own clients; churches and non-profits.
 
 Regions: USA (first priority), UAE, Europe, and Africa for ERP / NetSuite only. IT Staffing is USA only; Extended / Offshore teams USA and Europe; Cloud, Solution Engineering, Application Development and Legacy Modernization USA and UAE. India and other regions are out.
 
@@ -76,10 +80,12 @@ ${AMZUR_PROFILE}
 For each check give status "pass", "fail" or "unknown" (the source doesn't say), a short finding in plain English, and a short verbatim quote from the SOURCE TEXT (the page or post, never the lead details listed above it) when there is one, else null:
 - opportunity: is there a real, open way in for a provider (see "Kinds of opportunity")?
 - timing: is it still open on today's date (response deadline, closing date, posting still live)? A passed deadline fails. No deadline stated: "unknown" for RFPs, "pass" for other kinds if recent.
-- buyer: is the buyer an organisation Amzur sells to?
+- buyer: first name what the organisation sells or does, from the source (e.g. "Knack sells a no-code app-building SaaS product"), then decide. Being a private company is not enough: a software / SaaS / platform / data-product / AI company, an IT services or staffing firm, or a unit of a big technology group fails (LinkedIn asks excepted). A company that uses technology to run a non-software business (insurer, hospital, bank, retailer, manufacturer, energy producer, airline, biotech lab) is a buyer, and so is a company that builds physical products (robotics, automation equipment, hardware, vehicles, energy systems, medical devices) even when it writes software for them.
 - service: is the need work Amzur delivers, in a region Amzur serves for that service?
 - requirements: do the vendor requirements stated in the notice allow Amzur (set-asides, location / in-state presence, registrations, clearances, certifications, mandatory pre-bid meetings already held, bonding, experience thresholds)? "pass" when none stated or all met; "fail" when one rules Amzur out; "unknown" when one is required that Amzur may not meet.
 - contact: is there a way to respond or reach out (a portal, procurement contact, the post's author, the hiring company)?
+
+Only use "fail" when the source clearly rules Amzur out. If you would write "likely", "may", "might" or "possibly", the status is "unknown". A requirement Amzur may not meet (clearances, citizenship, export control, certifications) is "unknown", never "fail".
 
 Also give "summary": one or two sentences saying whether Amzur can apply / reach out and why, and "nextStep": what the team should do next (or null when not eligible).
 

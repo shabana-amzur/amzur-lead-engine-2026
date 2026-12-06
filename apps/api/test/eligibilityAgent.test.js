@@ -78,8 +78,8 @@ test('which leads are checked: everything visible except website enquiries and n
   assert.equal(needsCheck(visible), true);
   assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, leadType: 'inbound_form' } }), false);
   assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, workflow: { status: 'not_relevant' } } }), false);
-  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 1 } } }), false);
-  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 1 } } }, { force: true }), true);
+  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 3 } } }), false);
+  assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, eligibility: { version: 3 } } }, { force: true }), true);
   // Hidden from the lists (India is outside Amzur's regions): not worth a model call.
   assert.equal(needsCheck({ ...visible, signals: { ...visible.signals, geography: 'India' } }), false);
 });
