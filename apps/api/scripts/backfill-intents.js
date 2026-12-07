@@ -27,7 +27,7 @@ function intentFor(lead) {
   if (jobBoardOf(s.tavilyUrl) || req.kind === 'job') {
     const title = s.sourceTitle || req.headline;
     if (!title) return null;
-    return hiringIntent({ title, company: lead.companyName, lob: lead.lob, itRoles: s.openItRoles ? s.openItRoles.itRoles : null });
+    return hiringIntent({ title, company: lead.companyName, lob: lead.lob, itRoles: s.openItRoles ? s.openItRoles.itRoles : null, roles: s.openItRoles ? s.openItRoles.roles : [] });
   }
   if (s.leadType === 'linkedin_post') {
     // Only a bare line of business is replaced (an intent written by hand stays).

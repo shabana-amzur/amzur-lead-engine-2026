@@ -5,6 +5,7 @@
 const axios = require('axios');
 const { isItRole } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
+const { salesforceRole } = require('./linkedinFilters');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -160,7 +161,7 @@ function techStack(text, max = MAX_STACK) {
  * Open IT roles on the company's board, with the titles and the careers page
  * so the count can be checked.
  * @param {string} url A Greenhouse / Lever / Ashby job link.
- * @returns {Promise<{ itRoles: number, totalRoles: number, roles: { title: string, location: string | null, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
+ * @returns {Promise<{ itRoles: number, salesforceRoles: number, totalRoles: number, roles: { title: string, location: string | null, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
  *   null when it isn't a job board link or the board can't be read.
  */
 async function openItRoles(url) {
@@ -169,7 +170,7 @@ async function openItRoles(url) {
   // With descriptions, for each role's tech stack; titles only if the full board can't be read.
   const jobs = (await boardJobs(board.kind, board.slug, { withText: true })) || (await boardJobs(board.kind, board.slug));
   if (!jobs) return null;
-  const it = jobs.filter((job) => isItRole(job.title));
+  const itAll = jobs.filter((job) => isItRole(job.title));
   // Technologies named in (nearly) every posting on the board come from the
   // company's shared blurb, not the role ("backed by Spark Capital" on all of
   // Eve's postings), so they are left out of each role's stack.
@@ -178,11 +179,18 @@ async function openItRoles(url) {
   const shared = new Set(
     jobs.length >= 4 ? [...new Set(stacks.flat())].filter((tech) => stacks.filter((stack) => stack.includes(tech)).length >= minShared) : []
   );
-  const stackOf = (job) => techStack(job.text, Infinity).filter((tech) => !shared.has(tech)).slice(0, MAX_STACK);
+  const fullStackOf = (job) => techStack(job.text, Infinity).filter((tech) => !shared.has(tech));
+  const stackOf = (job) => fullStackOf(job).slice(0, MAX_STACK);
+  // Roles asking for Salesforce aren't counted: Amzur doesn't do Salesforce
+  // (user, 2026-12-07). Judged on the title and the posting's own stack (the
+  // company blurb shared by every posting is left out above).
+  const asksSalesforce = (job) => salesforceRole(job.title) || fullStackOf(job).includes('Salesforce');
+  const it = itAll.filter((job) => !asksSalesforce(job));
   // NetSuite roles among all jobs (a "NetSuite Financial Analyst" isn't counted as IT).
   const netsuite = jobs.filter((job) => NETSUITE_TITLE.test(job.title || ''));
   return {
     itRoles: it.length,
+    salesforceRoles: itAll.length - it.length,
     netsuiteRoles: netsuite.length,
     netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
     totalRoles: jobs.length,

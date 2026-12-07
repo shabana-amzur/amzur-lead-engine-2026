@@ -520,19 +520,19 @@ export default function DashboardPage() {
   // Scans spend paid search credits, so the API runs at most one per day: the
   // first visit of the day scans; later visits and "Refresh Results" reload
   // the saved leads. Existing leads show immediately either way.
-  const [checking, setChecking] = useState(false);
   // The lead just moved to / from "Not relevant", for "Undo" (it leaves the list at once).
   const [refreshMessage, setRefreshMessage] = useState('');
   const checkingRef = useRef(false);
 
-  const checkForNewLeads = useCallback(async (force = false) => {
+  // On page load: runs the day's scan if it hasn't run yet, else just loads the
+  // leads. Scans run on the schedule only ("Refresh results" removed 2026-12-07).
+  const checkForNewLeads = useCallback(async () => {
     if (checkingRef.current) return;
     checkingRef.current = true;
-    setChecking(true);
-    setRefreshMessage(force ? 'Scanning every source for new leads. This takes a few minutes…' : 'Loading leads…');
+    setRefreshMessage('Loading leads…');
 
     try {
-      const result = await scanAPI.refresh({ force });
+      const result = await scanAPI.refresh();
 
       if (result.status === 'completed') {
         const count = result.newLeadsFound || 0;
@@ -550,19 +550,14 @@ export default function DashboardPage() {
             : `${found}${emailed}`
         );
       } else if (result.status === 'skipped') {
-        // The "Last scan" line under the title already says when; only a manual
-        // refresh needs an answer.
-        setRefreshMessage(force ? 'Already up to date: all sources are searched daily, LinkedIn every 2 hours.' : '');
+        // The "Updated …" pill already says when.
+        setRefreshMessage('');
       } else if (result.status === 'search_unavailable') {
         setRefreshMessage(
           result.error?.status === 432
             ? 'Lead search is paused: the Tavily search account has reached its usage limit. Showing existing leads.'
             : 'Lead search is unavailable right now. Showing existing leads.'
         );
-      } else if (result.status === 'sign_in_required') {
-        setRefreshMessage('Sign in with Google to run a new scan. Showing the latest leads.');
-      } else if (result.status === 'too_soon') {
-        setRefreshMessage(`A scan just ran. You can run another in ${result.retryInMinutes} min.`);
       } else if (result.status === 'in_progress') {
         setRefreshMessage('A scan is already running; results will appear shortly.');
       }
@@ -571,7 +566,6 @@ export default function DashboardPage() {
     } finally {
       await Promise.all([refreshLeads(), refreshLatestScan(), refreshHistory()]);
       checkingRef.current = false;
-      setChecking(false);
     }
   }, [refreshLeads, refreshLatestScan, refreshHistory]);
 
@@ -943,14 +937,6 @@ export default function DashboardPage() {
                   </button>
                 )}
                 <GoogleSignIn />
-                <button
-                  onClick={() => checkForNewLeads(true)}
-                  disabled={checking}
-                  className="px-4 py-2 text-sm font-medium text-white rounded-md bg-[#2f0a4d] hover:bg-[#45136e] disabled:opacity-60 disabled:cursor-wait flex items-center gap-2 shadow-sm"
-                >
-                  <SidebarIcon name="refresh" className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
-                  {checking ? 'Scanning…' : 'Refresh results'}
-                </button>
               </div>
               {refreshMessage && <span className="text-xs text-gray-500">{refreshMessage}</span>}
             </div>

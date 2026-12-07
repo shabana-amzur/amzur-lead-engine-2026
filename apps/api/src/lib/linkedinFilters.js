@@ -195,6 +195,7 @@ function classifyLinkedInPost(url, text) {
     return { ok: false, reason: 'website development (not an Amzur service)' };
   }
   if (cadCamNeed(ask.askOnly)) return { ok: false, reason: 'CAD / CAM software (not an Amzur service)' };
+  if (salesforceNeed(ask.askOnly)) return { ok: false, reason: 'Salesforce work (not an Amzur service)' };
   if (!AMZUR_SERVICE.test(ask.askOnly)) return { ok: false, reason: 'not asking for an Amzur service' };
   return { ok: true, ask: ask.text };
 }
@@ -202,7 +203,7 @@ function classifyLinkedInPost(url, text) {
 /**
  * Needs Amzur doesn't take on, for any kind of lead (job post, RFP, tender,
  * news), judged on its title / headline: website-only work, fractional /
- * interim executive roles, Shopify store work and CAD / CAM software.
+ * interim executive roles, Shopify store work, CAD / CAM software and Salesforce.
  * LinkedIn posts get these and more checks in classifyLinkedInPost.
  * @returns {string|null} the reason, or null when the need is in scope
  */
@@ -237,8 +238,28 @@ function cadCamJob(jobText) {
   return CAD_CAM_WORK.test(String(jobText || ''));
 }
 
+// Salesforce: Amzur doesn't do Salesforce work (user, 2026-12-07: "amzur
+// don't do salesforce, so we can ignore any role who are asking for it").
+// "Salesforce Ventures" (an investor) and "Salesforce Tower" aren't the
+// platform. Salesforce named in NetSuite / ERP work (a NetSuite-Salesforce
+// integration) is NetSuite work, which Amzur does.
+const SALESFORCE = /\bsalesforce\b(?!\s+(ventures|tower|park|arena|foundation)\b)/i;
+const NETSUITE_WORK = /\b(netsuite|erp)\b/i;
+
+/** A job title or requirements that ask for Salesforce. */
+function salesforceRole(text) {
+  return SALESFORCE.test(String(text || ''));
+}
+
+/** A need (LinkedIn ask, enquiry, RFP) for Salesforce work that isn't NetSuite work. */
+function salesforceNeed(text) {
+  const value = String(text || '');
+  return SALESFORCE.test(value) && !NETSUITE_WORK.test(value);
+}
+
 function outOfScopeNeed(text) {
   const value = String(text || '');
+  if (salesforceNeed(value)) return 'Salesforce work (not an Amzur service)';
   if (SHOPIFY_STORE_WORK.test(value)) return 'Shopify store work (Amzur no longer offers Shopify)';
   if (cadCamNeed(value)) return 'CAD / CAM software (not an Amzur service)';
   if (WEBSITE_WORK.test(value) && !APPLICATION_WORK.test(value)) return 'website development (not an Amzur service)';
@@ -246,4 +267,4 @@ function outOfScopeNeed(text) {
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob };
+module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed };

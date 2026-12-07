@@ -12,6 +12,7 @@ import { matchCaseStudies } from '@/lib/caseStudies';
 import LeadActionBar from '@/components/LeadActionBar';
 import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
+import { isFdeRole } from '@/lib/rolePitch';
 import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
 import ApolloContacts, { ApolloCompanyButton } from '@/components/ApolloContacts';
@@ -230,6 +231,15 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
   // What they need: the text under the headline, without repeating it.
   const needHeadline = requirement?.headline || lead.intentSignal || '';
+  const teamFdeRoles = (signals.openItRoles?.roles || []).filter((role: { title?: string }) => isFdeRole(role?.title || '')).length;
+  // Extended Team job leads: the need is the company's open IT roles, each with
+  // its tech stack, not the one job the lead was found through (user, 2026-12-07).
+  const teamView =
+    lead.lob === 'Extended' &&
+    (!requirement?.kind || requirement.kind === 'job') &&
+    typeof signals.openItRoles?.itRoles === 'number' &&
+    signals.openItRoles.itRoles >= 2 &&
+    (signals.openItRoles.roles || []).length > 0;
   const needSummary = withoutHeadline(requirement?.summary, needHeadline);
   const needContext = needSummary ? null : withoutHeadline(context, needHeadline);
 
@@ -450,7 +460,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">What they need</h2>
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium">{requirementLabel}</span>
+                    <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium">{teamView ? 'Open IT roles' : requirementLabel}</span>
                     {signals.netsuiteHiring && (
                       <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium border border-amber-200">Hiring signal, not a confirmed requirement</span>
                     )}
@@ -471,7 +481,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </div>
 
                 <h3 className="text-xl font-semibold text-gray-900">
-                  {requirement?.headline || lead.intentSignal || 'Requirement not recorded'}
+                  {teamView
+                    ? `Hiring ${signals.openItRoles.itRoles} IT roles${teamFdeRoles >= 2 ? `, ${teamFdeRoles} of them Forward Deployed Engineers` : ''}`
+                    : requirement?.headline || lead.intentSignal || 'Requirement not recorded'}
                 </h3>
 
                 {fromLinkedIn && signals.linkedinPost?.removed && (
@@ -505,7 +517,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
-                {requirement?.facts && requirement.facts.length > 0 && (
+                {!teamView && requirement?.facts && requirement.facts.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-2">
                     {requirement.facts.map((fact) => (
                       <span key={fact.label} className="text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700">
@@ -516,7 +528,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
 
                 {/* Technologies the job posting names; nothing when it names none. */}
-                {requirement?.kind === 'job' && (requirement.stack || []).length > 0 && (
+                {!teamView && requirement?.kind === 'job' && (requirement.stack || []).length > 0 && (
                   <p className="mt-2 text-sm text-gray-700">
                     <span className="text-gray-400">Tech stack:</span> {(requirement.stack || []).join(', ')}
                   </p>
@@ -528,7 +540,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </p>
                 )}
 
-                {needSummary ? (
+                {teamView ? null : needSummary ? (
                   <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
                 ) : needContext ? (
                   <div className="mt-4">
@@ -537,7 +549,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 ) : null}
 
-                {(requirement?.sections || []).map((section) => (
+                {(teamView ? [] : requirement?.sections || []).map((section) => (
                   <div key={section.title} className="mt-4">
                     <h4 className="text-sm font-medium text-gray-700 mb-1.5">{section.title}</h4>
                     <ul className="space-y-1.5 text-sm text-gray-700">
@@ -562,14 +574,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 ))}
 
                 {/* The source itself, right under what it asks for. */}
-                {sourceUrl && (requirement?.sections || []).length > 0 && (
+                {!teamView && sourceUrl && (requirement?.sections || []).length > 0 && (
                   <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-blue-700 hover:text-blue-900">
                     View the full {source.type.toLowerCase()} ↗
                   </a>
                 )}
 
                 {/* After the job's own description: the company's other open IT roles. */}
-                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} />}
+                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} team={teamView} leadStack={requirement?.stack} />}
 
                 {fromLinkedIn && (requirement as any)?.hashtags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -581,7 +593,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
-                {techMentioned.length > 0 && (
+                {!teamView && techMentioned.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-gray-500">Technologies:</span>
                     {techMentioned.map((tech) => (

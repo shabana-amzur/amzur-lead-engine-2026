@@ -5,11 +5,13 @@
 // Ashby), when they were counted, and a link to check them. On hiring leads,
 // the Amzur service to pitch for each role (lib/rolePitch.ts).
 import { useState } from 'react';
-import { rolePitch, PITCHES_FOR_LOBS } from '@/lib/rolePitch';
+import { rolePitch, isFdeRole, PITCHES_FOR_LOBS } from '@/lib/rolePitch';
 
 type Counted = {
   itRoles: number;
   totalRoles?: number;
+  // Roles asking for Salesforce, left out of the count (since 2026-12-07).
+  salesforceRoles?: number;
   // url and stack: each posting's link and the technologies it asks for (saved since 2026-12-07).
   roles?: { title: string; location?: string | null; url?: string | null; stack?: string[] }[];
   boardUrl?: string;
@@ -27,19 +29,34 @@ export default function OpenItRoles({
   lob,
   leadRole,
   region = 'USA',
+  team = false,
+  leadStack,
 }: {
   counted: Counted;
   lob?: string;
   leadRole?: string | null;
   region?: string;
+  // Extended Team leads: every open IT role is the need, the lead's own job
+  // included (user, 2026-12-07), not "other" roles after one job.
+  team?: boolean;
+  leadStack?: string[];
 }) {
   const [showAll, setShowAll] = useState(false);
   const all = counted.roles || [];
   // Shown after the job's own description: the company's OTHER open IT roles,
   // so the role this lead is about is left out of the list.
   const leadIndex = leadRole ? all.findIndex((role) => sameTitle(role.title, leadRole)) : -1;
-  const roles = all.filter((_, index) => index !== leadIndex);
-  const others = Math.max(0, counted.itRoles - (leadIndex >= 0 ? 1 : 0));
+  // Forward Deployed Engineer roles first: several of them are the reason a
+  // team lead is worth a call (user, 2026-12-07, Aircall).
+  const listed = (team ? all : all.filter((_, index) => index !== leadIndex)).map((role, index) =>
+    // The lead's own job: its stack from the posting itself when the count didn't save one.
+    team && index === leadIndex && !role.stack && leadStack ? { ...role, stack: leadStack } : role,
+  );
+  const roles = [...listed.filter((role) => isFdeRole(role.title)), ...listed.filter((role) => !isFdeRole(role.title))];
+  const fde = roles.filter((role) => isFdeRole(role.title));
+  const fdePlaces = Array.from(new Set(fde.flatMap((role) => String(role.location || '').split(/;\s*/)).map((place) => place.replace(/\s+Office$/i, '').trim()).filter(Boolean)));
+  const others = team ? counted.itRoles : Math.max(0, counted.itRoles - (leadIndex >= 0 ? 1 : 0));
+  const isLeadJob = (title: string) => team && !!leadRole && sameTitle(title, leadRole);
   const visible = showAll ? roles : roles.slice(0, SHOWN);
   const pitching = PITCHES_FOR_LOBS.has(lob || '');
   // Other engineering roles a team could cover together.
@@ -53,7 +70,7 @@ export default function OpenItRoles({
     <div className="mt-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-medium text-gray-900">
-          Other IT roles they&apos;re hiring for
+          {team ? 'IT roles they’re hiring for' : <>Other IT roles they&apos;re hiring for</>}
           <span className="font-normal text-gray-500"> ({others})</span>
         </h4>
         {counted.boardUrl && (
@@ -65,9 +82,14 @@ export default function OpenItRoles({
       <p className="mt-0.5 text-xs text-gray-500">
         {counted.itRoles} open IT role{counted.itRoles === 1 ? '' : 's'}
         {typeof counted.totalRoles === 'number' && ` of ${counted.totalRoles} jobs`} on their public job board{checked ? `, counted on ${checked}` : ''}. Sales,
-        marketing, product-manager, HR, finance and hardware roles, and internships, are not counted.
+        marketing, product-manager, HR, finance and hardware roles, internships{counted.salesforceRoles ? ` and ${counted.salesforceRoles} Salesforce role${counted.salesforceRoles === 1 ? '' : 's'} (not an Amzur service)` : ' and Salesforce roles'} are not counted.
         {pitching && ' Next to each role: the Amzur service to pitch for it.'} Under each role: the tech stack its posting asks for.
       </p>
+      {fde.length >= 2 && (
+        <p className="mt-1.5 text-xs font-medium text-gray-800">
+          {fde.length} of them are Forward Deployed Engineer roles{fdePlaces.length > 0 ? ` (${fdePlaces.join(', ')})` : ''}, listed first.
+        </p>
+      )}
       {roles.length > 0 ? (
         <ul className="mt-2 space-y-1 text-sm text-gray-700">
           {visible.map((role, index) => {
@@ -84,6 +106,7 @@ export default function OpenItRoles({
                     role.title
                   )}
                   {role.location && <span className="text-gray-400"> · {role.location}</span>}
+                  {isLeadJob(role.title) && <span className="text-xs text-gray-400"> · the posting this lead was found through</span>}
                   {pitch?.service && <span className="text-xs font-medium text-blue-700"> → {pitch.service}</span>}
                   {pitch?.note && <span className="text-xs text-gray-400"> → {pitch.note}</span>}
                   {role.stack && role.stack.length > 0 ? (
@@ -100,7 +123,7 @@ export default function OpenItRoles({
       ) : (
         <p className="mt-2 text-xs text-gray-500">The role titles weren&apos;t saved for this lead; open the careers page to see them.</p>
       )}
-      {staffable >= 3 && (
+      {!team && staffable >= 3 && (
         <p className="mt-1.5 text-xs text-gray-600">
           {staffable} of these engineering roles could also be offered together as an Extended Team.
         </p>

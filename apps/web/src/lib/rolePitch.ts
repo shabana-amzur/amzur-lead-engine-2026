@@ -13,6 +13,8 @@ export type RolePitch = { service: string | null; note?: string };
 
 const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   { pattern: /\b(netsuite|suitescript|suitecloud|erp|sap|dynamics 365|workday)\b/i, pitch: { service: null } },
+  // Amzur doesn't do Salesforce (2026-12-07); new counts leave these roles out.
+  { pattern: /\bsalesforce\b/i, pitch: { service: null, note: 'Salesforce: not an Amzur service' } },
   // Executives aren't staffed ("Global Field CTO").
   { pattern: /\b(cto|cio|ciso|cdo|chief|vp|vice president|head of)\b/i, pitch: { service: null, note: 'Leadership role: not staffed' } },
   // Forward Deployed Engineers are one person each: IT Staffing.
@@ -53,3 +55,6 @@ export function rolePitch(title: string, region = 'USA'): RolePitch {
 
 /** Hiring leads (IT Staffing, Extended / Offshore Extended Team) get a pitch per role. */
 export const PITCHES_FOR_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);
+
+/** Forward Deployed Engineer titles ("Forward Deployed Engineering (FDE) Lead, AMER"). */
+export const isFdeRole = (title: string) => /\bforward[- ]deployed\b|\bFDE\b/i.test(String(title || ''));

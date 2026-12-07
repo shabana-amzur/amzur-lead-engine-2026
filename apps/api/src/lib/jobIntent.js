@@ -2,7 +2,8 @@
 // clear"): the full job title as the posting gives it, without the company or
 // location, and what makes it a lead for its service:
 //   IT Staffing      "Hiring QA Automation Engineer" (+ "(contract)")
-//   Extended Team    "Hiring Senior Software Engineer (Python) · 9 open IT roles"
+//   Extended Team    "Hiring 9 IT roles" ("Hiring 23 IT roles (7 FDE)"); the job
+//                    title only when the open roles weren't counted
 //   NetSuite ERP     lib/netsuiteHiring.js netsuiteIntent()
 // Never the wording of the search that found it ("Hiring for process
 // automation"), which says nothing about the job and is wrong once a lead is
@@ -40,17 +41,34 @@ function cleanJobTitle(title, company = '') {
   return open > 0 ? `${cleaned}${')'.repeat(open)}` : cleaned;
 }
 
+// Forward Deployed Engineer titles among a team lead's open roles (user,
+// 2026-12-07, Aircall: "we are saying it's an Extended Team lead ... they are
+// searching for more FDE roles"): the intent says how many.
+const FDE = /\bforward[- ]deployed\b|\bFDE\b/i;
+
+/** How many of the open roles (titles or { title }) are Forward Deployed Engineer roles. */
+function fdeRoleCount(roles) {
+  return (Array.isArray(roles) ? roles : []).filter((role) => FDE.test(typeof role === 'string' ? role : (role && role.title) || '')).length;
+}
+
 const CONTRACT = /\b(contract(-to-hire)?|contractor|c2h|fixed[- ]term|temporary|freelance)\b/i;
 
 /**
- * @param {{ title: string, company?: string, lob: string, itRoles?: number | null }} job
+ * @param {{ title: string, company?: string, lob: string, itRoles?: number | null, roles?: Array<string | { title: string }> }} job
  * @returns {string}
  */
-function hiringIntent({ title, company = '', lob, itRoles = null }) {
+function hiringIntent({ title, company = '', lob, itRoles = null, roles = [] }) {
   const job = cleanJobTitle(title, company) || 'IT roles';
   const contract = lob === 'Staffing' && CONTRACT.test(job) ? '' : lob === 'Staffing' && CONTRACT.test(String(title || '')) ? ' (contract)' : '';
-  const roles = typeof itRoles === 'number' && itRoles >= (lob === 'Extended' || lob === 'Offshore' ? 2 : 3) ? ` · ${itRoles} open IT roles` : '';
-  return `Hiring ${job}${contract}${roles}`;
+  // Extended Team leads are about the team, not one job (user, 2026-12-07:
+  // "instead of talking about one role specifically, mention the number of IT
+  // roles they are looking for ... only for extended team leads").
+  if (lob === 'Extended' && typeof itRoles === 'number' && itRoles >= 2) {
+    const fde = fdeRoleCount(roles);
+    return `Hiring ${itRoles} IT roles${fde >= 2 ? ` (${fde} FDE)` : ''}`;
+  }
+  const open = typeof itRoles === 'number' && itRoles >= (lob === 'Offshore' ? 2 : 3) ? ` · ${itRoles} open IT roles` : '';
+  return `Hiring ${job}${contract}${open}`;
 }
 
-module.exports = { cleanJobTitle, hiringIntent };
+module.exports = { cleanJobTitle, hiringIntent, fdeRoleCount };

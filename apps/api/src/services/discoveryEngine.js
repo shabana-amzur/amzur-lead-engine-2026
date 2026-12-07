@@ -5,7 +5,7 @@ import nonBuyers from '../config/non-buyers.json';
 import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile, findLinkedInIndustry } from '../lib/companyProfile';
-import { classifyLinkedInPost, outOfScopeNeed, cadCamJob } from '../lib/linkedinFilters';
+import { classifyLinkedInPost, outOfScopeNeed, cadCamJob, salesforceRole } from '../lib/linkedinFilters';
 import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
@@ -70,6 +70,13 @@ function regionalNewsSearches(region, edition, queries, { lob = 'auto', topic = 
 }
 
 // The open-call phrases every RFP search is combined with.
+// VB6 and Oracle Forms named in a job posting (Amzur modernization landing pages, 2026-12-07).
+const LEGACY_TECH = [
+  ['Oracle Forms', /\boracle\s+forms\b/i],
+  ['VB6', /\b(vb6|vb 6(\.0)?|visual basic 6(\.0)?)\b/i],
+];
+const legacyTechOf = (text) => LEGACY_TECH.filter(([, pattern]) => pattern.test(text)).map(([name]) => name).join(' and ') || null;
+
 const OPEN_CALL_TERMS = '(RFP OR RFQ OR RFI OR tender OR "request for proposals" OR "seeks proposals" OR "invites bids")';
 
 // Words that mark a LinkedIn post as not a buying request.
@@ -121,13 +128,18 @@ const SEARCHES = [
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
+  // Companies still running VB6 or Oracle Forms applications: Amzur modernizes
+  // both (amzur.com/vb6-applications-modernization-lp, /lp/oracle-forms-modernization;
+  // user, 2026-12-07). A company hiring someone to keep them running is a
+  // modernization lead. The posting must name the technology (requireLegacyTech):
+  // the old search ("Visual Basic", "VB.NET", "Ruby on Rails" too) found only
+  // general software roles.
   {
-    query: 'site:greenhouse.io OR site:lever.co ("Visual Basic" OR "VB.NET" OR VB6 OR "Ruby on Rails" OR "Oracle Forms")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    // One specialist is IT Staffing; three or more open IT roles is a team.
-    teamFromOpenItRoles: 3,
-    intent: 'Hiring for hard-to-staff legacy skills',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("VB6" OR "Visual Basic 6" OR "Oracle Forms")',
+    lob: 'Legacy Modernization',
+    service: 'Legacy Modernization',
+    requireLegacyTech: true,
+    intent: 'Runs VB6 / Oracle Forms applications',
     prefer: 'serper',
   },
   // IT Staffing: companies hiring IT people on contract need contractors.
@@ -146,7 +158,7 @@ const SEARCHES = [
     recentDays: 7,
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co ("United States" OR "Remote US" OR "New York" OR Austin OR Chicago) ("DevOps Engineer" OR "Cloud Engineer" OR "Salesforce Developer" OR "Business Analyst" OR "IT Project Manager")',
+    query: 'site:greenhouse.io OR site:lever.co ("United States" OR "Remote US" OR "New York" OR Austin OR Chicago) ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "IT Project Manager")',
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring IT roles in the USA (cloud, CRM, BA / PM)',
@@ -179,7 +191,7 @@ const SEARCHES = [
     recentDays: 7,
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "Data Engineer" OR "QA Engineer" OR "Salesforce Developer")',
+    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "Data Engineer" OR "QA Engineer")',
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring IT contractors',
@@ -237,7 +249,7 @@ const SEARCHES = [
     intent: 'Open RFP for software development',
   },
   {
-    query: '"request for proposals" OR RFP OR RFI "legacy system" OR modernization OR "system replacement" OR mainframe 2026 proposals due -awarded',
+    query: '"request for proposals" OR RFP OR RFI "legacy system" OR modernization OR "system replacement" OR mainframe OR "Oracle Forms" OR VB6 2026 proposals due -awarded',
     lob: 'Legacy Modernization',
     service: 'Legacy Modernization',
     intent: 'Open RFP for legacy modernization',
@@ -438,7 +450,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // CRM implementation
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "any recommendations for") (CRM OR Salesforce OR HubSpot) (implementation OR integration OR partner OR consultant)' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "any recommendations for") (CRM OR HubSpot) (implementation OR integration OR partner OR consultant)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for a CRM implementation partner',
   },
@@ -561,7 +573,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Legacy modernization
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for a partner" OR "looking for recommendations" OR "need help") ("legacy system" OR "modernize our" OR mainframe OR "replace our system" OR "outdated system")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for a partner" OR "looking for recommendations" OR "need help") ("legacy system" OR "modernize our" OR mainframe OR "replace our system" OR "outdated system" OR "Oracle Forms" OR VB6)' + LINKEDIN_EXCLUDE,
     lob: 'Legacy Modernization',
     intent: 'Asked on LinkedIn for a modernization partner',
   },
@@ -596,7 +608,7 @@ const SEARCHES = [
   },
   {
     kind: 'news',
-    query: `${OPEN_CALL_TERMS} (modernization OR "legacy system" OR mainframe OR "core banking" OR "system replacement")`,
+    query: `${OPEN_CALL_TERMS} (modernization OR "legacy system" OR mainframe OR "core banking" OR "system replacement" OR "Oracle Forms" OR VB6)`,
     lob: 'Legacy Modernization',
     intent: 'Open RFP / tender for modernization',
   },
@@ -2201,7 +2213,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // Job posts: the full job title and, for a team, the open IT roles
       // ("Hiring QA Automation Engineer · 9 open IT roles"), never the search's wording.
       if (netsuiteHire) intentSignal = netsuiteIntent(result.title || '', companyName, itOpen?.netsuiteRoles || 1);
-      else if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null });
+      else if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [] });
       // Every other job posting is only an IT Staffing / Extended Team lead (2026-12-03).
       if (isJobBoard(domain) && !HIRING_LOBS.has(lob) && !netsuiteHire) {
         console.log(`   ⏭️  Skipped: ${companyName} (job posting filed as ${lob}: hiring, not a requirement)`);
@@ -2343,6 +2355,23 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ⏭️  Skipped: ${companyName} (role asks for CAD / CAM experience: not an Amzur skill)`);
             return;
           }
+          // A role asking for Salesforce: Amzur doesn't do Salesforce (user,
+          // 2026-12-07). Judged on the title and the posting's requirements,
+          // not the company blurb ("customers include Salesforce").
+          if (salesforceRole(`${result.title || ''} ${(requirement?.sections || []).flatMap((s) => s.bullets || []).join(' ')} ${(requirement?.stack || []).join(' ')}`)) {
+            console.log(`   ⏭️  Skipped: ${companyName} (role asks for Salesforce: not an Amzur service)`);
+            return;
+          }
+          // VB6 / Oracle Forms search: the posting itself must name the technology;
+          // the intent says which, so the lead page pitches the matching service.
+          if (search.requireLegacyTech) {
+            const tech = legacyTechOf(`${result.title || ''} ${jobText}`);
+            if (!tech) {
+              console.log(`   ⏭️  Skipped: ${companyName} (the posting doesn't name VB6 or Oracle Forms)`);
+              return;
+            }
+            intentSignal = `${intentSignal} · runs ${tech}`;
+          }
         }
         // NetSuite hiring signal: role, service, existing user or adopting, skills,
         // NetSuite roles open. After the job page is read and every check passed
@@ -2363,7 +2392,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           const regional = search.regionLobs[region];
           if (regional && regional !== lob) {
             lob = regional;
-            if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null });
+            if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [] });
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
         }
@@ -2693,7 +2722,7 @@ export async function searchCatalog() {
       schedule: kind === 'linkedin' && !search.dailyOnly ? `Every ${parseInt(process.env.LINKEDIN_REFRESH_HOURS || '2', 10) || 2} hours` : 'Daily',
       provider: kind === 'news' ? 'Google News' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
-      filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
+      filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireLegacyTech', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
     };
   });
 }
