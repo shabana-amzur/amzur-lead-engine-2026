@@ -39,6 +39,7 @@ const { readLinkedInPost } = require('./linkedinPost');
 const { cleanWorkLocation } = require('./workLocation');
 const { ashbyPosting } = require('./jobBoard');
 const { boardWorkLocation } = require('./boardWorkLocation');
+const { checkIcp } = require('./icp');
 
 // 2: the buyer check names what the organisation sells first (v1 passed SaaS
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
@@ -364,12 +365,27 @@ function currentEligibility(lead, now = Date.now()) {
   return { ...stored, checks, verdict: verdictOf(checks) };
 }
 
+/**
+ * The company's size decides first (user, 2026-12-07: "until a company meets
+ * our requirement it's a waste of time"): no model call for a company outside
+ * the ICP, nor for one whose size Apollo hasn't looked up yet
+ * (lib/autoEnrichCompanies.js runs first in each scan).
+ */
+function waitsForSize(lead) {
+  const s = lead.signals || {};
+  const size = checkIcp(lead).checks.size.status;
+  if (size !== 'unknown') return false;
+  const website = s.company?.website || s.apollo?.company?.website;
+  return !!website && !s.apollo?.company && !s.apolloAuto;
+}
+
 /** Leads the agent looks at: everything the team can see, except website enquiries. */
 function needsCheck(lead, { force = false } = {}) {
   const s = lead.signals || {};
   if (s.leadType === 'inbound_form') return false;
   if (s.workflow?.status === 'not_relevant') return false;
   if (!inCurrentWindow(lead) || !inTargetRegion(lead) || !stillOpen(lead)) return false;
+  if (checkIcp(lead).status === 'outside' || waitsForSize(lead)) return false;
   return force || !s.eligibility || (s.eligibility.version || 0) < VERSION;
 }
 

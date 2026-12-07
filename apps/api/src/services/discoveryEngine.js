@@ -21,6 +21,7 @@ import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
 import { sendScanAlert } from '../lib/alerts';
 import { validatePendingLeads } from '../lib/eligibilityAgent';
+import { enrichNewLeads } from '../lib/autoEnrichCompanies';
 import { techCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
@@ -2544,6 +2545,16 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.error('Enriching older leads failed:', error.message);
           return 0;
         });
+
+  // Apollo company lookups (lib/autoEnrichCompanies.js): size, revenue,
+  // industry and team sizes for leads the dashboard shows, up to 100 credits a
+  // week (user, 2026-12-07). Before the eligibility check and the alert, so both
+  // see the company's size. A failure never fails the scan.
+  const enriched = await enrichNewLeads(prisma, { until: scanRun.startedAt.getTime() + 200000, log: () => {} }).catch((error) => {
+    console.error('Apollo company lookups failed:', error.message);
+    return { looked: 0, found: 0, creditsLeft: 0 };
+  });
+  console.log(`🏢 Apollo: ${enriched.found} companies found of ${enriched.looked} looked up, ${enriched.creditsLeft} credits left this week${enriched.skipped ? ` (${enriched.skipped})` : ''}`);
 
   // Eligibility agent (lib/eligibilityAgent.js): reads each lead the team can
   // see that has no verdict yet and decides whether Amzur can apply / reach out.
