@@ -177,6 +177,8 @@ function WorkLocation({ workLocation, dedicatedTeam }: { workLocation: any; dedi
         {wording.length > 0 && <span className="text-gray-600"> · the source says: {wording.map((word) => WORDING_LABELS[word] || word).join(', ')}</span>}
       </p>
       {workLocation.quote && <blockquote className="mt-0.5 text-xs text-gray-500 italic break-words">“{workLocation.quote}”</blockquote>}
+      {/* Read by rule from the job board's own fields (no AI), e.g. "Ashby posting". */}
+      {workLocation.by && <p className="mt-0.5 text-[11px] text-gray-400">From the {workLocation.by}</p>}
       {dedicatedTeam && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-medium text-gray-700">Delivery:</span>

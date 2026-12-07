@@ -38,6 +38,7 @@ const { regionAllows, isOutsideRegion } = require('./geography');
 const { readLinkedInPost } = require('./linkedinPost');
 const { cleanWorkLocation } = require('./workLocation');
 const { ashbyPosting } = require('./jobBoard');
+const { boardWorkLocation } = require('./boardWorkLocation');
 
 // 2: the buyer check names what the organisation sells first (v1 passed SaaS
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
@@ -312,7 +313,7 @@ function cleanCheck(raw) {
  * signals.eligibility, or null when the model can't be reached (the lead is
  * tried again next time).
  */
-async function checkEligibility(lead, { now = Date.now(), readPage = readSource, ask = askModel } = {}) {
+async function checkEligibility(lead, { now = Date.now(), readPage = readSource, ask = askModel, readBoard = boardWorkLocation } = {}) {
   const s = lead.signals || {};
   const today = new Date(now).toISOString().slice(0, 10);
   const rules = ruleFindings(lead, now);
@@ -333,7 +334,9 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
   }
   const verdict = verdictOf(checks);
   // Kept only where its quote is in what the model read.
-  const workLocation = cleanWorkLocation(answer.workLocation, `${source ? source.text : ''}\n${storedText(lead)}`, { region: s.geography });
+  let workLocation = cleanWorkLocation(answer.workLocation, `${source ? source.text : ''}\n${storedText(lead)}`, { region: s.geography });
+  // Not stated: the job board's own fields may say it (lib/boardWorkLocation.js).
+  if (workLocation.mode === 'not_stated') workLocation = (await readBoard(s.tavilyUrl, { region: s.geography })) || workLocation;
   return {
     version: VERSION,
     verdict,

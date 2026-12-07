@@ -96,4 +96,4 @@ function deliveryOptions({ mode, place = null, wording = [], region = null }) {
   return { options: [], basis: 'Undetermined – further qualification required: the source doesn’t say where the work happens.' };
 }
 
-module.exports = { cleanWorkLocation, deliveryOptions, MODES, MODE_LABELS, WORDING };
+module.exports = { cleanWorkLocation, deliveryOptions, MODES, MODE_LABELS, WORDING, ANYWHERE, ANYWHERE_SENTENCE };
