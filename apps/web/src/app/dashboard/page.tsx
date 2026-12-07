@@ -1348,12 +1348,12 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className="w-full min-w-[1220px] table-fixed">
+                <table className="w-full min-w-[1180px] table-fixed">
                   <colgroup>
                     <col style={{ width: '80px' }} />
                     <col />
                     {verifiedView && <col style={{ width: '200px' }} />}
-                    <col style={{ width: '192px' }} />
+                    <col style={{ width: '150px' }} />
                     <col style={{ width: '148px' }} />
                     <col style={{ width: '120px' }} />
                     <col style={{ width: '200px' }} />
@@ -1372,7 +1372,7 @@ export default function DashboardPage() {
                           Follow-up
                         </th>
                       )}
-                      {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '148px')}
+                      {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '118px')}
                       {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '120px')}
                       {headerFilter('delivery', 'Delivery', DELIVERY_OPTIONS, '104px')}
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Intent Signal</th>
