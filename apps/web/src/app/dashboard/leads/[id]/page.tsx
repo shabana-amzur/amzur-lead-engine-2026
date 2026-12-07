@@ -194,12 +194,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const context: string = signals.searchContext || '';
   // Google News links (news.google.com/rss/articles/...) are redirects that
   // often end in a 404 in the browser (Montauk Renewables, 2026-12-07): open
-  // a search for the exact headline and publisher instead, which finds the
-  // publisher's own article.
-  const googleNewsLink = /^https?:\/\/news\.google\.com\//i.test(signals.tavilyUrl || '');
+  // the publisher's own article, looked up after the scan (signals.articleUrl,
+  // api lib/newsArticle.js); until then, or when none was found, a search for
+  // the exact headline and publisher.
+  const googleNewsLink = /^https?:\/\/news\.google\.com\//i.test(signals.tavilyUrl || '') && !signals.articleUrl;
   const newsPublisher = (String(lead.source || '').match(/\(([^()]+)\)\s*$/) || [])[1];
-  const sourceUrl: string | undefined =
-    googleNewsLink && signals.sourceTitle
+  const sourceUrl: string | undefined = signals.articleUrl
+    ? signals.articleUrl
+    : googleNewsLink && signals.sourceTitle
       ? `https://www.google.com/search?q=${encodeURIComponent(`"${signals.sourceTitle}"${newsPublisher && newsPublisher !== 'Google News' ? ` ${newsPublisher}` : ''}`)}`
       : signals.tavilyUrl;
   const source = leadSource(lead);

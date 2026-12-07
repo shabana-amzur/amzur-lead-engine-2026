@@ -331,7 +331,10 @@ async function searchWeb(query, options = {}) {
   const errors = [];
   // options.prefer: try that provider first (e.g. 'serper' for LinkedIn, since
   // Google honours quotes, OR and -exclusions; Tavily treats them loosely).
-  const ordered = options.prefer
+  // options.only: that provider and no other (no fallback onto paid ones).
+  const ordered = options.only
+    ? PROVIDERS.filter((p) => p.name === options.only)
+    : options.prefer
     ? [...PROVIDERS.filter((p) => p.name === options.prefer), ...PROVIDERS.filter((p) => p.name !== options.prefer)]
     : PROVIDERS;
   for (const provider of ordered) {

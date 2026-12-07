@@ -22,6 +22,7 @@ import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../l
 import { sendScanAlert } from '../lib/alerts';
 import { validatePendingLeads } from '../lib/eligibilityAgent';
 import { enrichNewLeads } from '../lib/autoEnrichCompanies';
+import { resolveNewsLinks } from '../lib/newsArticle';
 import { techCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
@@ -918,6 +919,12 @@ async function companyFromJobBoardLink(url) {
  */
 function extractCompanyName(result) {
   const domain = extractDomain(result.url);
+  // RFP listing sites (Starbridge): "<RFP title> - Request for Proposals -
+  // <Agency> Bid & RFP - Due Jan 15, 2027 | Starbridge". The buyer is the
+  // agency, not the start of the title (Harlem Unit School District 122 was
+  // saved as "ERP Software & Implementation -", 2026-12-07).
+  const listed = String(result.title || '').match(/(?:^|[-–|]\s*)([^-–|]+?)\s+Bid\s*(?:&|and)\s*RFP\b/i);
+  if (listed) return listed[1].trim();
   
   // For job boards, extract company name from title
   if (domain?.includes('greenhouse.io') || domain?.includes('lever.co') || domain?.includes('jobs.')) {
@@ -2583,6 +2590,14 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     return { looked: 0, found: 0, creditsLeft: 0 };
   });
   console.log(`🏢 Apollo: ${enriched.found} companies found of ${enriched.looked} looked up, ${enriched.creditsLeft} credits left this week${enriched.skipped ? ` (${enriched.skipped})` : ''}`);
+
+  // Google News leads: the publisher's own article for "View original" (lib/newsArticle.js),
+  // one free Brave search per lead, once. A failure never fails the scan.
+  const articles = await resolveNewsLinks(prisma, { limit: 10, until: scanRun.startedAt.getTime() + 215000, log: () => {} }).catch((error) => {
+    console.error('Article lookups failed:', error.message);
+    return { checked: 0, found: 0 };
+  });
+  if (articles.checked) console.log(`📰 Articles: ${articles.found} found of ${articles.checked} Google News leads`);
 
   // Eligibility agent (lib/eligibilityAgent.js): reads each lead the team can
   // see that has no verdict yet and decides whether Amzur can apply / reach out.

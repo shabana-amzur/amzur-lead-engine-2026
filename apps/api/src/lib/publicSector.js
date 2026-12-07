@@ -16,7 +16,8 @@ const PUBLIC_EXTRA = /\b(airports?|railways?|pension fund|(public |state |munici
 // A tender / RFP headline about a government buyer ("UP AI Stack Tender Plans
 // One AI Platform for All Departments", "Call tenders for ..., Tummala tells officials").
 const PROCUREMENT = /\b(tenders?|rfps?|rfqs?|rfis?|bids?|procurement)\b/i;
-const GOVERNMENT_TEXT = /\b(government|govt|ministry|minister|officials|departments|state[- ]run|municipal|public sector|county|council)\b/i;
+// Schools, towns and villages too: "... Request for Proposals - Harlem Unit School District 122 Bid & RFP" (2026-12-07).
+const GOVERNMENT_TEXT = /\b(government|govt|ministry|minister|officials|departments|state[- ]run|municipal|public sector|county|council|school district|unit school|unified school|school board|public schools?|city of|village of|town of|township)\b/i;
 // LinkedIn industries of public bodies.
 const GOVERNMENT_INDUSTRY = /\b(government administration|government relations|public policy|public safety|armed forces|law enforcement|legislative offices|executive offices|international affairs|military)\b/i;
 

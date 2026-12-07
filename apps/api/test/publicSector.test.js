@@ -45,3 +45,11 @@ test('public pension / retirement systems are public bodies (Pennsylvania SERS, 
     assert.equal(publicSectorReason({ name }), null, name);
   }
 });
+
+test('an RFP for a school district is a public buyer, even when the name was misread (Harlem, 2026-12-07)', () => {
+  const { publicSectorReason } = require('../src/lib/publicSector');
+  assert.equal(
+    publicSectorReason({ name: 'ERP Software & Implementation -', title: 'ERP Software & Implementation - Request for Proposals - Harlem Unit School District 122 Bid & RFP - Due Jan 15, 2027 | Starbridge' }),
+    'government tender'
+  );
+});
