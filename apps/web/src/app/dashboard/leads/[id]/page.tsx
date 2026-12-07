@@ -192,7 +192,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const lead = data.lead;
   const signals = lead.signals || {};
   const context: string = signals.searchContext || '';
-  const sourceUrl: string | undefined = signals.tavilyUrl;
+  // Google News links (news.google.com/rss/articles/...) are redirects that
+  // often end in a 404 in the browser (Montauk Renewables, 2026-12-07): open
+  // a search for the exact headline and publisher instead, which finds the
+  // publisher's own article.
+  const googleNewsLink = /^https?:\/\/news\.google\.com\//i.test(signals.tavilyUrl || '');
+  const newsPublisher = (String(lead.source || '').match(/\(([^()]+)\)\s*$/) || [])[1];
+  const sourceUrl: string | undefined =
+    googleNewsLink && signals.sourceTitle
+      ? `https://www.google.com/search?q=${encodeURIComponent(`"${signals.sourceTitle}"${newsPublisher && newsPublisher !== 'Google News' ? ` ${newsPublisher}` : ''}`)}`
+      : signals.tavilyUrl;
   const source = leadSource(lead);
   const company: string = lead.companyName;
   const fromLinkedIn = isLinkedInLead(lead);
@@ -363,7 +372,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           <div className="flex flex-wrap gap-2 mt-4">
             {sourceUrl && (
               <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className={actionLink}>
-                <Icon name="tender" className="w-3.5 h-3.5" /> View original {source.type.toLowerCase()}
+                <Icon name="tender" className="w-3.5 h-3.5" /> {googleNewsLink && signals.sourceTitle ? 'Find' : 'View'} original {source.type.toLowerCase()}
               </a>
             )}
             {fromLinkedIn ? (
