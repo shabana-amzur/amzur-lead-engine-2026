@@ -7,6 +7,7 @@ import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustr
 import { isLinkedInLead, leadSource } from '@/lib/sources';
 import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
 import { REGION_OPTIONS, leadRegion, regionLabel, shortLocation } from '@/lib/regions';
+import { DELIVERY_OPTIONS, DELIVERY_STYLES, WORK_LOCATION_OPTIONS, leadDelivery, leadDeliveryBasis, leadWorkLocation } from '@/lib/workLocation';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import { EligibilityBadge } from '@/components/EligibilityPanel';
@@ -32,8 +33,8 @@ function readSavedView(): SavedView | null {
 }
 
 // dateFrom / dateTo: the date a lead was found ("Discovered"), as YYYY-MM-DD in local time; 'all' = open.
-type Filters = { quick: string; icp: string; region: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
-const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
+type Filters = { quick: string; icp: string; region: string; workLocation: string; delivery: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
+const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', workLocation: 'all', delivery: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
 
 // The number cards: which leads each one counts (and lists when clicked).
 const DAY_MS = 86400000;
@@ -80,6 +81,8 @@ function matchesFilters(lead: any, filters: Filters) {
       (filters.quick === 'latest-scan' && lead.isNew)) &&
     anyOf(filters.icp, icpStatus(lead)) &&
     anyOf(filters.region, leadRegion(lead)) &&
+    anyOf(filters.workLocation, leadWorkLocation(lead)) &&
+    (filters.delivery === 'all' || leadDelivery(lead).some((option) => picked(filters.delivery).includes(option))) &&
     anyOf(filters.source, sourceType(lead)) &&
     anyOf(filters.signal, signalType(lead)) &&
     anyOf(filters.status, vendorStatus(lead)) &&
@@ -686,7 +689,7 @@ export default function DashboardPage() {
 
   // Column-heading filters (Industry, LOB, Source): the same filters as the
   // filter bar above, one value at a time; options show how many leads each has.
-  const headerFilter = (key: 'industry' | 'service' | 'source', label: string, options: { value: string; label: string }[], width: string) => {
+  const headerFilter = (key: 'industry' | 'service' | 'source' | 'delivery', label: string, options: { value: string; label: string }[], width: string) => {
     const chosen = picked(filters[key]);
     const value = chosen.length === 0 ? 'all' : chosen.length === 1 ? chosen[0] : '__several';
     const shown = options.map((option) => ({ ...option, count: countWith(key, option.value) })).filter((option) => option.count > 0 || chosen.includes(option.value));
@@ -701,7 +704,7 @@ export default function DashboardPage() {
             value === 'all' ? 'border-transparent bg-transparent text-gray-500 hover:border-gray-200' : 'border-[#2f0a4d] bg-purple-50 text-[#2f0a4d]'
           }`}
         >
-          <option value="all">{value === 'all' ? label : `All ${label === 'LOB' ? 'LOBs' : label === 'Industry' ? 'industries' : 'sources'}`}</option>
+          <option value="all">{value === 'all' ? label : `All ${label === 'LOB' ? 'LOBs' : label === 'Industry' ? 'industries' : label === 'Delivery' ? 'delivery' : 'sources'}`}</option>
           {chosen.length > 1 && <option value="__several">{label}: {chosen.length} picked</option>}
           {shown.map((option) => (
             <option key={option.value} value={option.value}>
@@ -1094,6 +1097,12 @@ export default function DashboardPage() {
             const filterDefs: { key: keyof Filters; label: string; hint?: string; options: { value: string; label: string; count: number }[] }[] = [
               { key: 'icp', label: 'ICP', options: ICP_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('icp', value) })) },
               { key: 'region', label: 'Region', options: REGION_OPTIONS.map(({ value }) => ({ value, label: regionLabel(value), count: countWith('region', value) })) },
+              {
+                key: 'workLocation',
+                label: 'Work location',
+                hint: 'Where the source says the work happens (AI check)',
+                options: WORK_LOCATION_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('workLocation', value) })),
+              },
               { key: 'source', label: 'Source', options: SOURCE_TYPES.map((type) => ({ value: type, label: type, count: countWith('source', type) })) },
               { key: 'signal', label: 'Signal', options: SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: countWith('signal', value) })) },
               { key: 'status', label: 'Status', options: VENDOR_STATUS_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('status', value) })) },
@@ -1391,6 +1400,7 @@ export default function DashboardPage() {
                     {verifiedView && <col style={{ width: '200px' }} />}
                     <col style={{ width: '192px' }} />
                     <col style={{ width: '148px' }} />
+                    <col style={{ width: '120px' }} />
                     <col />
                     <col style={{ width: '64px' }} />
                     <col style={{ width: '120px' }} />
@@ -1412,6 +1422,7 @@ export default function DashboardPage() {
                       )}
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '148px')}
                       {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '120px')}
+                      {headerFilter('delivery', 'Delivery', DELIVERY_OPTIONS, '104px')}
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Intent Signal</th>
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Score</th>
                       {headerFilter('source', 'Source', SOURCE_TYPES.map((type) => ({ value: type, label: type })), '104px')}
@@ -1493,6 +1504,23 @@ export default function DashboardPage() {
                               also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}
                             </div>
                           )}
+                        </td>
+                        <td className="px-3 py-3 align-middle">
+                          {/* Onshore / Nearshore / Offshore for IT Staffing and dedicated-team leads (lib/workLocation.ts). */}
+                          {(() => {
+                            const delivery = leadDelivery(lead);
+                            if (!delivery.length) return <span className="text-xs text-gray-300">–</span>;
+                            if (delivery[0] === 'unchecked') return <span className="text-[11px] text-gray-400">Not checked yet</span>;
+                            return (
+                              <div className="flex flex-col items-start gap-1" title={leadDeliveryBasis(lead)}>
+                                {delivery.map((option) => (
+                                  <span key={option} className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${DELIVERY_STYLES[option] || DELIVERY_STYLES.Undetermined}`}>
+                                    {option}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="px-3 py-3 align-middle">
                           <span className="inline-flex max-w-full items-start gap-1.5 text-xs text-gray-700 bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200" title={lead.intentSignal || undefined}>

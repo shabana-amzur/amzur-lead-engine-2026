@@ -4,7 +4,10 @@
 // (API lib/eligibilityAgent.js): one finding per check, with a quote from the
 // source. Badge only: the agent never moves a lead to Not relevant; the team
 // decides (2026-12-06). "Check again" re-runs it (Google sign-in).
+// Also where the work happens and, on dedicated-team leads, the delivery
+// options (onshore / nearshore / offshore), with the source's words (2026-12-07).
 import { useState } from 'react';
+import { DELIVERY_LOBS, DELIVERY_STYLES, WORDING_LABELS, workLocationLabel } from '@/lib/workLocation';
 import { leadsAPI } from '@/lib/api';
 import { useMarketingUser } from '@/lib/marketingUser';
 import Icon from '@/components/SidebarIcon';
@@ -100,6 +103,7 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
               <span className="font-medium">Next step:</span> {eligibility.nextStep}
             </p>
           )}
+          {eligibility.workLocation && <WorkLocation workLocation={eligibility.workLocation} dedicatedTeam={DELIVERY_LOBS.has(lead.lob)} />}
           {(() => {
             const keys = Object.keys(CHECK_LABELS).filter((key) => eligibility.checks?.[key]);
             const passed = keys.filter((key) => eligibility.checks[key].status === 'pass');
@@ -154,5 +158,40 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
       )}
       {message && <p className="mt-2 text-xs text-red-600">{message}</p>}
     </section>
+  );
+}
+
+/** Where the work happens, the source's own delivery words, and (dedicated teams) the delivery options. */
+function WorkLocation({ workLocation, dedicatedTeam }: { workLocation: any; dedicatedTeam: boolean }) {
+  const stated = workLocation.mode && workLocation.mode !== 'not_stated';
+  const wording: string[] = workLocation.wording || [];
+  const options: string[] = workLocation.delivery?.options || [];
+  return (
+    <div className="mt-3 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+      <p>
+        <span className="font-medium text-gray-900">Where the work happens</span>
+        <span className="text-gray-600">
+          {' '}
+          · {stated ? `${workLocationLabel(workLocation.mode)}${workLocation.place ? ` (${workLocation.place})` : ''}` : 'Not stated in the source'}
+        </span>
+        {wording.length > 0 && <span className="text-gray-600"> · the source says: {wording.map((word) => WORDING_LABELS[word] || word).join(', ')}</span>}
+      </p>
+      {workLocation.quote && <blockquote className="mt-0.5 text-xs text-gray-500 italic break-words">“{workLocation.quote}”</blockquote>}
+      {dedicatedTeam && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-medium text-gray-700">Delivery:</span>
+          {options.length > 0 ? (
+            options.map((option) => (
+              <span key={option} className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${DELIVERY_STYLES[option] || DELIVERY_STYLES.Undetermined}`}>
+                {option}
+              </span>
+            ))
+          ) : (
+            <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${DELIVERY_STYLES.Undetermined}`}>Undetermined – Further Qualification Required</span>
+          )}
+          {options.length > 0 && workLocation.delivery?.basis && <span className="text-xs text-gray-500">{workLocation.delivery.basis}</span>}
+        </div>
+      )}
+    </div>
   );
 }

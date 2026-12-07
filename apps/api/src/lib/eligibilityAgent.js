@@ -18,6 +18,11 @@
 //                 meetings, bonding, minimum experience
 //   contact       a way to respond or reach out
 //
+// It also reports where the work happens (lib/workLocation.js): on site,
+// hybrid, remote in one country or from anywhere, and any explicit onshore /
+// nearshore / offshore / outsourcing wording, with a quote, and from that the
+// delivery options for a dedicated team (2026-12-07).
+//
 // Verdict: not_eligible when any check fails; needs_review when a check can't
 // be told from the source (contact excepted); else eligible. Badge only: the
 // agent never moves a lead to Not relevant (user's decision, 2026-12-06).
@@ -31,6 +36,7 @@ const { leadProviderJobReason } = require('./providerHiring');
 const { inTargetRegion, inCurrentWindow, stillOpen } = require('./leadVisibility');
 const { regionAllows, isOutsideRegion } = require('./geography');
 const { readLinkedInPost } = require('./linkedinPost');
+const { cleanWorkLocation } = require('./workLocation');
 
 // 2: the buyer check names what the organisation sells first (v1 passed SaaS
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
@@ -49,7 +55,9 @@ const { readLinkedInPost } = require('./linkedinPost');
 // can consider SaaS companies"); IT services firms and big-tech units are not.
 // 6 (kept): it_services narrowed to firms doing IT work / supplying IT staff for clients;
 // product platforms for engineering / HR teams are software companies (Karat, 2026-12-06).
-const VERSION = 6;
+// 7: also reports the work-location requirement (lib/workLocation.js), so every
+// lead is read once more for it (2026-12-07).
+const VERSION = 7;
 const TECH_BUYER_KINDS = new Set(['it_services', 'big_tech']);
 const MODEL = process.env.OPENAI_ELIGIBILITY_MODEL || 'gpt-4o';
 const CHECKS = ['opportunity', 'timing', 'buyer', 'service', 'requirements', 'contact'];
@@ -106,7 +114,14 @@ Also give "summary": one or two sentences saying whether Amzur can apply / reach
 
 Also give "buyerKind". Decide it by asking what the company mainly sells to its customers: mainly software, a digital platform or app, data / analytics, or AI → "software_company"; mainly physical products (manufactured goods, equipment, medical devices, vehicles, energy) or a non-software service (insurance, healthcare, finance, retail, travel, research, advisory) → "other_business", even when the company describes itself as AI-enabled or tech-led. Exactly one of: "software_company", "it_services" (a firm whose business is doing IT / software work or supplying IT staff for its clients: IT consultancies, dev shops, digital agencies, staffing and recruitment firms; a company that sells its own software product or platform is "software_company" even when its customers are engineering, IT or HR teams, e.g. a hiring, interviewing or developer-tools platform. Judge by what clients pay for: IT work delivered or IT people placed with them → "it_services"; software, a platform, or assessments / interviews run on the company's own platform → "software_company", whatever "partner" or "workforce" wording it uses), "big_tech" (part of Google / Alphabet, Microsoft, Amazon, Meta, Apple ...), "public_sector", "non_profit", "other_business" (any other company), "individual" (a person whose organisation isn't named), "unknown".
 
-Return only JSON: {"buyerKind": "...", "checks": {"opportunity": {"status": "...", "finding": "...", "quote": "..."}, "timing": {...}, "buyer": {...}, "service": {...}, "requirements": {...}, "contact": {...}}, "summary": "...", "nextStep": "..."}`;
+Also give "workLocation": where the person or team must work, from the SOURCE TEXT only.
+- mode: exactly one of "on_site" (must work at a stated office / site), "hybrid" (part of the week in an office), "remote_in_country" (remote, but only from a stated country or region, e.g. "Remote - US", "must reside in the United States"), "remote_anywhere" (remote with no country limit: "work from anywhere", "remote - worldwide"), "not_stated".
+- place: the city / state / country the person must be in, as the source gives it, or null.
+- wording: the delivery words the source itself uses, any of "onshore", "nearshore", "offshore", "outsourcing", "staff_augmentation", "dedicated_team", "time_zone_overlap" (asks for working hours that overlap theirs, or a time zone such as "EST hours"); [] when none.
+- quote: a short verbatim quote from the SOURCE TEXT that shows the mode or wording, or null.
+"Remote" alone, with no country, is "not_stated" unless the source says anywhere / worldwide. A location in the job header ("Location: Austin, TX") with no remote option is "on_site". The company's headquarters alone is "not_stated". Never guess: when the source doesn't say, use "not_stated", [] and null.
+
+Return only JSON: {"buyerKind": "...", "checks": {"opportunity": {"status": "...", "finding": "...", "quote": "..."}, "timing": {...}, "buyer": {...}, "service": {...}, "requirements": {...}, "contact": {...}}, "summary": "...", "nextStep": "...", "workLocation": {"mode": "...", "place": "...", "wording": [], "quote": "..."}}`;
 
 // ---- reading the source ----
 
@@ -299,11 +314,14 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
     checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'non_profit' ? 'A non-profit' : 'A public body outside Texas'} is not an Amzur buyer.`.trim() };
   }
   const verdict = verdictOf(checks);
+  // Kept only where its quote is in what the model read.
+  const workLocation = cleanWorkLocation(answer.workLocation, `${source ? source.text : ''}\n${storedText(lead)}`, { region: s.geography });
   return {
     version: VERSION,
     verdict,
     buyerKind,
     checks,
+    workLocation,
     summary: String(answer.summary || '').slice(0, 600),
     nextStep: verdict === 'not_eligible' ? null : answer.nextStep ? String(answer.nextStep).slice(0, 300) : null,
     sourceRead: source ? source.from : null,
