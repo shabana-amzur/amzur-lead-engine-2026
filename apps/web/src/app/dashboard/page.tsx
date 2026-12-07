@@ -1348,7 +1348,7 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className="w-full min-w-[1260px] table-fixed">
+                <table className="w-full min-w-[1220px] table-fixed">
                   <colgroup>
                     <col style={{ width: '80px' }} />
                     <col />
@@ -1356,7 +1356,7 @@ export default function DashboardPage() {
                     <col style={{ width: '192px' }} />
                     <col style={{ width: '148px' }} />
                     <col style={{ width: '120px' }} />
-                    <col style={{ width: '240px' }} />
+                    <col style={{ width: '200px' }} />
                     <col style={{ width: '100px' }} />
                     <col style={{ width: '120px' }} />
                     <col style={{ width: '92px' }} />
