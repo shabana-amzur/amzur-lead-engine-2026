@@ -11,7 +11,7 @@
 // CommonJS so scripts and tests can use it.
 const axios = require('axios');
 const { ashbyPosting } = require('./jobBoard');
-const { deliveryOptions, ANYWHERE_SENTENCE } = require('./workLocation');
+const { deliveryOptions, travelQuote, ANYWHERE_SENTENCE } = require('./workLocation');
 
 const TIMEOUT_MS = 8000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)' };
@@ -24,7 +24,15 @@ const decode = (html) =>
     .replace(/&#39;|&rsquo;/g, '’')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&');
-const plain = (html) => decode(decode(html)).replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+// Block ends become line breaks, so a quote stops at the end of its line or bullet.
+const plain = (html) =>
+  decode(decode(html))
+    .replace(/<br\s*\/?>|<\/(p|div|li|h\d|ul|ol|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z]+;/gi, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim();
 
 /**
  * The posting's location fields and text, from the board's public API.
@@ -101,7 +109,8 @@ function workLocationFromFields(fields, { region } = {}) {
   const location = fields.location || '';
   const text = fields.text || '';
   const workplace = String(fields.workplace || '').toLowerCase().replace(/[^a-z]/g, '');
-  const result = (mode, place, quote) => ({ mode, place: place || null, wording: [], quote: quote.slice(0, 300), by: `${fields.board} posting`, delivery: deliveryOptions({ mode, place, region }) });
+  const travel = travelQuote(text);
+  const result = (mode, place, quote) => ({ mode, place: place || null, wording: [], quote: quote.slice(0, 300), travel, by: `${fields.board} posting`, delivery: deliveryOptions({ mode, place, region, travel }) });
   const several = SEVERAL.test(location);
 
   // The board's own workplace field (Ashby, Lever).

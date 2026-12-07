@@ -2,7 +2,7 @@
 // only where the source backs it; the delivery options follow by rule.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cleanWorkLocation, deliveryOptions } = require('../src/lib/workLocation');
+const { cleanWorkLocation, deliveryOptions, travelQuote } = require('../src/lib/workLocation');
 const { checkEligibility } = require('../src/lib/eligibilityAgent');
 
 const SOURCE = 'Forward Deployed Engineer. Location: Remote - US. You must reside in the United States. We work East Coast hours.';
@@ -41,8 +41,8 @@ test('delivery options follow the work location (amzur.com/engagement-models: on
   assert.deepEqual(deliveryOptions({ mode: 'on_site', place: 'Austin, TX' }).options, ['Onshore']);
   assert.deepEqual(deliveryOptions({ mode: 'hybrid' }).options, ['Onshore']);
   assert.deepEqual(deliveryOptions({ mode: 'remote_in_country', place: 'USA' }).options, ['Onshore']);
-  assert.deepEqual(deliveryOptions({ mode: 'remote_anywhere' }).options, ['Onshore', 'Nearshore', 'Offshore']);
-  assert.deepEqual(deliveryOptions({ mode: 'remote_anywhere', wording: ['time_zone_overlap'] }).options, ['Nearshore', 'Offshore']);
+  assert.deepEqual(deliveryOptions({ mode: 'remote_anywhere' }).options, ['Offshore']);
+  assert.deepEqual(deliveryOptions({ mode: 'remote_anywhere', wording: ['time_zone_overlap'] }).options, ['Offshore']);
   // The source's own words win.
   assert.deepEqual(deliveryOptions({ mode: 'on_site', wording: ['offshore'] }).options, ['Offshore']);
   assert.deepEqual(deliveryOptions({ mode: 'not_stated', wording: ['nearshore', 'dedicated_team'] }).options, ['Nearshore']);
@@ -73,7 +73,19 @@ test('remote from anywhere quoted from the header uses the source\'s own anywher
   const result = cleanWorkLocation({ mode: 'remote_anywhere', quote: 'Location: Remote', wording: [] }, source, { region: 'Europe' });
   assert.equal(result.mode, 'remote_anywhere');
   assert.match(result.quote, /Fully remote and global/);
-  assert.deepEqual(result.delivery.options, ['Onshore', 'Nearshore', 'Offshore']);
+  assert.deepEqual(result.delivery.options, ['Offshore']);
   // No anywhere sentence: not stated.
   assert.equal(cleanWorkLocation({ mode: 'remote_anywhere', quote: 'Location: Remote' }, 'Location: Remote\nTrusted by customers worldwide.').mode, 'not_stated');
+});
+
+test('offshore delivery notes the posting\'s travel requirement (2026-12-07)', () => {
+  assert.equal(travelQuote('About us. Occasional travel may be required. Nice-to-haves: Python.'), 'Occasional travel may be required');
+  assert.match(travelQuote('This role involves up to 25% travel to client sites.'), /25% travel/);
+  assert.equal(travelQuote('Perks: travel stipend and a home office budget.'), null);
+  assert.equal(travelQuote('We build software for the travel industry.'), null);
+  const offshore = deliveryOptions({ mode: 'remote_anywhere', travel: 'Occasional travel may be required' });
+  assert.deepEqual(offshore.options, ['Offshore']);
+  assert.match(offshore.basis, /mentions travel \(“Occasional travel may be required”\): check the offshore engineer can travel/);
+  // Onshore: no note.
+  assert.doesNotMatch(deliveryOptions({ mode: 'hybrid', place: 'Berlin', travel: 'Occasional travel may be required' }).basis, /travel/);
 });

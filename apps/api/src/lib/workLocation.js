@@ -36,6 +36,17 @@ const ANYWHERE = /\b(anywhere|worldwide|world-wide|global(ly)?|any (country|loca
 // "Fully remote and global", "remote, worldwide".
 const ANYWHERE_SENTENCE = /[^.\n]{0,120}\b(work(ing)? from anywhere|remote\b[^.\n]{0,40}\b(worldwide|global(ly)?|anywhere)|(anywhere|worldwide|global(ly)?)\b[^.\n]{0,40}\bremote)\b[^.\n]{0,120}/i;
 
+// The posting asks for travel: "Occasional travel may be required", "up to
+// 25% travel", "willing to travel", "on-site at customer locations". Benefits
+// ("travel stipend") and the travel industry don't count.
+const TRAVEL = /[^.\n]{0,100}\b(travel(l?ing)?\b[^.\n]{0,40}\b(required|requirement|expected|needed|may be|will be|up to|\d+ ?%)|(up to|approximately|about|around|~)\s*\d+\s*%\s*(of (the|your) time\s*)?travel|willing(ness)? to travel|ability to travel|travel(l?ing)? to (customer|client|partner)s?|on[- ]?site (at|with) (customer|client)s?)\b[^.\n]{0,100}/i;
+
+/** The posting's own words about travel, or null. */
+function travelQuote(text) {
+  const match = String(text || '').match(TRAVEL);
+  return match ? match[0].trim().replace(/\s+/g, ' ').slice(0, 200) : null;
+}
+
 // For comparing a quote with the source: case, punctuation and spacing ignored.
 const normalize = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -65,15 +76,25 @@ function cleanWorkLocation(raw, sourceText, { region } = {}) {
   }
   const place = mode === 'not_stated' || mode === 'remote_anywhere' ? null : typeof raw?.place === 'string' && raw.place.trim() ? raw.place.trim().slice(0, 80) : null;
   const evidence = quoted && (mode !== 'not_stated' || wording.length) ? quote : null;
-  return { mode, place, wording, quote: evidence, delivery: deliveryOptions({ mode, place, wording, region }) };
+  const travel = travelQuote(sourceText);
+  return { mode, place, wording, quote: evidence, travel, delivery: deliveryOptions({ mode, place, wording, region, travel }) };
 }
 
 /**
  * Delivery models a dedicated team could use (amzur.com/engagement-models),
  * with the reason. No options: not stated, confirm on the first call.
+ * When an offshore / nearshore team is suggested and the posting asks for
+ * travel, the reason says so, with the posting's words (user, 2026-12-07).
+ * @param {{ mode: string, place?: string | null, wording?: string[], region?: string | null, travel?: string | null }} lead
  * @returns {{ options: ('Onshore' | 'Nearshore' | 'Offshore')[], basis: string }}
  */
-function deliveryOptions({ mode, place = null, wording = [], region = null }) {
+function deliveryOptions({ travel = null, ...rest }) {
+  const delivery = baseDelivery(rest);
+  if (!travel || !delivery.options.some((option) => option !== 'Onshore')) return delivery;
+  return { ...delivery, basis: `${delivery.basis} The posting mentions travel (“${travel}”): check the ${delivery.options.includes('Offshore') ? 'offshore' : 'nearshore'} engineer can travel to them or their customers.` };
+}
+
+function baseDelivery({ mode, place = null, wording = [], region = null }) {
   const explicit = ['onshore', 'nearshore', 'offshore'].filter((word) => wording.includes(word));
   if (explicit.length) {
     return {
@@ -89,11 +110,12 @@ function deliveryOptions({ mode, place = null, wording = [], region = null }) {
   }
   if (mode === 'remote_in_country') return { options: ['Onshore'], basis: `Remote, but only from ${place || 'their own country'}: onshore.` };
   if (mode === 'remote_anywhere') {
+    // Remote global is offshore (user, 2026-12-07).
     return wording.includes('time_zone_overlap')
-      ? { options: ['Nearshore', 'Offshore'], basis: 'Remote from anywhere, with working hours that overlap theirs: nearshore fits best; offshore with shifted hours.' }
-      : { options: ['Onshore', 'Nearshore', 'Offshore'], basis: 'Remote from anywhere: offshore is possible.' };
+      ? { options: ['Offshore'], basis: 'Remote from anywhere: offshore, with working hours shifted to overlap theirs.' }
+      : { options: ['Offshore'], basis: 'Remote from anywhere: an offshore team can do it.' };
   }
   return { options: [], basis: 'Undetermined – further qualification required: the source doesn’t say where the work happens.' };
 }
 
-module.exports = { cleanWorkLocation, deliveryOptions, MODES, MODE_LABELS, WORDING, ANYWHERE, ANYWHERE_SENTENCE };
+module.exports = { cleanWorkLocation, deliveryOptions, travelQuote, MODES, MODE_LABELS, WORDING, ANYWHERE, ANYWHERE_SENTENCE };

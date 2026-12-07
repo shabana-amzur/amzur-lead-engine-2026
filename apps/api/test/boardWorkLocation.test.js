@@ -20,7 +20,7 @@ test('the board\'s own workplace field settles it (Ashby, Lever)', () => {
 test('remote from anywhere needs the posting to say so (Camunda, 2026-12-07)', () => {
   const camunda = workLocationFromFields(fields({ location: 'Remote', text: 'Fully remote and global, we are growing. Remote & Flexible: Work from anywhere with the setup that suits you.' }));
   assert.equal(camunda.mode, 'remote_anywhere');
-  assert.deepEqual(camunda.delivery.options, ['Onshore', 'Nearshore', 'Offshore']);
+  assert.deepEqual(camunda.delivery.options, ['Offshore']);
   assert.equal(workLocationFromFields(fields({ location: 'Remote', text: 'Trusted by customers worldwide.' })), null);
   assert.equal(workLocationFromFields(fields({ location: 'Remote - Worldwide' })).mode, 'remote_anywhere');
 });

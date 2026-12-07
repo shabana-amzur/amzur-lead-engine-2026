@@ -48,7 +48,7 @@ if (process.env.VERCEL_ENV === 'production') {
   // LinkedIn lead to its author's real name and so create a duplicate.
   // None of these use paid web search: enrich-companies.js (1 search credit
   // per lead) is run by hand only; scans enrich recent leads themselves.
-  for (const script of ['remove-non-buyer-leads.js', 'remove-invalid-linkedin-leads.js', 'dedupe-leads.js', 'remove-vendor-selected-leads.js', 'remove-large-enterprise-leads.js', 'fix-directory-websites.js', 'backfill-industry.js', 'backfill-posted-date.js', 'backfill-geography.js', 'backfill-service-names.js', 'backfill-linkedin-service.js', 'backfill-extended-team.js', 'backfill-open-it-roles.js', 'backfill-job-stack.js', 'backfill-board-work-location.js']) {
+  for (const script of ['remove-non-buyer-leads.js', 'remove-invalid-linkedin-leads.js', 'dedupe-leads.js', 'remove-vendor-selected-leads.js', 'remove-large-enterprise-leads.js', 'fix-directory-websites.js', 'backfill-industry.js', 'backfill-posted-date.js', 'backfill-geography.js', 'backfill-service-names.js', 'backfill-linkedin-service.js', 'backfill-extended-team.js', 'backfill-open-it-roles.js', 'backfill-job-stack.js', 'backfill-board-work-location.js', 'refresh-delivery-options.js']) {
     const cleanup = spawnSync(process.execPath, [path.join(__dirname, script)], {
       cwd: path.join(repositoryRoot, 'apps', 'api'),
       stdio: 'inherit',
