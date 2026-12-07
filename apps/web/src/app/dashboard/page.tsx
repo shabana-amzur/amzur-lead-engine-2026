@@ -33,8 +33,8 @@ function readSavedView(): SavedView | null {
 }
 
 // dateFrom / dateTo: the date a lead was found ("Discovered"), as YYYY-MM-DD in local time; 'all' = open.
-type Filters = { quick: string; icp: string; region: string; delivery: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
-const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', delivery: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
+type Filters = { quick: string; icp: string; region: string; delivery: string; score: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
+const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', delivery: 'all', score: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
 
 // The number cards: which leads each one counts (and lists when clicked).
 const DAY_MS = 86400000;
@@ -52,6 +52,13 @@ const foundYesterday = (lead: any) => {
   return t >= startOfDay(1) && t < startOfDay(0);
 };
 const foundThisWeek = (lead: any) => new Date(lead.discoveredAt).getTime() >= startOfDay(6);
+// Score column filter (2026-12-07): 75 and above (high score), 1–74, and 0.
+const SCORE_OPTIONS = [
+  { value: '75+', label: '75 and above' },
+  { value: 'under-75', label: 'Below 75' },
+  { value: '0', label: '0' },
+];
+const scoreBand = (lead: any) => (lead.leadScore >= 75 ? '75+' : lead.leadScore > 0 ? 'under-75' : '0');
 const isHighIntent = (lead: any) => lead.leadScore >= 75 && vendorStatus(lead) !== 'review';
 // 'latest-scan': the leads the latest scan that found any added (lead.isNew from the API).
 const QUICK_LABELS: Record<string, string> = { 'new-today': 'New today', 'high-intent': 'High intent (75+)', 'latest-scan': 'New from the latest scan' };
@@ -82,6 +89,7 @@ function matchesFilters(lead: any, filters: Filters) {
     anyOf(filters.icp, icpStatus(lead)) &&
     anyOf(filters.region, leadRegion(lead)) &&
     (filters.delivery === 'all' || leadDelivery(lead).some((option) => picked(filters.delivery).includes(option))) &&
+    anyOf(filters.score, scoreBand(lead)) &&
     anyOf(filters.source, sourceType(lead)) &&
     anyOf(filters.signal, signalType(lead)) &&
     anyOf(filters.status, vendorStatus(lead)) &&
@@ -688,7 +696,7 @@ export default function DashboardPage() {
 
   // Column-heading filters (Industry, LOB, Source): the same filters as the
   // filter bar above, one value at a time; options show how many leads each has.
-  const headerFilter = (key: 'industry' | 'service' | 'source' | 'delivery', label: string, options: { value: string; label: string }[], width: string) => {
+  const headerFilter = (key: 'industry' | 'service' | 'source' | 'delivery' | 'score', label: string, options: { value: string; label: string }[], width: string) => {
     const chosen = picked(filters[key]);
     const value = chosen.length === 0 ? 'all' : chosen.length === 1 ? chosen[0] : '__several';
     const shown = options.map((option) => ({ ...option, count: countWith(key, option.value) })).filter((option) => option.count > 0 || chosen.includes(option.value));
@@ -703,7 +711,7 @@ export default function DashboardPage() {
             value === 'all' ? 'border-transparent bg-transparent text-gray-500 hover:border-gray-200' : 'border-[#2f0a4d] bg-purple-50 text-[#2f0a4d]'
           }`}
         >
-          <option value="all">{value === 'all' ? label : `All ${label === 'LOB' ? 'LOBs' : label === 'Industry' ? 'industries' : label === 'Delivery' ? 'delivery' : 'sources'}`}</option>
+          <option value="all">{value === 'all' ? label : `All ${({ LOB: 'LOBs', Industry: 'industries', Delivery: 'delivery', Score: 'scores' } as Record<string, string>)[label] || 'sources'}`}</option>
           {chosen.length > 1 && <option value="__several">{label}: {chosen.length} picked</option>}
           {shown.map((option) => (
             <option key={option.value} value={option.value}>
@@ -1395,7 +1403,7 @@ export default function DashboardPage() {
                     <col style={{ width: '148px' }} />
                     <col style={{ width: '120px' }} />
                     <col />
-                    <col style={{ width: '64px' }} />
+                    <col style={{ width: '100px' }} />
                     <col style={{ width: '120px' }} />
                     <col style={{ width: '92px' }} />
                   </colgroup>
@@ -1417,7 +1425,7 @@ export default function DashboardPage() {
                       {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '120px')}
                       {headerFilter('delivery', 'Delivery', DELIVERY_OPTIONS, '104px')}
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Intent Signal</th>
-                      <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Score</th>
+                      {headerFilter('score', 'Score', SCORE_OPTIONS, '80px')}
                       {headerFilter('source', 'Source', SOURCE_TYPES.map((type) => ({ value: type, label: type })), '104px')}
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Discovered</th>
                     </tr>
