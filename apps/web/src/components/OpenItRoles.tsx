@@ -1,17 +1,17 @@
 'use client';
 
-// Proof behind "N open IT roles": the role titles counted from the company's
-// public careers page (Greenhouse / Lever / Ashby), when they were counted,
-// and a link to the careers page to check them. On hiring leads, the Amzur
-// service to pitch for each role (lib/rolePitch.ts).
+// The company's other open IT roles, shown after the job's own description:
+// the role titles counted from its public careers page (Greenhouse / Lever /
+// Ashby), when they were counted, and a link to check them. On hiring leads,
+// the Amzur service to pitch for each role (lib/rolePitch.ts).
 import { useState } from 'react';
 import { rolePitch, PITCHES_FOR_LOBS } from '@/lib/rolePitch';
-import { lobLabel } from '@/lib/lobs';
 
 type Counted = {
   itRoles: number;
   totalRoles?: number;
-  roles?: { title: string; location?: string | null }[];
+  // url and stack: each posting's link and the technologies it asks for (saved since 2026-12-07).
+  roles?: { title: string; location?: string | null; url?: string | null; stack?: string[] }[];
   boardUrl?: string;
   board?: string;
   checkedAt?: string;
@@ -34,23 +34,27 @@ export default function OpenItRoles({
   region?: string;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const roles = counted.roles || [];
+  const all = counted.roles || [];
+  // Shown after the job's own description: the company's OTHER open IT roles,
+  // so the role this lead is about is left out of the list.
+  const leadIndex = leadRole ? all.findIndex((role) => sameTitle(role.title, leadRole)) : -1;
+  const roles = all.filter((_, index) => index !== leadIndex);
+  const others = Math.max(0, counted.itRoles - (leadIndex >= 0 ? 1 : 0));
   const visible = showAll ? roles : roles.slice(0, SHOWN);
   const pitching = PITCHES_FOR_LOBS.has(lob || '');
-  // The role this lead is about (the posting that found it), marked in the list.
-  const leadIndex = pitching && leadRole ? roles.findIndex((role) => sameTitle(role.title, leadRole)) : -1;
   // Other engineering roles a team could cover together.
-  const staffable = pitching ? roles.filter((role, index) => index !== leadIndex && rolePitch(role.title, region).service === 'IT Staffing').length : 0;
+  const staffable = pitching ? roles.filter((role) => rolePitch(role.title, region).service === 'IT Staffing').length : 0;
   const checked = counted.checkedAt
     ? new Date(counted.checkedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
     : null;
+  if (others === 0) return null;
 
   return (
     <div className="mt-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-medium text-gray-900">
-          {counted.itRoles} open IT role{counted.itRoles === 1 ? '' : 's'}
-          {typeof counted.totalRoles === 'number' && <span className="font-normal text-gray-500"> of {counted.totalRoles} jobs on their careers page</span>}
+          Other IT roles they&apos;re hiring for
+          <span className="font-normal text-gray-500"> ({others})</span>
         </h4>
         {counted.boardUrl && (
           <a href={counted.boardUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-blue-700 hover:text-blue-900">
@@ -59,24 +63,35 @@ export default function OpenItRoles({
         )}
       </div>
       <p className="mt-0.5 text-xs text-gray-500">
-        Counted from the company&apos;s public job board{checked ? ` on ${checked}` : ''}. Sales, marketing, product-manager, HR, finance and
-        hardware roles, and internships, are not counted.
-        {pitching && ' Next to each role: the Amzur service to pitch for it.'}
+        {counted.itRoles} open IT role{counted.itRoles === 1 ? '' : 's'}
+        {typeof counted.totalRoles === 'number' && ` of ${counted.totalRoles} jobs`} on their public job board{checked ? `, counted on ${checked}` : ''}. Sales,
+        marketing, product-manager, HR, finance and hardware roles, and internships, are not counted.
+        {pitching && ' Next to each role: the Amzur service to pitch for it.'} Under each role: the tech stack its posting asks for.
       </p>
       {roles.length > 0 ? (
         <ul className="mt-2 space-y-1 text-sm text-gray-700">
           {visible.map((role, index) => {
-            // The lead's own role: the service it is filed under.
-            const pitch = !pitching ? null : index === leadIndex ? { service: lobLabel(lob || ''), note: undefined } : rolePitch(role.title, region);
+            const pitch = pitching ? rolePitch(role.title, region) : null;
             return (
               <li key={`${role.title}-${index}`} className="flex gap-2">
                 <span className="text-gray-400">•</span>
                 <span>
-                  {role.title}
+                  {role.url ? (
+                    <a href={role.url} target="_blank" rel="noopener noreferrer" className="text-gray-900 hover:text-blue-700 hover:underline">
+                      {role.title} ↗
+                    </a>
+                  ) : (
+                    role.title
+                  )}
                   {role.location && <span className="text-gray-400"> · {role.location}</span>}
-                  {index === leadIndex && <span className="text-gray-500"> (this lead)</span>}
                   {pitch?.service && <span className="text-xs font-medium text-blue-700"> → {pitch.service}</span>}
                   {pitch?.note && <span className="text-xs text-gray-400"> → {pitch.note}</span>}
+                  {role.stack && role.stack.length > 0 ? (
+                    <span className="block text-xs text-gray-500">Tech stack: {role.stack.join(', ')}</span>
+                  ) : (
+                    // Read from the posting (saved since 2026-12-07) but it names no technologies.
+                    Array.isArray(role.stack) && <span className="block text-xs text-gray-400">Tech stack: not named in the posting</span>
+                  )}
                 </span>
               </li>
             );
@@ -92,7 +107,7 @@ export default function OpenItRoles({
       )}
       {roles.length > SHOWN && (
         <button type="button" onClick={() => setShowAll(!showAll)} className="mt-1.5 text-xs font-medium text-blue-700 hover:text-blue-900">
-          {showAll ? 'Show fewer' : `Show all ${roles.length}${counted.itRoles > roles.length ? ` listed (of ${counted.itRoles})` : ''}`}
+          {showAll ? 'Show fewer' : `Show all ${roles.length}${others > roles.length ? ` listed (of ${others})` : ''}`}
         </button>
       )}
     </div>

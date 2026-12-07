@@ -30,6 +30,17 @@ test('CAD / CAM / CNC roles are not IT roles (2026-12-07)', () => {
   assert.equal(isItRole('Camera Software Engineer'), true);
 });
 
+test('tech stack of each open role, from its description (2026-12-07)', () => {
+  const { techStack } = require('../src/lib/jobBoard');
+  assert.deepEqual(
+    techStack('We build with Python, Go, and TypeScript on AWS (Kubernetes, Terraform), with React and Postgres. Python everywhere.'),
+    ['Python', 'TypeScript', 'Go', 'React', 'AWS', 'Kubernetes']
+  );
+  // Ordinary words aren't technologies.
+  assert.deepEqual(techStack('React to customer feedback, go beyond the brief, give a swift reply and spring into action. Join our go-to-market team.'), []);
+  assert.deepEqual(techStack('JavaScript only'), ['JavaScript']);
+});
+
 test('job board searches are IT Staffing / Extended Team only', () => {
   const search = { kind: 'jobs', intent: 'Hiring ERP people', query: 'site:greenhouse.io "ERP Analyst" OR "Java Developer"' };
   assert.ok(validateSearch({ ...search, lob: 'ERP' }).errors.some((e) => /hiring signal/.test(e)));

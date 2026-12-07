@@ -514,8 +514,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
-                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} />}
-
                 {postedDaysAgo !== null && postedDaysAgo > 365 && (
                   <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">
                     This was posted over a year ago: the need may already be met. Confirm it&apos;s still current.
@@ -554,6 +552,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     </ul>
                   </div>
                 ))}
+
+                {/* The source itself, right under what it asks for. */}
+                {sourceUrl && (requirement?.sections || []).length > 0 && (
+                  <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-blue-700 hover:text-blue-900">
+                    View the full {source.type.toLowerCase()} ↗
+                  </a>
+                )}
+
+                {/* After the job's own description: the company's other open IT roles. */}
+                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} />}
 
                 {fromLinkedIn && (requirement as any)?.hashtags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">
