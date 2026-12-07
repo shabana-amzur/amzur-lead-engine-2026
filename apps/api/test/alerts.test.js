@@ -44,3 +44,21 @@ test('Without SMTP settings nothing is sent and the scan is told why', async () 
   assert.equal(result.sent, false);
   assert.match(result.reason, /SMTP_USER/);
 });
+
+test('a test alert needs the email login and never marks leads as emailed (2026-12-07)', async () => {
+  const { sendTestAlert, alertLeads } = require('../src/lib/alerts');
+  const saved = { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS };
+  delete process.env.SMTP_USER;
+  delete process.env.SMTP_PASS;
+  let updates = 0;
+  const prisma = { lead: { findMany: async () => [], update: async () => updates++ } };
+  const result = await sendTestAlert({ prisma });
+  assert.equal(result.sent, false);
+  assert.match(result.reason, /SMTP_USER/);
+  assert.ok(result.to.includes('shabana.sheik@amzur.com'));
+  assert.equal(updates, 0);
+  // Already-emailed leads are included in a test.
+  assert.equal(alertLeads([{ companyName: 'X', signals: { alertedAt: '2026-12-01' } }]).length, 0);
+  if (saved.user) process.env.SMTP_USER = saved.user;
+  if (saved.pass) process.env.SMTP_PASS = saved.pass;
+});

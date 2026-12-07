@@ -154,6 +154,23 @@ router.post('/refresh', async (req, res: Response) => {
   }
 });
 
+// "Send test alert" on the dashboard: the lead alert email, marked [TEST], to
+// the alert recipients now (lib/alerts.js). Needs a Google sign-in.
+router.post('/test-alert', async (req, res: Response) => {
+  const user = signedInUser(req);
+  if (!user) return res.status(401).json({ error: 'Sign in with Google to send a test alert.' });
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { sendTestAlert } = require('../lib/alerts');
+    const result = await sendTestAlert({ prisma });
+    console.log(`📧 Test alert by ${user.email}: ${result.sent ? `sent to ${result.to.join(', ')}` : result.reason}`);
+    res.json(result);
+  } catch (error: any) {
+    console.error('Test alert failed:', error);
+    res.status(502).json({ error: `The email could not be sent: ${error?.message || 'unknown error'}` });
+  }
+});
+
 // Scheduled scans (GitHub Actions, every 2 hours): runs whatever is due, the
 // day's full scan or a LinkedIn refresh, else does nothing. Needs the
 // CRON_SECRET as "Authorization: Bearer <secret>".

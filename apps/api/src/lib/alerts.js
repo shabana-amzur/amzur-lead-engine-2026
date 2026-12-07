@@ -39,9 +39,9 @@ const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** The new leads worth emailing, hot first, each with its score. */
-function alertLeads(leads) {
+function alertLeads(leads, { includeAlerted = false } = {}) {
   return leads
-    .filter((lead) => !(lead.signals && lead.signals.alertedAt))
+    .filter((lead) => includeAlerted || !(lead.signals && lead.signals.alertedAt))
     .map((lead) => {
       const icp = checkIcp(lead);
       return { lead, icp, score: scoreLead(lead, icp).score };
@@ -173,4 +173,31 @@ async function sendScanAlert({ prisma, since, scanAt = new Date() }) {
   return { sent: true, count: items.length, hot };
 }
 
-module.exports = { sendScanAlert, composeAlert, alertLeads, HOT_SCORE };
+/**
+ * A test email ("Send test alert" on the dashboard, 2026-12-07): the same
+ * email as a scan alert, built from the latest leads the dashboard shows,
+ * "[TEST]" in the subject, to the same recipients. No lead is marked as
+ * emailed, so the next real alert still includes them.
+ * @returns {Promise<{ sent: boolean, count: number, to: string[], reason?: string }>}
+ */
+async function sendTestAlert({ prisma, max = 10, scanAt = new Date() }) {
+  const to = String(process.env.ALERT_EMAIL_TO || DEFAULT_TO).split(',').map((address) => address.trim()).filter(Boolean);
+  const mailer = transport();
+  if (!mailer) return { sent: false, count: 0, to, reason: 'alerts off (SMTP_USER / SMTP_PASS not set)' };
+  const recent = await prisma.lead.findMany({ orderBy: { discoveredAt: 'desc' }, take: 200 });
+  const items = alertLeads(recent, { includeAlerted: true }).slice(0, max);
+  if (!items.length) return { sent: false, count: 0, to, reason: 'no leads to show' };
+  const dashboard = (process.env.DASHBOARD_URL || DEFAULT_DASHBOARD).replace(/\/$/, '');
+  const { subject, text, html } = composeAlert(items, { dashboard, scanAt });
+  const note = 'This is a test of the lead alert email: the latest leads, not new ones.';
+  await mailer.sendMail({
+    from: process.env.ALERT_EMAIL_FROM || `Amzur Lead Engine <${process.env.SMTP_USER}>`,
+    to: to.join(', '),
+    subject: `[TEST] ${subject}`,
+    text: `${note}\n\n${text}`,
+    html: `<p style="color:#92400e;background:#fffbeb;border:1px solid #fde68a;padding:8px 12px;border-radius:6px">${escapeHtml(note)}</p>${html}`,
+  });
+  return { sent: true, count: items.length, to };
+}
+
+module.exports = { sendScanAlert, sendTestAlert, composeAlert, alertLeads, HOT_SCORE };
