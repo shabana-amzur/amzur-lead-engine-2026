@@ -525,25 +525,6 @@ export default function DashboardPage() {
   const [refreshMessage, setRefreshMessage] = useState('');
   const checkingRef = useRef(false);
 
-  // "Send test alert": the alert email now, marked [TEST] (API lib/alerts.js).
-  const [sendingTest, setSendingTest] = useState(false);
-  const sendTestAlert = async () => {
-    setSendingTest(true);
-    setRefreshMessage('Sending a test alert email…');
-    try {
-      const result = await scanAPI.testAlert();
-      setRefreshMessage(
-        result.sent
-          ? `Test alert sent to ${result.to.join(', ')} (${result.count} lead${result.count === 1 ? '' : 's'}).`
-          : `Test alert not sent: ${result.reason}.`
-      );
-    } catch (error: any) {
-      setRefreshMessage(`Test alert not sent: ${error?.message || 'please sign in with Google and try again'}.`);
-    } finally {
-      setSendingTest(false);
-    }
-  };
-
   const checkForNewLeads = useCallback(async (force = false) => {
     if (checkingRef.current) return;
     checkingRef.current = true;
@@ -962,15 +943,6 @@ export default function DashboardPage() {
                   </button>
                 )}
                 <GoogleSignIn />
-                <button
-                  type="button"
-                  onClick={sendTestAlert}
-                  disabled={sendingTest}
-                  title="Send the lead alert email now, marked [TEST], with the latest leads"
-                  className="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait"
-                >
-                  {sendingTest ? 'Sending…' : 'Send test alert'}
-                </button>
                 <button
                   onClick={() => checkForNewLeads(true)}
                   disabled={checking}

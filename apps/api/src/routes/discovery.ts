@@ -154,8 +154,9 @@ router.post('/refresh', async (req, res: Response) => {
   }
 });
 
-// "Send test alert" on the dashboard: the lead alert email, marked [TEST], to
-// the alert recipients now (lib/alerts.js). Needs a Google sign-in.
+// A test of the lead alert email, marked [TEST], to the alert recipients now
+// (lib/alerts.js). Needs a Google sign-in. The dashboard button was removed
+// after the test on 2026-12-07; the endpoint stays for the next check.
 router.post('/test-alert', async (req, res: Response) => {
   const user = signedInUser(req);
   if (!user) return res.status(401).json({ error: 'Sign in with Google to send a test alert.' });

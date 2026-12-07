@@ -167,9 +167,6 @@ export const scanAPI = {
     });
   },
 
-  // "Send test alert": the lead alert email, marked [TEST], to the alert recipients.
-  testAlert: async () => fetchAPI('/api/scan/test-alert', { method: 'POST' }),
-
   getHistory: async (params = {}) => {
     const queryString = new URLSearchParams(params).toString();
     return fetchAPI(`/api/scan/history${queryString ? `?${queryString}` : ''}`);
