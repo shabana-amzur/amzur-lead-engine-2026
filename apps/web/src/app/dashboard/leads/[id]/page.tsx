@@ -514,7 +514,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
-                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} />}
+                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} />}
 
                 {postedDaysAgo !== null && postedDaysAgo > 365 && (
                   <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">

@@ -6,6 +6,7 @@
 // service to pitch for each role (lib/rolePitch.ts).
 import { useState } from 'react';
 import { rolePitch, PITCHES_FOR_LOBS } from '@/lib/rolePitch';
+import { lobLabel } from '@/lib/lobs';
 
 type Counted = {
   itRoles: number;
@@ -21,7 +22,17 @@ const SHOWN = 8;
 
 const sameTitle = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export default function OpenItRoles({ counted, lob, leadRole }: { counted: Counted; lob?: string; leadRole?: string | null }) {
+export default function OpenItRoles({
+  counted,
+  lob,
+  leadRole,
+  region = 'USA',
+}: {
+  counted: Counted;
+  lob?: string;
+  leadRole?: string | null;
+  region?: string;
+}) {
   const [showAll, setShowAll] = useState(false);
   const roles = counted.roles || [];
   const visible = showAll ? roles : roles.slice(0, SHOWN);
@@ -29,7 +40,7 @@ export default function OpenItRoles({ counted, lob, leadRole }: { counted: Count
   // The role this lead is about (the posting that found it), marked in the list.
   const leadIndex = pitching && leadRole ? roles.findIndex((role) => sameTitle(role.title, leadRole)) : -1;
   // Other engineering roles a team could cover together.
-  const staffable = pitching ? roles.filter((role, index) => index !== leadIndex && rolePitch(role.title).service === 'IT Staffing').length : 0;
+  const staffable = pitching ? roles.filter((role, index) => index !== leadIndex && rolePitch(role.title, region).service === 'IT Staffing').length : 0;
   const checked = counted.checkedAt
     ? new Date(counted.checkedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
     : null;
@@ -55,7 +66,8 @@ export default function OpenItRoles({ counted, lob, leadRole }: { counted: Count
       {roles.length > 0 ? (
         <ul className="mt-2 space-y-1 text-sm text-gray-700">
           {visible.map((role, index) => {
-            const pitch = pitching ? rolePitch(role.title) : null;
+            // The lead's own role: the service it is filed under.
+            const pitch = !pitching ? null : index === leadIndex ? { service: lobLabel(lob || ''), note: undefined } : rolePitch(role.title, region);
             return (
               <li key={`${role.title}-${index}`} className="flex gap-2">
                 <span className="text-gray-400">•</span>

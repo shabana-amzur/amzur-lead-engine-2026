@@ -40,11 +40,15 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   },
 ];
 
-/** The service to pitch for one open IT role. Any other engineering role: IT Staffing. */
-export function rolePitch(title: string): RolePitch {
+/**
+ * The service to pitch for one open IT role. Any other engineering role: IT
+ * Staffing in the USA; elsewhere an Extended Team (IT Staffing is USA only;
+ * Europe FDE leads are Extended Teams, 2026-12-07).
+ */
+export function rolePitch(title: string, region = 'USA'): RolePitch {
   const value = String(title || '');
-  for (const rule of RULES) if (rule.pattern.test(value)) return rule.pitch;
-  return { service: 'IT Staffing' };
+  const pitch = RULES.find((rule) => rule.pattern.test(value))?.pitch || { service: 'IT Staffing' };
+  return pitch.service === 'IT Staffing' && region !== 'USA' && region !== 'Unknown' ? { service: 'Extended Team' } : pitch;
 }
 
 /** Hiring leads (IT Staffing, Extended / Offshore Extended Team) get a pitch per role. */

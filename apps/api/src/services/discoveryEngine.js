@@ -157,9 +157,11 @@ const SEARCHES = [
   // Forward Deployed Engineers (user, 2026-12-07: "fetch the opportunities
   // where people are hiring Forward Deployed Engineers in software"): software /
   // AI companies hiring engineers to build and deploy their product at
-  // customers. Many are on Ashby boards. Always IT Staffing (USA only): a
+  // customers. Many are on Ashby boards. In the USA always IT Staffing: a
   // single FDE opening is one person, whatever else the company is hiring
-  // (user, 2026-12-07); the lead page suggests a service for each of its other
+  // (user, 2026-12-07). In Europe, where Amzur doesn't do IT Staffing, an
+  // Extended Team (user, 2026-12-07: "allow FDE roles in Europe as Extended
+  // Team"). The lead page suggests a service for each of the company's other
   // open IT roles (web lib/rolePitch.ts). Only FDE job titles are kept;
   // hardware / defence FDEs are dropped by the usual IT-role and defence checks.
   {
@@ -168,7 +170,9 @@ const SEARCHES = [
     service: 'IT Staffing',
     requireJobTitle: 'forward deployed',
     intent: 'Hiring a Forward Deployed Engineer',
-    requireRegion: 'USA',
+    // The first region is assumed when the location is unknown.
+    requireRegion: ['USA', 'Europe'],
+    regionLobs: { USA: 'Staffing', Europe: 'Extended' },
     allowUnknownRegion: true,
     prefer: 'serper',
     recentDays: 7,
@@ -2184,7 +2188,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // NetSuite ERP, whichever search found it (contract roles too); no other
       // job is ever an ERP lead (decided 2026-12-03).
       const netsuiteHire = isJobBoard(domain) && NETSUITE_TITLE.test(result.title || '');
-      const lob = netsuiteHire
+      let lob = netsuiteHire
         ? 'ERP'
         : search.teamFromOpenItRoles && itOpen && itOpen.itRoles >= search.teamFromOpenItRoles
           ? 'Extended'
@@ -2213,6 +2217,8 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
       // Look up when the source was published and save the lead. Runs in
       // parallel with the rest of the scan; awaited after the loop.
+      // Region-targeted searches: one region, or several (Forward Deployed Engineers: USA, Europe).
+      const requiredRegions = search.requireRegion ? [].concat(search.requireRegion) : null;
       pendingSaves.push((async () => {
       try {
         const fromFeed = search.kind === 'news';
@@ -2227,11 +2233,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             : await findPublishedDate(result.url, result.published_date);
         // Region-targeted searches: must be in that region (or, for regional news
         // editions, at least not clearly somewhere else).
-        if (search.requireRegion) {
+        if (requiredRegions) {
           const textRegion = classifyGeography({ text: `${result.title || ''} ${result.content || ''}` }).region;
-          const okRegion = textRegion === search.requireRegion || (search.allowUnknownRegion && textRegion === 'Unknown');
+          const okRegion = requiredRegions.includes(textRegion) || (search.allowUnknownRegion && textRegion === 'Unknown');
           if (!okRegion) {
-            console.log(`   ⏭️  Skipped: ${companyName} (${textRegion}, not ${search.requireRegion})`);
+            console.log(`   ⏭️  Skipped: ${companyName} (${textRegion}, not ${requiredRegions.join(' / ')})`);
             return;
           }
         }
@@ -2348,6 +2354,18 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
               openRoles: itOpen,
             }).catch(() => null)
           : null;
+        // Searches whose service depends on the region (Forward Deployed
+        // Engineers: IT Staffing in the USA, Extended Team in Europe), decided
+        // before the ICP check, which differs by service.
+        if (search.regionLobs && !netsuiteHire) {
+          const region = leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` }).region;
+          const regional = search.regionLobs[region];
+          if (regional && regional !== lob) {
+            lob = regional;
+            if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null });
+            console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
+          }
+        }
         // Ideal customer profile for the lead's service (lib/icp.js), established business.
         const icp = checkIcp({
           companyName,
@@ -2370,12 +2388,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const geo = fromTender
           ? { region: 'Europe', location: result.location || result.country }
           : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` });
-        if (search.requireRegion && geo.region === 'Unknown') geo.region = search.requireRegion;
+        if (requiredRegions && geo.region === 'Unknown') geo.region = requiredRegions[0];
         // Saved with its state, so the dashboard's public-sector check sees a Texas body.
         if (texasLocation && !geo.location) geo.location = 'Texas';
         // Regional searches: the job location / HQ must confirm the region.
-        if (search.requireRegion && geo.region !== search.requireRegion) {
-          console.log(`   ⏭️  Skipped: ${companyName} (${geo.location || geo.region}, not ${search.requireRegion})`);
+        if (requiredRegions && !requiredRegions.includes(geo.region)) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${geo.location || geo.region}, not ${requiredRegions.join(' / ')})`);
           return;
         }
         // News items: only when the location is known and in a target region (an
