@@ -7,7 +7,7 @@ import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustr
 import { isLinkedInLead, leadSource } from '@/lib/sources';
 import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
 import { REGION_OPTIONS, leadRegion, regionLabel, shortLocation } from '@/lib/regions';
-import { DELIVERY_OPTIONS, DELIVERY_STYLES, WORK_LOCATION_OPTIONS, leadDelivery, leadDeliveryBasis, leadWorkLocation } from '@/lib/workLocation';
+import { DELIVERY_OPTIONS, DELIVERY_STYLES, leadDelivery, leadDeliveryBasis } from '@/lib/workLocation';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import { EligibilityBadge } from '@/components/EligibilityPanel';
@@ -33,8 +33,8 @@ function readSavedView(): SavedView | null {
 }
 
 // dateFrom / dateTo: the date a lead was found ("Discovered"), as YYYY-MM-DD in local time; 'all' = open.
-type Filters = { quick: string; icp: string; region: string; workLocation: string; delivery: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
-const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', workLocation: 'all', delivery: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
+type Filters = { quick: string; icp: string; region: string; delivery: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
+const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', delivery: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
 
 // The number cards: which leads each one counts (and lists when clicked).
 const DAY_MS = 86400000;
@@ -81,7 +81,6 @@ function matchesFilters(lead: any, filters: Filters) {
       (filters.quick === 'latest-scan' && lead.isNew)) &&
     anyOf(filters.icp, icpStatus(lead)) &&
     anyOf(filters.region, leadRegion(lead)) &&
-    anyOf(filters.workLocation, leadWorkLocation(lead)) &&
     (filters.delivery === 'all' || leadDelivery(lead).some((option) => picked(filters.delivery).includes(option))) &&
     anyOf(filters.source, sourceType(lead)) &&
     anyOf(filters.signal, signalType(lead)) &&
@@ -1097,12 +1096,6 @@ export default function DashboardPage() {
             const filterDefs: { key: keyof Filters; label: string; hint?: string; options: { value: string; label: string; count: number }[] }[] = [
               { key: 'icp', label: 'ICP', options: ICP_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('icp', value) })) },
               { key: 'region', label: 'Region', options: REGION_OPTIONS.map(({ value }) => ({ value, label: regionLabel(value), count: countWith('region', value) })) },
-              {
-                key: 'workLocation',
-                label: 'Work location',
-                hint: 'Where the source says the work happens (AI check)',
-                options: WORK_LOCATION_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('workLocation', value) })),
-              },
               { key: 'source', label: 'Source', options: SOURCE_TYPES.map((type) => ({ value: type, label: type, count: countWith('source', type) })) },
               { key: 'signal', label: 'Signal', options: SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: countWith('signal', value) })) },
               { key: 'status', label: 'Status', options: VENDOR_STATUS_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('status', value) })) },

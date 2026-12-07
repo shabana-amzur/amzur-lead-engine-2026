@@ -8,13 +8,9 @@ export const WORK_LOCATION_OPTIONS = [
   { value: 'remote_in_country', label: 'Remote, one country' },
   { value: 'remote_anywhere', label: 'Remote, anywhere' },
   { value: 'not_stated', label: 'Not stated' },
-  { value: 'unchecked', label: 'Not checked yet' },
 ];
 
 export const workLocationLabel = (value: string) => WORK_LOCATION_OPTIONS.find((option) => option.value === value)?.label || value;
-
-/** The lead's work-location requirement; "unchecked" until the agent has read it for this. */
-export const leadWorkLocation = (lead: any): string => lead?.eligibility?.workLocation?.mode || 'unchecked';
 
 export const WORDING_LABELS: Record<string, string> = {
   onshore: 'onshore',
