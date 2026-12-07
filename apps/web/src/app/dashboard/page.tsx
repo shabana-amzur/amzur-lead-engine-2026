@@ -14,7 +14,7 @@ import { EligibilityBadge } from '@/components/EligibilityPanel';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import GoogleSignIn from '@/components/GoogleSignIn';
-import NotRelevantCheckbox, { notRelevantByLine } from '@/components/NotRelevantCheckbox';
+import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
@@ -522,8 +522,6 @@ export default function DashboardPage() {
   // the saved leads. Existing leads show immediately either way.
   const [checking, setChecking] = useState(false);
   // The lead just moved to / from "Not relevant", for "Undo" (it leaves the list at once).
-  const [lastMoved, setLastMoved] = useState<{ id: string; name: string; toNotRelevant: boolean } | null>(null);
-  const [undoError, setUndoError] = useState('');
   const [refreshMessage, setRefreshMessage] = useState('');
   const checkingRef = useRef(false);
 
@@ -633,23 +631,9 @@ export default function DashboardPage() {
           ? filters.signal === 'Hiring'
           : filters.quick === card;
 
-  // Any lead can be marked "not relevant" (with a reason): it leaves every list
-  // but is recoverable ("Undo"), and needs no login.
+  // "Not relevant" is marked on the lead page only (dashboard column removed
+  // 2026-12-07 to save space).
   const showingEnquiries = picked(filters.signal).includes('Website enquiry');
-  const undoMove = async () => {
-    if (!lastMoved) return;
-    setUndoError('');
-    try {
-      await leadsAPI.updateWorkflow(
-        lastMoved.id,
-        lastMoved.toNotRelevant ? { status: 'new' } : { status: 'not_relevant', notRelevantReason: 'Marked not relevant on the dashboard' }
-      );
-      setLastMoved(null);
-      await refreshLeads();
-    } catch (error: any) {
-      setUndoError(`Couldn't undo${error?.message ? ` (${error.message})` : ''}. Please try again.`);
-    }
-  };
 
   // Open a lead's page, remembering the dashboard view to come back to.
   const openLead = (lead: any) => {
@@ -1261,26 +1245,6 @@ export default function DashboardPage() {
             );
           })()}
 
-          {lastMoved && (
-            <div className="mb-3 flex items-center gap-3 rounded-md border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">
-              <span>
-                {lastMoved.toNotRelevant ? (
-                  <>Moved <strong>{lastMoved.name}</strong> to Not relevant.</>
-                ) : (
-                  <>Moved <strong>{lastMoved.name}</strong> back to the leads.</>
-                )}
-              </span>
-              <button type="button" onClick={undoMove} className="font-medium text-blue-700 hover:text-blue-900">
-                Undo
-              </button>
-              <button type="button" onClick={() => setLastMoved(null)} className="ml-auto text-gray-400 hover:text-gray-600" aria-label="Dismiss">
-                ×
-              </button>
-            </div>
-          )}
-          {undoError && (
-            <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{undoError}</div>
-          )}
 
           {/* Table */}
           <div id="opportunities" className="bg-white border border-gray-200 rounded-lg overflow-hidden scroll-mt-4">
@@ -1374,16 +1338,6 @@ export default function DashboardPage() {
                           <span className="flex items-center gap-1">
                             <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} /> Verified
                           </span>
-                          <span className="flex items-center gap-1">
-                            <NotRelevantCheckbox
-                              lead={lead}
-                              onChange={async (moved, toNotRelevant) => {
-                                setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
-                                await refreshLeads();
-                              }}
-                            />{' '}
-                            Not relevant
-                          </span>
                         </span>
                       </div>
                     </li>
@@ -1396,7 +1350,6 @@ export default function DashboardPage() {
                 <table className="w-full table-fixed">
                   <colgroup>
                     <col style={{ width: '80px' }} />
-                    <col style={{ width: '112px' }} />
                     <col style={{ width: '16%' }} />
                     {verifiedView && <col style={{ width: '200px' }} />}
                     <col style={{ width: '192px' }} />
@@ -1411,9 +1364,6 @@ export default function DashboardPage() {
                     <tr className="border-b border-gray-200 bg-gray-50">
                       <th className="pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Verified by marketing">
                         Verified
-                      </th>
-                      <th className="px-2 py-2.5 text-center text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Not relevant: moves the lead to the Not relevant group">
-                        Not relevant
                       </th>
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Company</th>
                       {verifiedView && (
@@ -1439,15 +1389,6 @@ export default function DashboardPage() {
                       >
                         <td className="pl-4 pr-1 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
                           <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
-                        </td>
-                        <td className="px-2 py-3 text-center align-middle" onClick={(e) => e.stopPropagation()}>
-                          <NotRelevantCheckbox
-                            lead={lead}
-                            onChange={async (moved, toNotRelevant) => {
-                              setLastMoved({ id: moved.id, name: moved.companyName, toNotRelevant });
-                              await refreshLeads();
-                            }}
-                          />
                         </td>
                         <td className="px-3 py-3 align-middle text-sm">
                           <div className="font-medium text-gray-900">
