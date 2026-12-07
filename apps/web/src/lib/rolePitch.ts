@@ -1,0 +1,51 @@
+// Which Amzur service to pitch for each open IT role on a hiring lead's
+// careers page (user, 2026-12-07: "hiring a single FDE comes under IT
+// Staffing; if there are other open IT roles in the same company, mention for
+// which role we can pitch which service"). Judged on the role title, against
+// Amzur's services and its product engineering stack
+// (amzur.com/software-solutions/digital-product-engineering). The lead itself
+// stays filed under its own service; this is advice for the conversation.
+//
+// NetSuite / ERP roles get no pitch here: NetSuite hiring is its own lead type
+// and is never mixed into IT hiring leads (decided 2026-12-03).
+
+export type RolePitch = { service: string | null; note?: string };
+
+const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
+  { pattern: /\b(netsuite|suitescript|suitecloud|erp|sap|dynamics 365|workday)\b/i, pitch: { service: null } },
+  // Executives aren't staffed ("Global Field CTO").
+  { pattern: /\b(cto|cio|ciso|cdo|chief|vp|vice president|head of)\b/i, pitch: { service: null, note: 'Leadership role: not staffed' } },
+  // Forward Deployed Engineers are one person each: IT Staffing.
+  { pattern: /\bforward[- ]deployed\b/i, pitch: { service: 'IT Staffing' } },
+  {
+    pattern: /\b(security engineer|security analyst|appsec|application security|cyber ?security|infosec|information security|soc analyst|penetration|it security)\b/i,
+    pitch: { service: null, note: 'Cybersecurity: not an Amzur service' },
+  },
+  { pattern: /\b(embedded|firmware|fpga|asic)\b/i, pitch: { service: null, note: 'Embedded / firmware: not in Amzur’s stack' } },
+  { pattern: /\b(cobol|mainframe|vb6|visual basic|vb\.net|oracle forms|as\/?400|rpg)\b/i, pitch: { service: 'Legacy Modernization' } },
+  { pattern: /\b(rpa|uipath|automation anywhere|blue prism|power automate|process automation)\b/i, pitch: { service: 'Process Automation' } },
+  // QA before AI / data: "QA Engineer, ML Platform" is a QA role.
+  { pattern: /\b(qa|quality assurance|sdet|test automation|test engineer)\b/i, pitch: { service: 'IT Staffing' } },
+  {
+    pattern: /\b(ai|ml|machine learning|llm|genai|generative ai|deep learning|nlp|computer vision|data scientist|applied scientist|mlops)\b/i,
+    pitch: { service: 'AI Services' },
+  },
+  {
+    pattern: /\b(data engineer(ing)?|analytics engineer|data architect|data analyst|data platform|business intelligence|bi (developer|engineer|analyst)|power bi|etl|data warehouse)\b/i,
+    pitch: { service: 'Solution Engineering' },
+  },
+  {
+    pattern: /\b(devops|sre|site reliability|platform engineer(ing)?|cloud|infrastructure|systems administrator|sysadmin|network engineer|it systems|kubernetes)\b/i,
+    pitch: { service: 'Cloud & Managed Services' },
+  },
+];
+
+/** The service to pitch for one open IT role. Any other engineering role: IT Staffing. */
+export function rolePitch(title: string): RolePitch {
+  const value = String(title || '');
+  for (const rule of RULES) if (rule.pattern.test(value)) return rule.pitch;
+  return { service: 'IT Staffing' };
+}
+
+/** Hiring leads (IT Staffing, Extended / Offshore Extended Team) get a pitch per role. */
+export const PITCHES_FOR_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);

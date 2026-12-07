@@ -157,14 +157,15 @@ const SEARCHES = [
   // Forward Deployed Engineers (user, 2026-12-07: "fetch the opportunities
   // where people are hiring Forward Deployed Engineers in software"): software /
   // AI companies hiring engineers to build and deploy their product at
-  // customers. Many are on Ashby boards. One role is IT Staffing (USA only);
-  // 3+ open IT roles make it an Extended Team lead. Only FDE job titles are
-  // kept; hardware / defence FDEs are dropped by the usual IT-role and defence checks.
+  // customers. Many are on Ashby boards. Always IT Staffing (USA only): a
+  // single FDE opening is one person, whatever else the company is hiring
+  // (user, 2026-12-07); the lead page suggests a service for each of its other
+  // open IT roles (web lib/rolePitch.ts). Only FDE job titles are kept;
+  // hardware / defence FDEs are dropped by the usual IT-role and defence checks.
   {
     query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Forward Deployed Engineer" OR "Forward Deployed Software Engineer" OR "Forward Deployed AI Engineer")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    teamFromOpenItRoles: 3,
     requireJobTitle: 'forward deployed',
     intent: 'Hiring a Forward Deployed Engineer',
     requireRegion: 'USA',
