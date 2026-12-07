@@ -5,7 +5,7 @@ import nonBuyers from '../config/non-buyers.json';
 import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile, findLinkedInIndustry } from '../lib/companyProfile';
-import { classifyLinkedInPost, outOfScopeNeed } from '../lib/linkedinFilters';
+import { classifyLinkedInPost, outOfScopeNeed, cadCamJob } from '../lib/linkedinFilters';
 import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
@@ -149,6 +149,24 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring IT roles in the USA (cloud, CRM, BA / PM)',
+    requireRegion: 'USA',
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  // Forward Deployed Engineers (user, 2026-12-07: "fetch the opportunities
+  // where people are hiring Forward Deployed Engineers in software"): software /
+  // AI companies hiring engineers to build and deploy their product at
+  // customers. Many are on Ashby boards. One role is IT Staffing (USA only);
+  // 3+ open IT roles make it an Extended Team lead. Only FDE job titles are
+  // kept; hardware / defence FDEs are dropped by the usual IT-role and defence checks.
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Forward Deployed Engineer" OR "Forward Deployed Software Engineer" OR "Forward Deployed AI Engineer")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    teamFromOpenItRoles: 3,
+    requireJobTitle: 'forward deployed',
+    intent: 'Hiring a Forward Deployed Engineer',
     requireRegion: 'USA',
     allowUnknownRegion: true,
     prefer: 'serper',
@@ -845,7 +863,8 @@ async function companyFromJobBoardLink(url) {
   const link = String(url || '');
   const greenhouse = link.match(/(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io\/([^/?#]+)/i);
   const lever = link.match(/jobs\.(?:eu\.)?lever\.co\/([^/?#]+)\/[^/?#]+/i);
-  const key = greenhouse ? `greenhouse:${greenhouse[1]}` : lever ? `lever:${lever[1]}` : null;
+  const ashby = link.match(/jobs\.ashbyhq\.com\/([^/?#]+)/i);
+  const key = greenhouse ? `greenhouse:${greenhouse[1]}` : lever ? `lever:${lever[1]}` : ashby ? `ashby:${ashby[1]}` : null;
   if (!key) return null;
   if (!boardNameCache.has(key)) {
     boardNameCache.set(
@@ -855,6 +874,13 @@ async function companyFromJobBoardLink(url) {
           if (greenhouse) {
             const { data } = await axios.get(`https://boards-api.greenhouse.io/v1/boards/${greenhouse[1]}`, { timeout: 8000 });
             return (data && data.name && String(data.name).trim()) || null;
+          }
+          if (ashby) {
+            // The board page's title is "<Company> Jobs".
+            const { data } = await axios.get(`https://jobs.ashbyhq.com/${ashby[1]}`, { timeout: 8000, responseType: 'text', headers: { 'User-Agent': 'Mozilla/5.0' } });
+            const title = ((String(data).match(/<title>([^<]+)/) || [])[1] || '').trim();
+            const name = title.replace(/\s+(jobs|careers)$/i, '').trim();
+            return name && name !== title && name.length <= 60 ? name : null;
           }
           const { data } = await axios.get(link, { timeout: 8000, responseType: 'text', headers: { 'User-Agent': 'Mozilla/5.0' } });
           const title = (String(data).match(/<title>([^<]+)/) || [])[1] || '';
@@ -881,12 +907,15 @@ function extractCompanyName(result) {
     // A hyphenated name stays whole ("NetSuite Lead at Myers-Holum" was saved as "Myers").
     const atName = employerInTitle(result.title);
     if (atName) return atName;
+    // Ashby: "Forward Deployed Engineer @ CodeRabbit".
+    const ashbyName = String(result.title || '').match(/\s@\s+([^|–]+?)\s*$/);
+    if (ashbyName) return ashbyName[1].trim();
     
     const dashMatch = result.title.match(/^([A-Z][a-zA-Z0-9\s&]+?)\s+[-–|]\s+/);
     if (dashMatch) return dashMatch[1].trim();
     // Greenhouse / Lever: the company is in the link, not the domain (which is
     // the job board): companyFromJobBoardLink() looks it up.
-    if (domain.includes('greenhouse.io') || domain.includes('lever.co')) return null;
+    if (domain.includes('greenhouse.io') || domain.includes('lever.co') || domain.includes('ashbyhq.com')) return null;
   }
   
   // For press releases, extract from title
@@ -2119,6 +2148,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         console.log(`   ⏭️  Skipped: ${result.title} (not a contract role)`);
         continue;
       }
+      // Role searches (Forward Deployed Engineer): Google matches the phrase
+      // anywhere on the page; the job title itself must name the role.
+      if (search.requireJobTitle && !new RegExp(`\\b${search.requireJobTitle.replace(/[\s-]+/g, '[\\s-]+')}\\b`, 'i').test(result.title || '')) {
+        console.log(`   ⏭️  Skipped: ${result.title} (job title doesn't name ${search.requireJobTitle})`);
+        continue;
+      }
       // The Texas public-body search: a Texas county, city or ISD buys through Amzur's DIR contracts.
       const texasLocation =
         search.texasPublicBodies && (isTexasCountyName(companyName) || isTexasDirBuyer({ name: companyName, title: result.title || '' })) ? 'Texas' : '';
@@ -2289,6 +2324,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           const jobText = [requirement?.summary, ...((requirement?.sections || []).flatMap((s) => s.bullets || [])), result.content].filter(Boolean).join(' ');
           if (!isItRole(result.title, jobText)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
+            return;
+          }
+          // A role asking for CAD / CAM experience is one Amzur can't staff (2026-12-07).
+          if (cadCamJob(`${result.title || ''} ${jobText}`)) {
+            console.log(`   ⏭️  Skipped: ${companyName} (role asks for CAD / CAM experience: not an Amzur skill)`);
             return;
           }
         }
@@ -2619,7 +2659,7 @@ export async function searchCatalog() {
       schedule: kind === 'linkedin' && !search.dailyOnly ? `Every ${parseInt(process.env.LINKEDIN_REFRESH_HOURS || '2', 10) || 2} hours` : 'Daily',
       provider: kind === 'news' ? 'Google News' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
-      filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
+      filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
     };
   });
 }

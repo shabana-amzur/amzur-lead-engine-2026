@@ -119,6 +119,37 @@ test('All leads: website-only work and fractional executives are out of scope', 
   assert.equal(outOfScopeNeed('NetSuite implementation partner RFP'), null);
 });
 
+test('All leads: CAD / CAM software is out of scope (2026-12-07)', () => {
+  for (const title of [
+    'RFP: CAD/CAM Software Licenses and Implementation',
+    'Request for Proposals - Computer-Aided Design (CAD) Software Upgrade',
+    'Manufacturer seeks SolidWorks reseller and training partner',
+    'RFQ for CNC programming software and post-processors',
+    'Mastercam licences renewal',
+  ]) {
+    assert.match(outOfScopeNeed(title), /CAD \/ CAM/, title);
+  }
+  // ERP / MES work that mentions CAD stays in scope.
+  assert.equal(outOfScopeNeed('RFP: ERP implementation with SolidWorks PDM integration'), null);
+  assert.equal(outOfScopeNeed('Manufacturing execution system (MES) and CAD integration'), null);
+  assert.equal(outOfScopeNeed('Forward Deployed Engineer at Acme'), null);
+  // Company names and plain words that only look like CAD / CAM.
+  assert.equal(outOfScopeNeed('Cadence Health seeks EHR integration partner'), null);
+  assert.equal(outOfScopeNeed('Camden Property Trust: Data platform RFP'), null);
+  const ask = classifyLinkedInPost(POST_URL, 'Can anyone recommend a CAD/CAM software partner for our machine shop? Need help with Mastercam set-up.');
+  assert.equal(ask.ok, false);
+  assert.match(ask.reason, /CAD \/ CAM/);
+});
+
+test('Job postings: a role asking for CAD / CAM experience is skipped (RE:BUILD, 2026-12-07)', () => {
+  const { cadCamJob } = require('../src/lib/linkedinFilters');
+  assert.equal(
+    cadCamJob('Forward Deployed Software Engineer - Manufacturing Systems. Relevant experience in at least one of manufacturing software, CAD/CAM software, robotics, industrial automation, or manufacturing execution systems (MES).'),
+    true
+  );
+  assert.equal(cadCamJob('Forward Deployed Engineer. Build full-stack applications with React, Python and AWS; integrate with MES and ERP systems.'), false);
+});
+
 test('Regions: author profile and places in the post must be in a target region', () => {
   assert.equal(linkedInGeography({ author: { country: 'US', locality: 'Greater Phoenix Area' }, text: 'Looking for a CRM' }).ok, true);
   assert.equal(linkedInGeography({ author: { country: 'AE' }, text: 'Looking for a software company' }).region, 'UAE');

@@ -2,6 +2,7 @@
 // closed or removed. Returns true (open), false (closed) or null (can't tell:
 // not a job board we can check, or a temporary error). Free, no search credits.
 const axios = require('axios');
+const { ashbyPosting } = require('./jobBoard');
 
 const TIMEOUT_MS = 8000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)' };
@@ -15,6 +16,11 @@ function jobApiUrl(url) {
 }
 
 async function isJobOpen(url) {
+  // Ashby: the job is open while it is on the company's public board.
+  if (/jobs\.ashbyhq\.com\//i.test(url || '')) {
+    const posting = await ashbyPosting(url, { timeout: TIMEOUT_MS });
+    return posting === undefined ? null : !!posting;
+  }
   const api = jobApiUrl(url);
   if (!api) return null;
   try {

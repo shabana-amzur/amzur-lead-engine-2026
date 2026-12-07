@@ -14,6 +14,22 @@ test('IT job titles', () => {
   }
 });
 
+test('Forward Deployed Engineers are IT roles (2026-12-07)', () => {
+  for (const title of ['Forward Deployed Engineer', 'Forward Deployed Software Engineer', 'Member of Technical Staff, Forward Deployed AI Engineer', 'Senior Forward-Deployed Engineer']) {
+    assert.equal(isItRole(title), true, title);
+  }
+  // Hardware FDEs aren't.
+  assert.equal(isItRole('Forward Deployed Engineer - Hardware'), false);
+});
+
+test('CAD / CAM / CNC roles are not IT roles (2026-12-07)', () => {
+  // RE:BUILD, General Matter and Pacific Fusion: these were counted as open IT roles.
+  for (const title of ['CNC Programmer', 'CNC Programmer (Mill, Lathe & Swiss)', 'Systems Engineer - CAD', 'Principal CAD Systems Engineer - Creo', 'CAD Designer', 'SolidWorks Developer', 'CAM Programmer', 'AutoCAD Drafter']) {
+    assert.equal(isItRole(title), false, title);
+  }
+  assert.equal(isItRole('Camera Software Engineer'), true);
+});
+
 test('job board searches are IT Staffing / Extended Team only', () => {
   const search = { kind: 'jobs', intent: 'Hiring ERP people', query: 'site:greenhouse.io "ERP Analyst" OR "Java Developer"' };
   assert.ok(validateSearch({ ...search, lob: 'ERP' }).errors.some((e) => /hiring signal/.test(e)));

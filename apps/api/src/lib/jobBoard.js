@@ -148,4 +148,30 @@ async function findCareersBoard(name) {
   return best ? { kind: best.kind, slug: best.slug, url: boardUrl(best.kind, best.slug), jobs: best.jobs } : null;
 }
 
-module.exports = { openItRoles, countItRoles, jobBoardOf, boardJobs, boardUrl, slugsFor, findCareersBoard };
+/**
+ * One Ashby posting, read from the company's public board (Ashby has no
+ * per-job API). Forward Deployed Engineer roles are mostly on Ashby boards.
+ * @param {string} url An Ashby job link (jobs.ashbyhq.com/<board>/<job id>).
+ * @returns {Promise<object | null | undefined>} the posting; null when the board
+ *   was read and the job isn't on it (closed); undefined when it isn't an Ashby
+ *   job link or the board can't be read (unknown).
+ */
+async function ashbyPosting(url, { timeout = TIMEOUT_MS } = {}) {
+  const match = String(url || '').match(/jobs\.ashbyhq\.com\/([^/?#]+)\/([0-9a-f-]{36})/i);
+  if (!match) return undefined;
+  const key = `ashby-postings:${match[1].toLowerCase()}`;
+  if (!cache.has(key)) {
+    cache.set(
+      key,
+      axios
+        .get(`https://api.ashbyhq.com/posting-api/job-board/${match[1]}`, { timeout })
+        .then(({ data }) => (data && Array.isArray(data.jobs) ? data.jobs : undefined))
+        .catch(() => undefined)
+    );
+  }
+  const jobs = await cache.get(key);
+  if (!jobs) return undefined;
+  return jobs.find((job) => String(job.id).toLowerCase() === match[2].toLowerCase()) || null;
+}
+
+module.exports = { openItRoles, countItRoles, jobBoardOf, boardJobs, boardUrl, slugsFor, findCareersBoard, ashbyPosting };

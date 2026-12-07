@@ -3,6 +3,7 @@
 // Returns { date: ISO string, method: string } or null when the source
 // doesn't publish a date. CommonJS so the backfill script can require it too.
 const axios = require('axios');
+const { ashbyPosting } = require('./jobBoard');
 
 const TIMEOUT_MS = 8000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)' };
@@ -61,6 +62,11 @@ async function fromLever(url) {
   return result(data.createdAt, 'Lever job API');
 }
 
+async function fromAshby(url) {
+  const posting = await ashbyPosting(url, { timeout: TIMEOUT_MS });
+  return posting ? result(posting.publishedAt, 'Ashby job board') : null;
+}
+
 // Published-date metadata in the page itself (PR Newswire and most news sites).
 async function fromPageMetadata(url) {
   const { data: html } = await axios.get(url, { timeout: TIMEOUT_MS, headers: HEADERS, responseType: 'text' });
@@ -92,6 +98,7 @@ async function findPublishedDate(url, searchPublishedDate) {
   const lookups = [];
   if (url.includes('greenhouse.io')) lookups.push(fromGreenhouse);
   if (url.includes('lever.co')) lookups.push(fromLever);
+  if (url.includes('ashbyhq.com')) lookups.push(fromAshby);
   if (!url.includes('linkedin.com') && !url.includes('sam.gov')) lookups.push(fromPageMetadata);
 
   for (const lookup of lookups) {

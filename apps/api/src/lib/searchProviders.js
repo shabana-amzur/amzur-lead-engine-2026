@@ -141,9 +141,13 @@ function boardJobs(kind, board) {
             // Standard Greenhouse link (not the company's own careers-page URL) so job
             // details, posting date and open-status lookups recognise it.
             .then(({ data }) => (data.jobs || []).map((job) => ({ title: job.title, url: `https://job-boards.greenhouse.io/${board}/jobs/${job.id}` })))
-        : axios
-            .get(`https://api.lever.co/v0/postings/${board}?mode=json`, { timeout: 10000 })
-            .then(({ data }) => (Array.isArray(data) ? data : []).map((job) => ({ title: job.text, url: job.hostedUrl })));
+        : kind === 'ashby'
+          ? axios
+              .get(`https://api.ashbyhq.com/posting-api/job-board/${board}`, { timeout: 10000 })
+              .then(({ data }) => ((data && data.jobs) || []).map((job) => ({ title: job.title, url: job.jobUrl })))
+          : axios
+              .get(`https://api.lever.co/v0/postings/${board}?mode=json`, { timeout: 10000 })
+              .then(({ data }) => (Array.isArray(data) ? data : []).map((job) => ({ title: job.text, url: job.hostedUrl })));
     boardCache.set(key, request.catch(() => []));
   }
   return boardCache.get(key);
@@ -152,8 +156,10 @@ function boardJobs(kind, board) {
 async function findOnJobBoard(displayedLink, title) {
   const greenhouse = (displayedLink || '').match(/greenhouse\.io\s*›\s*([^\s›]+)/i);
   const lever = (displayedLink || '').match(/lever\.co\s*›\s*([^\s›]+)/i);
-  if (!greenhouse && !lever) return null;
-  const jobs = await boardJobs(greenhouse ? 'greenhouse' : 'lever', (greenhouse || lever)[1]);
+  // Ashby: "jobs.ashbyhq.com › coderabbit".
+  const ashby = (displayedLink || '').match(/ashbyhq\.com\s*›\s*([^\s›]+)/i);
+  if (!greenhouse && !lever && !ashby) return null;
+  const jobs = await boardJobs(greenhouse ? 'greenhouse' : lever ? 'lever' : 'ashby', (greenhouse || lever || ashby)[1]);
   const wanted = normalizeTitle(title);
   if (!wanted) return null;
   const match =

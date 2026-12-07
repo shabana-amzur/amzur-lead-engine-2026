@@ -1,9 +1,10 @@
 // Read the actual source of a lead and describe the requirement in plain
 // terms: what role / project / request it is, key facts, a short summary and
-// the key requirement bullets. Uses public job APIs (Greenhouse, Lever) and the
+// the key requirement bullets. Uses public job APIs (Greenhouse, Lever, Ashby) and the
 // press-release page itself, so it costs no search credits.
 // CommonJS so backfill scripts can require it too.
 const axios = require('axios');
+const { ashbyPosting } = require('./jobBoard');
 
 const TIMEOUT_MS = 8000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)' };
@@ -141,6 +142,19 @@ async function fromGreenhouse(url, companyName) {
   return { kind: 'job', headline: data.title, facts, summary, sections, from: 'Greenhouse job posting' };
 }
 
+async function fromAshby(url, companyName) {
+  const posting = await ashbyPosting(url, { timeout: TIMEOUT_MS });
+  if (!posting) return null;
+  const { summary, sections } = pickJobContent(sectionsFromHtml(posting.descriptionHtml || ''), companyName);
+  const facts = [
+    posting.location && { label: 'Location', value: posting.location },
+    posting.workplaceType && { label: 'Workplace', value: posting.workplaceType },
+    posting.employmentType && { label: 'Type', value: posting.employmentType.replace(/([a-z])([A-Z])/g, '$1-$2') },
+    (posting.team || posting.department) && { label: 'Team', value: posting.team || posting.department },
+  ].filter(Boolean);
+  return { kind: 'job', headline: posting.title, facts, summary, sections, from: 'Ashby job posting' };
+}
+
 // Press releases and other articles: headline plus the opening paragraph.
 async function fromArticle(url, companyName) {
   const { data: html } = await axios.get(url, { timeout: TIMEOUT_MS, headers: HEADERS, responseType: 'text' });
@@ -200,6 +214,7 @@ async function findRequirementDetails(url, context = {}) {
   let details = null;
   if (url.includes('lever.co')) details = await fromLever(url, context.companyName);
   else if (url.includes('greenhouse.io')) details = await fromGreenhouse(url, context.companyName);
+  else if (url.includes('ashbyhq.com')) details = await fromAshby(url, context.companyName);
   else if (!url.includes('sam.gov')) {
     try {
       details = await fromArticle(url, context.companyName);

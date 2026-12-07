@@ -19,8 +19,11 @@ function isContractRole(title) {
 // generic titles (Project Manager, Business Analyst) need IT in the job text.
 // DISHER's "Project Manager - Contract" ran equipment installs on a factory
 // floor: not an IT role.
+// Forward Deployed Engineers build and deploy the company's software at its
+// customers (user, 2026-12-07: "fetch opportunities where people are hiring
+// Forward Deployed Engineers in software").
 const IT_TITLE =
-  /\b(software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master|site reliability|sdet|mlops|(qa|quality assurance|test) automation|analytics engineer|full[- ]?stack|\.net|netsuite|suitescript|salesforce|servicenow|sap|dynamics 365)\b/i;
+  /\b(forward[- ]deployed|software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master|site reliability|sdet|mlops|(qa|quality assurance|test) automation|analytics engineer|full[- ]?stack|\.net|netsuite|suitescript|salesforce|servicenow|sap|dynamics 365)\b/i;
 const IT_CONTEXT =
   /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 
@@ -31,12 +34,18 @@ const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|ap
 // aren't IT roles even when the title names a platform ("Head of Sales - Data
 // and Platform Solutions", "Principal Product Manager, Payroll Platform",
 // "Electrical Systems Engineer").
+// Nor are CAD / CAM roles: Amzur doesn't do CAD / CAM or CNC work and has no
+// experience in it (user, 2026-12-07). RE:BUILD's "CNC Programmer" and
+// "Systems Engineer - CAD" and Pacific Fusion's "Principal CAD Systems
+// Engineer - Creo" were being counted as open IT roles.
+const CAD_CAM_TITLE =
+  /\b(cad|cam|cad\/cam|cnc|cae\/cad|solidworks|autocad|auto cad|creo|catia|mastercam|siemens nx|nx cam|fusion 360|g-code|draft(er|ers|sman|sperson|ing))\b/i;
 const NOT_IT_TITLE =
   /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|electrical|mechanical|hardware|manufacturing|technician|controls engineer|field engineer)\b/i;
 
 function isItRole(title, jobText = '') {
   if (NOT_STAFFABLE.test(String(title || ''))) return false;
-  if (NOT_IT_TITLE.test(String(title || ''))) return false;
+  if (NOT_IT_TITLE.test(String(title || '')) || CAD_CAM_TITLE.test(String(title || ''))) return false;
   if (IT_TITLE.test(String(title || ''))) return true;
   return IT_CONTEXT.test(`${title || ''} ${jobText || ''}`);
 }
@@ -49,4 +58,4 @@ function isServicesFirm(industry) {
   return SERVICES_FIRM_INDUSTRY.test(String(industry || ''));
 }
 
-module.exports = { isContractRole, isItRole, isServicesFirm, CONTRACT_ROLE_TITLE };
+module.exports = { isContractRole, isItRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };

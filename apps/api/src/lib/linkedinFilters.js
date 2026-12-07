@@ -194,15 +194,16 @@ function classifyLinkedInPost(url, text) {
   if (WEBSITE_WORK.test(ask.askOnly) && !APPLICATION_WORK.test(ask.askOnly)) {
     return { ok: false, reason: 'website development (not an Amzur service)' };
   }
+  if (cadCamNeed(ask.askOnly)) return { ok: false, reason: 'CAD / CAM software (not an Amzur service)' };
   if (!AMZUR_SERVICE.test(ask.askOnly)) return { ok: false, reason: 'not asking for an Amzur service' };
   return { ok: true, ask: ask.text };
 }
 
 /**
  * Needs Amzur doesn't take on, for any kind of lead (job post, RFP, tender,
- * news), judged on its title / headline: website-only work and fractional /
- * interim executive roles. LinkedIn posts get these and more checks in
- * classifyLinkedInPost.
+ * news), judged on its title / headline: website-only work, fractional /
+ * interim executive roles, Shopify store work and CAD / CAM software.
+ * LinkedIn posts get these and more checks in classifyLinkedInPost.
  * @returns {string|null} the reason, or null when the need is in scope
  */
 // Shopify store work (set-up, migration, themes, store upkeep): Amzur no
@@ -211,12 +212,38 @@ function classifyLinkedInPost(url, text) {
 const SHOPIFY_STORE_WORK =
   /\b(shopify (store|site|website|theme|migration|setup|set-up|plus store)|(store|site) (setup|set-up|migration)\b.{0,60}\bshopify|(migrat\w*|mov(e|ing)|switch(ing)?) (it |our store |the store )?(to|from|onto) shopify|shopify (app integration & setup|ongoing support))\b/i;
 
+// CAD / CAM software and CNC work (design, drafting, machining software and
+// its licences, set-up, programming): Amzur doesn't do it and has no
+// experience in it (user, 2026-12-07, for manufacturing). Not in Amzur's
+// product engineering stack (amzur.com/software-solutions/digital-product-engineering:
+// React, Next.js, Node.js, Python, Java, .NET, AWS, Azure, Kubernetes, Docker,
+// PostgreSQL, MongoDB, OpenAI / Gemini / Claude, RAG). A need that is mainly
+// ERP / MES / CRM work and also mentions CAD (an ERP-to-CAD integration) stays.
+const CAD_CAM_WORK =
+  /\b(cad\/cam|cad-cam|cad\/cae|computer[- ]aided (design|manufacturing|drafting)|(cad|cam|cae) (software|system|systems|tools?|licen[cs]es?|services|design|drafting|modell?ing|programming|seats?|upgrade|implementation|platform|solution|solutions)|cnc (programming|programmer|software|machining)|solidworks|autocad|mastercam|catia|creo parametric|siemens nx|fusion 360|g-code|toolpaths?)\b/i;
+const MAIN_NEED_NOT_CAD = /\b(erp|netsuite|sap|dynamics 365|business central|mes|manufacturing execution|crm|salesforce)\b/i;
+
+function cadCamNeed(text) {
+  const value = String(text || '');
+  return CAD_CAM_WORK.test(value) && !MAIN_NEED_NOT_CAD.test(value);
+}
+
+// Job postings: the whole posting counts. A role that asks for CAD / CAM
+// experience, even as one option among others, is one Amzur can't staff
+// (RE:BUILD, flagged 2026-12-07: "Forward Deployed Software Engineer -
+// Manufacturing Systems" wanting "experience in at least one of manufacturing
+// software, CAD/CAM software, robotics ... or MES").
+function cadCamJob(jobText) {
+  return CAD_CAM_WORK.test(String(jobText || ''));
+}
+
 function outOfScopeNeed(text) {
   const value = String(text || '');
   if (SHOPIFY_STORE_WORK.test(value)) return 'Shopify store work (Amzur no longer offers Shopify)';
+  if (cadCamNeed(value)) return 'CAD / CAM software (not an Amzur service)';
   if (WEBSITE_WORK.test(value) && !APPLICATION_WORK.test(value)) return 'website development (not an Amzur service)';
   if (EXECUTIVE_TITLE.test(value) || EXECUTIVE_ROLE.test(value)) return 'a fractional / interim executive role, not a delivery partner';
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK };
+module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob };
