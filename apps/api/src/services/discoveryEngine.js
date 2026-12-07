@@ -2355,11 +2355,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ⏭️  Skipped: ${companyName} (role asks for CAD / CAM experience: not an Amzur skill)`);
             return;
           }
-          // A role asking for Salesforce: Amzur doesn't do Salesforce (user,
-          // 2026-12-07). Judged on the title and the posting's requirements,
-          // not the company blurb ("customers include Salesforce").
-          if (salesforceRole(`${result.title || ''} ${(requirement?.sections || []).flatMap((s) => s.bullets || []).join(' ')} ${(requirement?.stack || []).join(' ')}`)) {
-            console.log(`   ⏭️  Skipped: ${companyName} (role asks for Salesforce: not an Amzur service)`);
+          // A Salesforce role (Salesforce Developer / Admin ...): Amzur doesn't
+          // do Salesforce. Other IT roles that integrate with it are kept (user, 2026-12-07).
+          if (salesforceRole(result.title || '')) {
+            console.log(`   ⏭️  Skipped: ${companyName} (Salesforce role: not an Amzur service)`);
             return;
           }
           // VB6 / Oracle Forms search: the posting itself must name the technology;

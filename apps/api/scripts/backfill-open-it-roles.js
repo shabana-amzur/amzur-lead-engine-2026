@@ -5,8 +5,8 @@
 // Only leads without the role list are done, so it runs once per lead; and,
 // once, leads whose roles were saved without each posting's link and tech
 // stack (added 2026-12-07 for the lead page's "Other IT roles" list), and
-// once more to leave out roles asking for Salesforce (2026-12-07: Amzur
-// doesn't do Salesforce; counts made since carry salesforceRoles).
+// once more to leave out Salesforce roles, judged on the title (2026-12-07:
+// Amzur doesn't do Salesforce; counts made since carry salesforceRule 'title').
 // DRY_RUN=1 prints the changes only.
 const { PrismaClient } = require('@prisma/client');
 const { openItRoles, jobBoardOf } = require('../src/lib/jobBoard');
@@ -21,7 +21,7 @@ async function main() {
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
-    return jobBoardOf(s.tavilyUrl) && (!roles || roles.some((role) => !('url' in role)) || !('salesforceRoles' in s.openItRoles));
+    return jobBoardOf(s.tavilyUrl) && (!roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title');
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {

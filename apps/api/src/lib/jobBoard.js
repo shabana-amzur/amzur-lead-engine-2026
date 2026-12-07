@@ -179,18 +179,16 @@ async function openItRoles(url) {
   const shared = new Set(
     jobs.length >= 4 ? [...new Set(stacks.flat())].filter((tech) => stacks.filter((stack) => stack.includes(tech)).length >= minShared) : []
   );
-  const fullStackOf = (job) => techStack(job.text, Infinity).filter((tech) => !shared.has(tech));
-  const stackOf = (job) => fullStackOf(job).slice(0, MAX_STACK);
-  // Roles asking for Salesforce aren't counted: Amzur doesn't do Salesforce
-  // (user, 2026-12-07). Judged on the title and the posting's own stack (the
-  // company blurb shared by every posting is left out above).
-  const asksSalesforce = (job) => salesforceRole(job.title) || fullStackOf(job).includes('Salesforce');
-  const it = itAll.filter((job) => !asksSalesforce(job));
+  const stackOf = (job) => techStack(job.text, Infinity).filter((tech) => !shared.has(tech)).slice(0, MAX_STACK);
+  // Salesforce roles aren't counted: Amzur doesn't do Salesforce. Judged on
+  // the title; other IT roles that integrate with Salesforce stay (user, 2026-12-07).
+  const it = itAll.filter((job) => !salesforceRole(job.title));
   // NetSuite roles among all jobs (a "NetSuite Financial Analyst" isn't counted as IT).
   const netsuite = jobs.filter((job) => NETSUITE_TITLE.test(job.title || ''));
   return {
     itRoles: it.length,
     salesforceRoles: itAll.length - it.length,
+    salesforceRule: 'title',
     netsuiteRoles: netsuite.length,
     netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
     totalRoles: jobs.length,

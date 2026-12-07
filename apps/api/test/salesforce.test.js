@@ -3,10 +3,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { salesforceRole, salesforceNeed, outOfScopeNeed } = require('../src/lib/linkedinFilters');
 
-test('a role asking for Salesforce is ignored', () => {
+test('Salesforce roles are ignored, other IT roles are kept', () => {
   assert.equal(salesforceRole('Senior Salesforce Developer'), true);
-  assert.equal(salesforceRole('Forward Deployed Engineer: integrations with Salesforce, Python, GraphQL'), true);
-  assert.equal(salesforceRole('Senior Software Engineer: TypeScript, Node.js, AWS'), false);
+  assert.equal(salesforceRole('SFDC Administrator'), true);
+  assert.equal(salesforceRole('Forward Deployed Engineer (AI Solutions) - UKI Market'), false);
+  assert.equal(salesforceRole('Senior Software Engineer'), false);
   // An investor or a building is not the platform.
   assert.equal(salesforceRole('Backed by Salesforce Ventures and Accel'), false);
   assert.equal(salesforceRole('Our office in Salesforce Tower'), false);

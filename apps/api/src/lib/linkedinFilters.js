@@ -246,9 +246,15 @@ function cadCamJob(jobText) {
 const SALESFORCE = /\bsalesforce\b(?!\s+(ventures|tower|park|arena|foundation)\b)/i;
 const NETSUITE_WORK = /\b(netsuite|erp)\b/i;
 
-/** A job title or requirements that ask for Salesforce. */
-function salesforceRole(text) {
-  return SALESFORCE.test(String(text || ''));
+// A Salesforce role is one whose title names it (Salesforce Developer /
+// Admin / Consultant, SFDC Engineer). Other IT roles that integrate with
+// Salesforce among other systems are kept (user, 2026-12-07: "we can take
+// other IT roles, ignoring salesforce roles").
+const SALESFORCE_TITLE = /\b(salesforce|sfdc)\b(?!\s+(ventures|tower|park|arena|foundation)\b)/i;
+
+/** A job title that is a Salesforce role. */
+function salesforceRole(title) {
+  return SALESFORCE_TITLE.test(String(title || ''));
 }
 
 /** A need (LinkedIn ask, enquiry, RFP) for Salesforce work that isn't NetSuite work. */
