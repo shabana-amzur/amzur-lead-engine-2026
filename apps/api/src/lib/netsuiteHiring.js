@@ -32,13 +32,56 @@ function netsuiteRole(title) {
   return { roleType, service };
 }
 
+// ERPs and accounting systems companies move to NetSuite from (SAP, Oracle and
+// Dynamics 365 / NAV added 2026-12-07; moving off SAP is still ERP work Amzur does).
+const FROM_SYSTEMS =
+  '(quickbooks( online| desktop| enterprise)?|sage( intacct| 50| 100| 200| 300| x3)?|intacct|xero|tally( prime)?|zoho books|peachtree|acumatica|sap( business one| b1| ecc| s\\/4 ?hana| r\\/3)?|oracle( ebs| e-business suite| fusion( cloud)?( erp)?| jd edwards)?|jd edwards|microsoft dynamics( 365| nav| gp| ax)?|dynamics( 365| nav| gp| ax)?( business central)?|business central|great plains|navision|epicor|infor|odoo|spreadsheets|excel)';
 // Adopting NetSuite: implementing it, moving to it. ("NetSuite implementation
 // experience" is a skill asked for, not a project.)
-const ADOPTING =
-  /\b(implement(ing)? net ?suite|implementation of net ?suite|net ?suite implementation(?!s? (experience|background|projects?\b|skills?))|(migrat\w+|mov(e|ing)|transition(ing)?|switch(ing)?|convert(ing)?) (from [\w\s/.&-]{1,40}? )?to net ?suite|(quickbooks|sage( intacct)?|xero|dynamics gp|great plains|sap business one|intacct|acumatica|peachtree|tally) to net ?suite|new net ?suite (instance|implementation|rollout|environment)|net ?suite (go[- ]live|rollout|roll-out|launch)|recently (selected|purchased|chose) net ?suite)\b/i;
+const ADOPTING = new RegExp(
+  String.raw`\b(implement(ing)? net ?suite|implementation of net ?suite|net ?suite implementation(?!s? (experience|background|projects?\b|skills?))|(migrat\w+|mov(e|ing)|transition(ing)?|switch(ing)?|convert(ing)?) (from [\w\s/.&-]{1,40}? )?to net ?suite|${FROM_SYSTEMS} to net ?suite|new net ?suite (instance|implementation|rollout|environment)|net ?suite (go[- ]live|rollout|roll-out|launch)|recently (selected|purchased|chose) net ?suite)\b`,
+  'i'
+);
 // Already running NetSuite.
 const EXISTING =
   /\b(our (current |existing )?net ?suite|existing net ?suite|(administer|maintain|support|optimi[sz]e|enhance|own|manage)\w* (our |the |and \w+ )?net ?suite|net ?suite (administrator|administration|environment|instance|roadmap|enhancements|optimi[sz]ation)|primary net ?suite)\b/i;
+
+// NetSuite and integration skills a posting asks for (user, 2026-12-07, NetSuite
+// opportunity spec item 4), read by rules so they show even without the AI
+// summary, and added to the AI's list when it left them out.
+const NETSUITE_SKILLS = [
+  ['SuiteScript 2.x', /\bsuite ?script\s*2(\.[01x])?\b/i],
+  ['SuiteScript 1.0', /\bsuite ?script\s*1(\.0)?\b/i],
+  ['SuiteScript', /\bsuite ?scripts?\b/i],
+  ['SuiteTalk', /\bsuite ?talk\b/i],
+  ['SuiteFlow', /\bsuite ?flow\b/i],
+  ['SuiteBuilder', /\bsuite ?builder\b/i],
+  ['SuiteCloud / SDF', /\b(suite ?cloud|sdf)\b/i],
+  ['SuiteQL', /\bsuite ?ql\b/i],
+  ['SuiteAnalytics', /\bsuite ?analytics\b/i],
+  ['RESTlets', /\brestlets?\b/i],
+  ['NetSuite REST / SOAP APIs', /\b(rest|soap)\b[^.]{0,40}\b(api|web services)\b|\b(rest|soap) web services\b/i],
+  ['Celigo', /\bceligo\b/i],
+  ['Boomi', /\bboomi\b/i],
+  ['MuleSoft', /\bmule ?soft\b/i],
+];
+
+/** NetSuite / integration skills named in a posting, in the list's order. */
+function netsuiteSkills(text) {
+  const value = String(text || '');
+  const found = NETSUITE_SKILLS.filter(([, pattern]) => pattern.test(value)).map(([name]) => name);
+  // A specific SuiteScript version makes the plain "SuiteScript" redundant.
+  return found.filter((name) => name !== 'SuiteScript' || !found.some((other) => /^SuiteScript \d/.test(other)));
+}
+
+/** The AI's skills plus rule-found ones it didn't name, at most `max`. */
+function mergeSkills(aiSkills, ruleSkills, max = 8) {
+  const key = (skill) => skill.toLowerCase().replace(/[^a-z]/g, '').replace(/\d.*$/, '');
+  const named = (aiSkills || []).map(key);
+  // Already named when one name contains the other ("SDF" and "SuiteCloud / SDF").
+  const extra = (ruleSkills || []).filter((skill) => !named.some((n) => n.includes(key(skill).slice(0, 8)) || (n.length >= 3 && key(skill).includes(n))));
+  return [...(aiSkills || []), ...extra].slice(0, max);
+}
 
 // Words about the candidate, not the company.
 const CANDIDATE_EXPERIENCE = /\b(experience|experienced|preferabl[ey]|background|familiar(ity)?|track record|proven|years)\b/i;
@@ -56,7 +99,8 @@ function statusByRules(text) {
 }
 
 function quoteAround(text, match) {
-  const start = Math.max(0, text.lastIndexOf('. ', match.index) + 2);
+  const stop = text.lastIndexOf('. ', match.index);
+  const start = stop === -1 ? 0 : stop + 2;
   const end = text.indexOf('. ', match.index + match[0].length);
   return text.slice(start, end === -1 ? undefined : end + 1).trim().slice(0, 220);
 }
@@ -68,7 +112,7 @@ Return only JSON:
 {"status": "adopting" | "existing" | "unclear",
  "evidence": "<the words from the posting that show the status, or null>",
  "skills": ["<up to 6 NetSuite / technical skills asked for>"],
- "challenges": ["<up to 3 business challenges or projects the posting points to, e.g. 'moving off QuickBooks', 'integrating Shopify orders'>"],
+ "challenges": ["<up to 3 business challenges or projects the posting points to, e.g. 'moving from SAP to NetSuite', 'moving off QuickBooks', 'integrating Shopify orders'>"],
  "summary": "<two sentences: what they are hiring for and what it suggests about their NetSuite needs>"}
 "adopting": they are implementing or moving to NetSuite. "existing": they already run NetSuite. "unclear": the posting doesn't say. Judge from the posting text, not the title alone. Wording about the candidate ("experience with NetSuite implementations", "preferably with ERP implementations", "background in") describes skills, not the company's own project.`;
 
@@ -135,7 +179,7 @@ async function analyseNetSuiteJob({ company, title, text = '', openRoles = null 
     service,
     status,
     evidence,
-    skills: byAi ? byAi.skills : [],
+    skills: mergeSkills(byAi ? byAi.skills : [], netsuiteSkills(`${title} ${text}`)),
     challenges: byAi ? byAi.challenges : [],
     summary: byAi ? byAi.summary : null,
     netsuiteRoles,
@@ -163,4 +207,4 @@ function isNetSuiteHiringLead(lead) {
   return !!s.netsuiteHiring || NETSUITE_TITLE.test([s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '));
 }
 
-module.exports = { NETSUITE_TITLE, cleanJobTitle, netsuiteIntent, netsuiteRole, statusByRules, analyseNetSuiteJob, isNetSuiteHiringLead, nextAction };
+module.exports = { NETSUITE_TITLE, FROM_SYSTEMS, netsuiteSkills, mergeSkills, cleanJobTitle, netsuiteIntent, netsuiteRole, statusByRules, analyseNetSuiteJob, isNetSuiteHiringLead, nextAction };

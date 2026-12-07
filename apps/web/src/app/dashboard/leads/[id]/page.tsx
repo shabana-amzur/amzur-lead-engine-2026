@@ -26,6 +26,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 // The lead page's tabs (2026-12-06): a short Overview, the rest one click away.
+// NetSuite / ERP project status colours: a confirmed or open need stands out; a hire or a hunch doesn't.
+const ERP_STATUS_TONE: Record<string, string> = {
+  Active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Announced: 'bg-blue-50 text-blue-700 border-blue-200',
+  Hiring: 'bg-amber-50 text-amber-800 border-amber-200',
+  Unconfirmed: 'bg-gray-50 text-gray-600 border-gray-200',
+};
+
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'approach', label: 'Approach' },
@@ -342,6 +350,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     </span>
                   )}
                 </span>
+                {/* NetSuite / ERP leads: opportunity category and project status (api lib/netsuiteOpportunity.js, 2026-12-07). */}
+                {lead.erpOpportunity && (
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-xs font-medium border ${ERP_STATUS_TONE[lead.erpOpportunity.status] || ERP_STATUS_TONE.Unconfirmed}`}
+                    title={lead.erpOpportunity.reason}
+                  >
+                    {lead.erpOpportunity.category ? `${lead.erpOpportunity.category} · ` : ''}
+                    {lead.erpOpportunity.status}
+                  </span>
+                )}
                 <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
                   {lead.industry || 'Other'}{isPriorityIndustry(lead.industry) && (
                     <span className="inline-flex items-center gap-0.5 ml-1">
@@ -372,6 +390,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   );
                 })()}
               </div>
+              {lead.erpOpportunity && <p className="text-xs text-gray-600 mt-1.5">{lead.erpOpportunity.reason}</p>}
             </div>
           </div>
 

@@ -354,7 +354,6 @@ function DateRangeFilter({
 const SIDEBAR_SHORT: Record<string, string> = {
   'Cloud & Managed Services': 'Cloud & Managed',
   'Application Development': 'App Development',
-  'Offshore Extended Team': 'Offshore Team',
   'Pharma & Life Sciences': 'Pharma & Life Sci.',
   'MedTech & Diagnostics': 'MedTech',
   'Distribution & Wholesale': 'Distribution',
@@ -832,7 +831,8 @@ export default function DashboardPage() {
                   'services',
                   'Services',
                   <>
-                    {LOB_OPTIONS.map(({ value: lob, label }) =>
+                    {/* Offshore Extended Team taken off the sidebar (user, 2026-12-07). */}
+                    {LOB_OPTIONS.filter(({ value }) => value !== 'Offshore').map(({ value: lob, label }) =>
                       item({
                         id: `lob-${lob}`,
                         icon: SERVICE_ICONS[lob] || 'list',

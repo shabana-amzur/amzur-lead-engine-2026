@@ -36,6 +36,8 @@ const { currentEligibility, checkEligibility } = require('../lib/eligibilityAgen
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { techStack } = require('../lib/jobBoard');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { netsuiteOpportunity } = require('../lib/netsuiteOpportunity');
 
 // A job posting's tech stack. Leads read before 2026-12-07 have none stored:
 // it comes from the stored posting text instead (title, summary, key bullets).
@@ -67,7 +69,9 @@ function withChecks(rawLead: any) {
   // get those extra services; the reason is shown beside them.
   const noItTeam = HIRING_LOBS.has(lead.lob) ? noItTeamReason(lead) : null;
   const eligibility = lead.signals?.leadType === 'inbound_form' ? null : currentEligibility(lead);
-  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, eligibility, ...(enquiry ? { enquiry } : {}) };
+  // NetSuite / ERP leads: opportunity category and project status (2026-12-07).
+  const erpOpportunity = netsuiteOpportunity(lead);
+  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, eligibility, erpOpportunity, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)

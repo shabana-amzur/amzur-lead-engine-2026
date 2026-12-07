@@ -141,6 +141,12 @@ const TECH = [
   ['TensorFlow', /\btensorflow\b/gi],
   ['Salesforce', /\bsalesforce\b/gi],
   ['ServiceNow', /\bservicenow\b/gi],
+  // NetSuite and integration platforms (2026-12-07).
+  ['SuiteScript', /\bsuite ?scripts?\b/gi],
+  ['SuiteTalk', /\bsuite ?talk\b/gi],
+  ['Celigo', /\bceligo\b/gi],
+  ['Boomi', /\bboomi\b/gi],
+  ['MuleSoft', /\bmule ?soft\b/gi],
   ['Playwright', /\bplaywright\b/gi],
   ['Cypress', /\bcypress\b/gi],
   ['Selenium', /\bselenium\b/gi],
