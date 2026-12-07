@@ -2025,8 +2025,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
   // Skip companies we already have. Compare by company name: job-board results
   // all share a domain (jobs.lever.co), so domains can't identify a company.
-  const existingLeads = await prisma.lead.findMany({ select: { companyName: true } });
+  const existingLeads = await prisma.lead.findMany({ select: { companyName: true, signals: true } });
   const seenCompanies = new Set(existingLeads.map((lead) => companyKey(lead.companyName)));
+  // And by source link: a lead renamed by hand (LSP44 -> project44, 2026-12-07)
+  // would otherwise come back under the job board's name.
+  const seenSourceUrls = new Set(existingLeads.map((lead) => lead.signals?.tavilyUrl).filter(Boolean));
 
   console.log(`📊 ${existingLeads.length} existing leads in database`);
 
@@ -2058,6 +2061,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
       const domain = extractDomain(result.url);
       if (!domain) continue;
+      if (search.kind !== 'linkedin' && seenSourceUrls.has(result.url)) continue;
 
       if (search.kind === 'linkedin') {
         if (await saveLinkedInLead(search, result, seenCompanies)) newLeadsFound++;
