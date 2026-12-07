@@ -7,7 +7,7 @@
 //   SMTP_USER, SMTP_PASS   the sending account and its app password (required;
 //                          without them alerts are off and scans just log it)
 //   SMTP_HOST, SMTP_PORT   default smtp.gmail.com, 465
-//   ALERT_EMAIL_TO         default social@amzur.com, marketing@amzur.com (comma-separated)
+//   ALERT_EMAIL_TO         default social@amzur.com, marketing@amzur.com, shabana.sheik@amzur.com (comma-separated)
 //   ALERT_EMAIL_FROM       default SMTP_USER
 //   DASHBOARD_URL          default https://amzur-lead-engine-2026.vercel.app
 // Each emailed lead is marked signals.alertedAt so it is never emailed twice.
@@ -18,8 +18,8 @@ const { scoreLead } = require('./leadScore');
 const { shownInMainList } = require('./leadVisibility');
 
 const HOT_SCORE = 75;
-// Both marketing inboxes (marketing@ added 2026-12-03).
-const DEFAULT_TO = 'social@amzur.com, marketing@amzur.com';
+// Both marketing inboxes (marketing@ added 2026-12-03) and Shabana (2026-12-07).
+const DEFAULT_TO = 'social@amzur.com, marketing@amzur.com, shabana.sheik@amzur.com';
 const DEFAULT_DASHBOARD = 'https://amzur-lead-engine-2026.vercel.app';
 
 const LOB_LABELS = {

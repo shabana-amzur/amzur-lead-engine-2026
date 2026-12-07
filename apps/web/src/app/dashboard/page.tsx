@@ -540,7 +540,7 @@ export default function DashboardPage() {
         // The email alert to the marketing inbox (lib/alerts.js): sent, or why not.
         const alert = result.alert;
         const emailed = alert?.sent
-          ? ` Emailed ${alert.count} lead${alert.count === 1 ? '' : 's'} to social@amzur.com.`
+          ? ` Emailed ${alert.count} lead${alert.count === 1 ? '' : 's'} to the marketing team.`
           : alert && (alert.error || (alert.count > 0 && alert.reason))
             ? ` Email alert not sent: ${alert.error || alert.reason}.`
             : '';
