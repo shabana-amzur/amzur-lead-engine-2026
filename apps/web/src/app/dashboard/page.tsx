@@ -1345,17 +1345,18 @@ export default function DashboardPage() {
                 })}
               </ul>
               <div className="hidden overflow-x-auto xl:block">
-                {/* Fixed column widths: Intent Signal takes the free width, so the
-                    signal fits on one or two lines (2026-12-06). */}
-                <table className="w-full table-fixed">
+                {/* Fixed column widths: Company takes the free width; Intent
+                    Signal is kept narrow (2026-12-07). The minimum width keeps
+                    Company readable on smaller screens (the table scrolls). */}
+                <table className="w-full min-w-[1260px] table-fixed">
                   <colgroup>
                     <col style={{ width: '80px' }} />
-                    <col style={{ width: '16%' }} />
+                    <col />
                     {verifiedView && <col style={{ width: '200px' }} />}
                     <col style={{ width: '192px' }} />
                     <col style={{ width: '148px' }} />
                     <col style={{ width: '120px' }} />
-                    <col />
+                    <col style={{ width: '240px' }} />
                     <col style={{ width: '100px' }} />
                     <col style={{ width: '120px' }} />
                     <col style={{ width: '92px' }} />
