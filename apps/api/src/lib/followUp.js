@@ -60,4 +60,18 @@ function applyFollowUp(workflow, body, who) {
   return { entries };
 }
 
-module.exports = { CALL_PEOPLE, LEAD_STATUSES, hasFollowUp, applyFollowUp };
+// Statuses that mean someone has acted on the lead.
+const WORKED_STATUSES = new Set(['contacted', 'replied', 'meeting', 'won']);
+
+/**
+ * The team is working on this lead: verified, or followed up (email sent,
+ * call scheduled, a lead status), or moved past "new". Such leads are never
+ * deleted by the cleanups and stay listed when their post or posting is gone
+ * (user, 2026-12-07, Phil Vella: "we are following with him and scheduled a call").
+ */
+function isWorkedOn(lead) {
+  const w = (lead && lead.signals && lead.signals.workflow) || {};
+  return !!(w.verified || w.emailSent || w.callScheduled || w.leadStatus || WORKED_STATUSES.has(w.status));
+}
+
+module.exports = { CALL_PEOPLE, LEAD_STATUSES, hasFollowUp, applyFollowUp, isWorkedOn };

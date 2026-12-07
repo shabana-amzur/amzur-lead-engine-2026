@@ -11,6 +11,8 @@ export const INDUSTRY_OPTIONS = [
   { value: 'Distribution & Wholesale', label: 'Distribution & Wholesale', icon: '🚚', priority: true, badge: 'bg-orange-100 text-orange-800' },
   { value: 'Financial Services', label: 'Financial Services', icon: '🏦', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Technology', label: 'Technology', icon: '💻', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  // Set from the buyer, not keywords: education RFPs (schools, districts, colleges, universities), since 2026-12-07.
+  { value: 'Education', label: 'Education', icon: '🎓', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Other', label: 'Other', icon: '•', priority: false, badge: 'bg-gray-50 text-gray-500' },
 ];
 

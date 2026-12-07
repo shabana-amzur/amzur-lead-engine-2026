@@ -12,6 +12,8 @@ type Counted = {
   totalRoles?: number;
   // Roles asking for Salesforce, left out of the count (since 2026-12-07).
   salesforceRoles?: number;
+  // SAP roles, left out of the count (since 2026-12-07).
+  sapRoles?: number;
   // url and stack: each posting's link and the technologies it asks for (saved since 2026-12-07).
   roles?: { title: string; location?: string | null; url?: string | null; stack?: string[] }[];
   boardUrl?: string;
@@ -82,7 +84,7 @@ export default function OpenItRoles({
       <p className="mt-0.5 text-xs text-gray-500">
         {counted.itRoles} open IT role{counted.itRoles === 1 ? '' : 's'}
         {typeof counted.totalRoles === 'number' && ` of ${counted.totalRoles} jobs`} on their public job board{checked ? `, counted on ${checked}` : ''}. Sales,
-        marketing, product-manager, HR, finance and hardware roles, internships{counted.salesforceRoles ? ` and ${counted.salesforceRoles} Salesforce role${counted.salesforceRoles === 1 ? '' : 's'} (not an Amzur service)` : ' and Salesforce roles'} are not counted.
+        marketing, product-manager, HR, finance and hardware roles, internships, Salesforce roles{counted.salesforceRoles ? ` (${counted.salesforceRoles})` : ''} and SAP roles{counted.sapRoles ? ` (${counted.sapRoles})` : ''} are not counted: Salesforce and SAP aren't Amzur services.
         {pitching && ' Next to each role: the Amzur service to pitch for it.'} Under each role: the tech stack its posting asks for.
       </p>
       {fde.length >= 2 && (

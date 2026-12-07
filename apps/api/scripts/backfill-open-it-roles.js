@@ -6,7 +6,8 @@
 // once, leads whose roles were saved without each posting's link and tech
 // stack (added 2026-12-07 for the lead page's "Other IT roles" list), and
 // once more to leave out Salesforce roles, judged on the title (2026-12-07:
-// Amzur doesn't do Salesforce; counts made since carry salesforceRule 'title').
+// Amzur doesn't do Salesforce; counts made since carry salesforceRule 'title'),
+// and SAP roles likewise (2026-12-07, sapRule 'title').
 // DRY_RUN=1 prints the changes only.
 const { PrismaClient } = require('@prisma/client');
 const { openItRoles, jobBoardOf } = require('../src/lib/jobBoard');
@@ -21,7 +22,7 @@ async function main() {
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
-    return jobBoardOf(s.tavilyUrl) && (!roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title');
+    return jobBoardOf(s.tavilyUrl) && (!roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title');
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {
@@ -38,7 +39,7 @@ async function main() {
           ? hiringIntent({ title, company: lead.companyName, lob: 'Extended', itRoles: counted.itRoles, roles: counted.roles })
           : counted.itRoles >= 3 ? `${base} · ${counted.itRoles} open IT roles` : base;
         const before = s.openItRoles ? s.openItRoles.itRoles : '-';
-        console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce left out (${counted.boardUrl}) | ${intentSignal}${dryRun ? ' (DRY RUN)' : ''}`);
+        console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce and ${counted.sapRoles} SAP left out (${counted.boardUrl}) | ${intentSignal}${dryRun ? ' (DRY RUN)' : ''}`);
         if (dryRun) return;
         await prisma.lead.update({
           where: { id: lead.id },

@@ -4,6 +4,8 @@
 // kept, so the company stays in that list instead of coming back unmarked. Safe to run repeatedly; does nothing once clean.
 // DRY_RUN=1 lists what would be deleted without deleting.
 const { PrismaClient } = require('@prisma/client');
+// Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
+const { isWorkedOn } = require('../src/lib/followUp');
 const { markedNotRelevant } = require('../src/lib/notRelevant');
 
 const dryRun = process.env.DRY_RUN === '1';
@@ -19,6 +21,7 @@ function companyKey(name) {
 // Order a company's copies: the one to keep first.
 function keepOrder(a, b) {
   return (
+    Number(isWorkedOn(b)) - Number(isWorkedOn(a)) ||
     Number(markedNotRelevant(b)) - Number(markedNotRelevant(a)) ||
     (b.leadScore ?? 0) - (a.leadScore ?? 0) ||
     new Date(a.discoveredAt).getTime() - new Date(b.discoveredAt).getTime()

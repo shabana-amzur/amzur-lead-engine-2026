@@ -142,3 +142,19 @@ model SearchSetting {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// A screenshot of a verified lead's LinkedIn post (user, 2026-12-07: "Even if
+// the linkedin post deleted, take screenshot of the post and show it, only if
+// we consider it as verified lead"). Taken when the lead is ticked "Verified"
+// (lib/postSnapshot.js), so the post can still be shown after it is deleted.
+model LeadSnapshot {
+  id          String   @id @default(cuid())
+  leadId      String
+  kind        String   @default("linkedin_post")
+  contentType String
+  data        Bytes
+  sourceUrl   String?
+  takenAt     DateTime @default(now())
+
+  @@index([leadId])
+}

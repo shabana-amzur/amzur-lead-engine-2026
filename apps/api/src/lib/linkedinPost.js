@@ -190,4 +190,4 @@ async function readLinkedInPost(url) {
   return { post: null, removed: (await postDeletedPerEmbed(url)) === true };
 }
 
-module.exports = { fetchLinkedInPost, readLinkedInPost, postDeletedPerEmbed, isPostRemoved, requirementFromPost, structurePost };
+module.exports = { fetchLinkedInPost, readLinkedInPost, postDeletedPerEmbed, isPostRemoved, requirementFromPost, structurePost, postUrn };

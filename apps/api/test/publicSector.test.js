@@ -46,10 +46,26 @@ test('public pension / retirement systems are public bodies (Pennsylvania SERS, 
   }
 });
 
-test('an RFP for a school district is a public buyer, even when the name was misread (Harlem, 2026-12-07)', () => {
+test('an RFP for a village or town is a public buyer, even when the name was misread (2026-12-07)', () => {
   const { publicSectorReason } = require('../src/lib/publicSector');
   assert.equal(
-    publicSectorReason({ name: 'ERP Software & Implementation -', title: 'ERP Software & Implementation - Request for Proposals - Harlem Unit School District 122 Bid & RFP - Due Jan 15, 2027 | Starbridge' }),
+    publicSectorReason({ name: 'ERP Software & Implementation -', title: 'ERP Software & Implementation - Request for Proposals - Village of Western Springs Bid & RFP - Due Dec 10, 2026 | Starbridge' }),
     'government tender'
   );
+});
+
+test('education ERP RFPs are leads anywhere in the target regions; other education RFPs, public bodies and education job posts are not (2026-12-07)', () => {
+  const { publicSectorReason, isEducationRfp } = require('../src/lib/publicSector');
+  const harlem = 'ERP Software & Implementation - Request for Proposals - Harlem Unit School District 122 Bid & RFP - Due Jan 15, 2027 | Starbridge';
+  assert.equal(publicSectorReason({ name: 'Harlem Unit School District 122', title: harlem }), null);
+  assert.equal(isEducationRfp({ name: 'Springfield Public Schools', title: 'RFP for Financial Management System replacement' }), true);
+  assert.equal(isEducationRfp({ name: 'State University', title: 'Tender: Workday HCM implementation services', tender: true }), true);
+  // ERP lead filed as such, with a general title.
+  assert.equal(isEducationRfp({ name: 'Lake County School District', title: 'Request for Proposals', lob: 'ERP' }), true);
+  // Not ERP: cloud hosting, a student information system, broadband.
+  assert.notEqual(publicSectorReason({ name: 'University College Dublin', title: 'Cloud hosting services', tender: true }), null);
+  assert.equal(isEducationRfp({ name: 'Springfield Public Schools', title: 'RFP for Student Information System' }), false);
+  // Not RFPs: a university hiring, a city's RFP.
+  assert.equal(publicSectorReason({ name: 'State University', title: 'Senior Software Engineer' }), 'public body');
+  assert.notEqual(publicSectorReason({ name: 'City of Eastvale', title: 'ERP System Procurement (Request for Proposal)' }), null);
 });

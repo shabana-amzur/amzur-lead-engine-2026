@@ -12,7 +12,9 @@
 export type RolePitch = { service: string | null; note?: string };
 
 const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
-  { pattern: /\b(netsuite|suitescript|suitecloud|erp|sap|dynamics 365|workday)\b/i, pitch: { service: null } },
+  // Amzur doesn't do SAP (2026-12-07); new counts leave these roles out.
+  { pattern: /\b(sap|s\/?4 ?hana|abap|successfactors|ariba)\b/i, pitch: { service: null, note: 'SAP: not an Amzur service' } },
+  { pattern: /\b(netsuite|suitescript|suitecloud|erp|dynamics 365|workday)\b/i, pitch: { service: null } },
   // Amzur doesn't do Salesforce (2026-12-07); new counts leave these roles out.
   { pattern: /\bsalesforce\b/i, pitch: { service: null, note: 'Salesforce: not an Amzur service' } },
   // Executives aren't staffed ("Global Field CTO").

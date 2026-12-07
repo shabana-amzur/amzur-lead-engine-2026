@@ -7,6 +7,8 @@
 // Lists the changes; --save applies them.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
+// Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
+const { isWorkedOn } = require('../src/lib/followUp');
 const { jobBoardOf } = require(path.join(__dirname, '..', 'src', 'lib', 'jobBoard.js'));
 const { isItRole } = require(path.join(__dirname, '..', 'src', 'lib', 'staffing.js'));
 const { HIRING_LOBS } = require(path.join(__dirname, '..', 'src', 'lib', 'searchValidation.js'));
@@ -32,7 +34,7 @@ async function main() {
   const remove = [];
   for (const lead of leads) {
     const s = lead.signals || {};
-    if (!jobBoardOf(s.tavilyUrl) || s.addedManually || s.leadType === 'inbound_form' || HIRING_LOBS.has(lead.lob)) continue;
+    if (!jobBoardOf(s.tavilyUrl) || s.addedManually || isWorkedOn(lead) || s.leadType === 'inbound_form' || HIRING_LOBS.has(lead.lob)) continue;
     const title = jobTitle(lead);
     if (NETSUITE_TITLE.test(title)) continue;
     // Judged on the job title alone: an ERP-heavy job text doesn't make a planner an IT role.

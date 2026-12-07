@@ -18,6 +18,7 @@ import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/L
 import ApolloContacts, { ApolloCompanyButton } from '@/components/ApolloContacts';
 import CompanyIntelligence from '@/components/CompanyIntelligence';
 import LinkedInAuthor from '@/components/LinkedInAuthor';
+import PostSnapshot from '@/components/PostSnapshot';
 import { InboundContact, InboundJourney, InboundSummary, cameFromLabel, deviceLabel } from '@/components/InboundPanels';
 import Icon from '@/components/SidebarIcon';
 import EligibilityPanel, { EligibilityBadge } from '@/components/EligibilityPanel';
@@ -242,6 +243,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
   // What they need: the text under the headline, without repeating it.
   const needHeadline = requirement?.headline || lead.intentSignal || '';
+  // The team is working on the lead (api lib/followUp.js isWorkedOn): it stays when its post is deleted.
+  const flow = signals.workflow || {};
+  const workedOn = !!(flow.verified || flow.emailSent || flow.callScheduled || flow.leadStatus || ['contacted', 'replied', 'meeting', 'won'].includes(flow.status));
   const teamFdeRoles = (signals.openItRoles?.roles || []).filter((role: { title?: string }) => isFdeRole(role?.title || '')).length;
   // Extended Team job leads: the need is the company's open IT roles, each with
   // its tech stack, not the one job the lead was found through (user, 2026-12-07).
@@ -497,13 +501,22 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     : requirement?.headline || lead.intentSignal || 'Requirement not recorded'}
                 </h3>
 
-                {fromLinkedIn && signals.linkedinPost?.removed && (
+                {fromLinkedIn && signals.linkedinPost?.removed && (workedOn ? (
+                  <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <span className="font-medium">This post has since been deleted on LinkedIn.</span> The team is following
+                    up on this lead, so it stays.{' '}
+                    {signals.postSnapshot?.id
+                      ? 'The screenshot below was saved when the lead was verified.'
+                      : 'No screenshot was saved before it was deleted: the text below is the copy saved when the lead was found.'}
+                  </div>
+                ) : (
                   <div className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
                     <span className="font-medium">This post has been deleted on LinkedIn.</span> It was found through a
                     search engine that still lists it, so the text below is from that cached copy. There is no post to
                     reply to: skip this lead. It will be removed in the next cleanup.
                   </div>
-                )}
+                ))}
+                {fromLinkedIn && signals.postSnapshot?.id && <PostSnapshot leadId={lead.id} takenAt={signals.postSnapshot.takenAt} />}
 
                 {fromLinkedIn && signals.linkedinPost?.isRequest === false && !signals.linkedinPost?.removed && (
                   <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">

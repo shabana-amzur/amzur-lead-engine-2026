@@ -4,6 +4,7 @@
 const { maxAgeFor, isRecent, isHiringLead } = require('../config/recency');
 const { regionAllows, isOutsideRegion } = require('./geography');
 const { leadPublicSectorReason } = require('./publicSector');
+const { isWorkedOn } = require('./followUp');
 const { isServicesFirm } = require('./staffing');
 const { jobBoardOf } = require('./jobBoard');
 const { assessEnquiry } = require('./inbound');
@@ -63,6 +64,9 @@ function inCurrentWindow(lead) {
 function stillOpen(lead) {
   const s = lead.signals || {};
   if (s.leadType === 'inbound_form' && assessEnquiry(s).status === 'internal') return false;
+  // Leads the team is working on stay when the post or posting is gone (2026-12-07).
+  // (The daily recheck also marks a deleted post isRequest: false; that alone doesn't hide it.)
+  if (isWorkedOn(lead)) return !!s.linkedinPost?.removed || s.linkedinPost?.isRequest !== false;
   return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false;
 }
 

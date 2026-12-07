@@ -111,6 +111,14 @@ export const leadsAPI = {
   },
 
   // Status, owner, next action, RFP checklist or a note; logged in the lead's activity.
+  // The saved screenshot of a verified lead's LinkedIn post, as an object URL (null if none).
+  postSnapshotUrl: async (id) => {
+    const token = getToken();
+    const response = await fetch(`${API_URL}/api/leads/${id}/post-snapshot`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!response.ok) return null;
+    return URL.createObjectURL(await response.blob());
+  },
+
   updateWorkflow: async (id, changes) =>
     fetchAPI(`/api/leads/${id}/workflow`, { method: 'PATCH', body: JSON.stringify(changes) }),
 

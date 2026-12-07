@@ -5,7 +5,7 @@ import nonBuyers from '../config/non-buyers.json';
 import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile, findLinkedInIndustry } from '../lib/companyProfile';
-import { classifyLinkedInPost, outOfScopeNeed, cadCamJob, salesforceRole } from '../lib/linkedinFilters';
+import { classifyLinkedInPost, outOfScopeNeed, cadCamJob, salesforceRole, sapRole } from '../lib/linkedinFilters';
 import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
@@ -15,7 +15,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
-import { publicSectorReason } from '../lib/publicSector';
+import { publicSectorReason, isEducationRfp } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
@@ -232,7 +232,7 @@ const SEARCHES = [
   },
   // ---- Open RFPs / RFQs / RFIs on the web (paid web search) ----
   {
-    query: '"request for proposals" OR RFP OR RFQ ERP OR NetSuite OR "Dynamics 365" OR SAP implementation 2026 proposals due -awarded',
+    query: '"request for proposals" OR RFP OR RFQ ERP OR NetSuite OR "Dynamics 365" implementation 2026 proposals due -awarded',
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Open RFP for ERP / NetSuite',
@@ -306,8 +306,8 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     dailyOnly: true,
-    // Outgrown or end-of-support ERP: QuickBooks, SAP ECC, Dynamics GP.
-    query: 'site:linkedin.com/posts ("outgrown QuickBooks" OR "outgrowing QuickBooks" OR "moving off QuickBooks" OR "replace QuickBooks" OR "SAP ECC" OR "S/4HANA migration" OR "Dynamics GP") ("looking for" OR recommend OR partner OR consultant)' + LINKEDIN_EXCLUDE,
+    // Outgrown or end-of-support ERP: QuickBooks, Dynamics GP (SAP searches dropped 2026-12-07: not an Amzur service).
+    query: 'site:linkedin.com/posts ("outgrown QuickBooks" OR "outgrowing QuickBooks" OR "moving off QuickBooks" OR "replace QuickBooks" OR "Dynamics GP") ("looking for" OR recommend OR partner OR consultant)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for help moving off an old or outgrown ERP',
   },
@@ -316,7 +316,7 @@ const SEARCHES = [
     depth: 'basic',
     dailyOnly: true,
     // E-invoicing rules (UAE and several EU countries, 2026-2028) force ERP changes.
-    query: 'site:linkedin.com/posts ("e-invoicing" OR "e-invoice" OR "electronic invoicing") (ERP OR NetSuite OR SAP OR "Dynamics 365") ("looking for" OR recommend OR partner OR consultant) (UAE OR Dubai OR "Abu Dhabi" OR Germany OR Belgium OR France OR Poland OR Netherlands)' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("e-invoicing" OR "e-invoice" OR "electronic invoicing") (ERP OR NetSuite OR "Dynamics 365") ("looking for" OR recommend OR partner OR consultant) (UAE OR Dubai OR "Abu Dhabi" OR Germany OR Belgium OR France OR Poland OR Netherlands)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for ERP help with e-invoicing rules (UAE / Europe)',
   },
@@ -591,7 +591,7 @@ const SEARCHES = [
   // choosing a provider.
   {
     kind: 'news',
-    query: `${OPEN_CALL_TERMS} (ERP OR NetSuite OR SAP OR Oracle OR "Dynamics 365" OR Workday)`,
+    query: `${OPEN_CALL_TERMS} (ERP OR NetSuite OR Oracle OR "Dynamics 365" OR Workday)`,
     lob: 'ERP',
     intent: 'Open RFP / tender for ERP',
   },
@@ -659,7 +659,7 @@ const SEARCHES = [
   },
   {
     kind: 'news',
-    query: `(utility OR "electric cooperative" OR "energy company" OR "oil and gas") ${OPEN_CALL_TERMS} (software OR IT OR ERP OR SAP OR "customer information system" OR digital)`,
+    query: `(utility OR "electric cooperative" OR "energy company" OR "oil and gas") ${OPEN_CALL_TERMS} (software OR IT OR ERP OR "customer information system" OR digital)`,
     lob: 'auto',
     requireIndustry: 'Energy',
     intent: 'Energy open RFP / tender for technology',
@@ -1253,6 +1253,7 @@ function linkedInLeadData({ author, authorUrl, authorLocation, url, post, requir
         isRequest: true,
         notRequestReason: null,
         fetchedAt: post.fetchedAt,
+        ...(post.removed ? { removed: true } : {}),
       },
       requirementChecked: true,
       geography: geo.region,
@@ -1301,10 +1302,14 @@ export async function addLinkedInPostByHand({ url = '', text = '', author: autho
 
   // The post as LinkedIn shows it, when it can be read (free).
   let read = null;
+  let removed = false;
   if (/\/posts\//i.test(link)) {
-    const { post, removed } = await readLinkedInPost(link);
-    if (removed) return { status: 'invalid', error: 'LinkedIn says this post has been deleted.' };
-    read = post;
+    const result = await readLinkedInPost(link);
+    removed = result.removed;
+    // A deleted post is added back only on purpose (force) from its pasted text,
+    // e.g. a lead the team is already following up.
+    if (removed && !(force && pasted)) return { status: 'invalid', error: 'LinkedIn says this post has been deleted.' };
+    read = result.post;
   }
   const body = read ? read.body : pasted;
   if (!body) {
@@ -1348,7 +1353,7 @@ export async function addLinkedInPostByHand({ url = '', text = '', author: autho
       authorUrl,
       authorLocation,
       url: link,
-      post: { ...structured, author: structured.author || author, fetchedAt: structured.fetchedAt || new Date().toISOString() },
+      post: { ...structured, author: structured.author || author, fetchedAt: structured.fetchedAt || new Date().toISOString(), removed },
       requirement,
       lob,
       industry,
@@ -2169,8 +2174,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
       const sourceText = `${companyName} ${result.title || ''} ${result.content || ''}`;
       const classified = classifyIndustry(sourceText, companyName);
-      // Tender buyers are public bodies unless the text says otherwise.
-      const industry = fromTender && classified === 'Other' ? 'Public Sector' : classified;
+      // Education RFPs (schools, districts, colleges, universities) are Education
+      // (2026-12-07); other tender buyers are public bodies unless the text says otherwise.
+      const industry = isEducationRfp({ name: companyName, title: result.title || '', tender: fromTender })
+        ? 'Education'
+        : fromTender && classified === 'Other' ? 'Public Sector' : classified;
       // Industry-targeted searches match loosely; keep only results really in that industry.
       // IT Staffing searches: the job title must be a contract IT role.
       if (search.requireContractRole && !isContractRole(result.title)) {
@@ -2307,7 +2315,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;
         }
-        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation });
+        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation, title: result.title || '', tender: fromTender, lob });
         if (publicByProfile) {
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector)`);
           return;
@@ -2330,7 +2338,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // IT and software companies are not leads (2026-12-03).
         const companyInfo = await withAiIndustry(companyName, profile, result.title || '');
         // The AI's answer can name a public body ("Other industry: government").
-        const publicByAi = publicSectorReason({ name: companyName, aiIndustry: companyInfo?.aiIndustry, location: texasLocation });
+        const publicByAi = publicSectorReason({ name: companyName, aiIndustry: companyInfo?.aiIndustry, location: texasLocation, title: result.title || '', tender: fromTender, lob });
         if (publicByAi) {
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByAi}: public sector)`);
           return;
@@ -2366,6 +2374,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           // do Salesforce. Other IT roles that integrate with it are kept (user, 2026-12-07).
           if (salesforceRole(result.title || '')) {
             console.log(`   ⏭️  Skipped: ${companyName} (Salesforce role: not an Amzur service)`);
+            return;
+          }
+          // An SAP role (SAP Basis, ABAP, S/4HANA ...): Amzur doesn't do SAP (user, 2026-12-07).
+          if (sapRole(result.title || '')) {
+            console.log(`   ⏭️  Skipped: ${companyName} (SAP role: not an Amzur service)`);
             return;
           }
           // VB6 / Oracle Forms search: the posting itself must name the technology;

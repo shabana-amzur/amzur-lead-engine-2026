@@ -196,6 +196,7 @@ function classifyLinkedInPost(url, text) {
   }
   if (cadCamNeed(ask.askOnly)) return { ok: false, reason: 'CAD / CAM software (not an Amzur service)' };
   if (salesforceNeed(ask.askOnly)) return { ok: false, reason: 'Salesforce work (not an Amzur service)' };
+  if (sapNeed(ask.askOnly)) return { ok: false, reason: 'SAP work (not an Amzur service)' };
   if (!AMZUR_SERVICE.test(ask.askOnly)) return { ok: false, reason: 'not asking for an Amzur service' };
   return { ok: true, ask: ask.text };
 }
@@ -203,7 +204,7 @@ function classifyLinkedInPost(url, text) {
 /**
  * Needs Amzur doesn't take on, for any kind of lead (job post, RFP, tender,
  * news), judged on its title / headline: website-only work, fractional /
- * interim executive roles, Shopify store work, CAD / CAM software and Salesforce.
+ * interim executive roles, Shopify store work, CAD / CAM software, Salesforce and SAP.
  * LinkedIn posts get these and more checks in classifyLinkedInPost.
  * @returns {string|null} the reason, or null when the need is in scope
  */
@@ -263,9 +264,39 @@ function salesforceNeed(text) {
   return SALESFORCE.test(value) && !NETSUITE_WORK.test(value);
 }
 
+// SAP: Amzur doesn't offer SAP work (user, 2026-12-07: "we dont do SAP related
+// offerings, ignore leads related to this"). Bare "SAP" is matched in capitals
+// only (not "sap" the word); "SAP Center" is an arena. Moving off SAP (to
+// NetSuite or another ERP) is ERP work Amzur can pitch, so it stays.
+const SAP_WORDS = /(\bSAP\b(?!\s+([Cc]ent(er|re)|[Aa]rena|[Gg]arden)\b)|\bS\/?4 ?HANA\b|\bSAP ECC\b)/;
+const SAP_PRODUCTS = /\b(s\/?4 ?hana|successfactors|sap ariba|sap business one|sap b1|sap concur|abap)\b/i;
+const OFF_SAP = /\b((mov\w*|migrat\w*|transition\w*|switch\w*|get\w*)( away)? (from|off)|replac\w*|sunset\w*|outgr[eo]w\w*|leav\w*|exit\w*)(\s+[\w/-]+){0,2}?\s+(SAP|s\/?4 ?hana)\b|\bnetsuite\b/i;
+
+/** Text that names SAP (or one of its products). */
+function mentionsSap(text) {
+  const value = String(text || '');
+  return SAP_WORDS.test(value) || SAP_PRODUCTS.test(value);
+}
+
+/** A need (LinkedIn ask, enquiry, RFP, tender) for SAP work: SAP named, and not a move off SAP or NetSuite work. */
+function sapNeed(text) {
+  const value = String(text || '');
+  return mentionsSap(value) && !OFF_SAP.test(value);
+}
+
+// An SAP role is one whose title names SAP or its products (SAP Basis
+// Consultant, ABAP Developer, S/4HANA Architect, SuccessFactors Analyst).
+const SAP_TITLE = /(\bSAP\b|\b(sap|s\/?4 ?hana|abap|successfactors|ariba|sap bw|bw\/4hana|fiori)\b)/i;
+
+/** A job title that is an SAP role. */
+function sapRole(title) {
+  return SAP_TITLE.test(String(title || '').replace(/\bsap center\b/i, ''));
+}
+
 function outOfScopeNeed(text) {
   const value = String(text || '');
   if (salesforceNeed(value)) return 'Salesforce work (not an Amzur service)';
+  if (sapNeed(value)) return 'SAP work (not an Amzur service)';
   if (SHOPIFY_STORE_WORK.test(value)) return 'Shopify store work (Amzur no longer offers Shopify)';
   if (cadCamNeed(value)) return 'CAD / CAM software (not an Amzur service)';
   if (WEBSITE_WORK.test(value) && !APPLICATION_WORK.test(value)) return 'website development (not an Amzur service)';
@@ -273,4 +304,4 @@ function outOfScopeNeed(text) {
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed };
+module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap };

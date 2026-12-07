@@ -20,8 +20,6 @@ const BUYERS = {
     'Looking for recommendations for a reliable CRM / ERP solution for a real estate and construction business. We’re exploring software solutions that can streamline our sales, project operations, resource management and day-to-day business activities under one platform.',
   'CRM for a real estate firm (Allwin M.)':
     'Looking for recommendations for the best CRM for a Real Estate firm. We need a CRM that can manage lead distribution, follow-ups, team performance, site visits, Integration and sales tracking. Would love to hear your recommendations based on your experience.',
-  'SAP implementation partner (Namrata Kumari, Kenya)':
-    'Looking for an SAP Implementation Partner in Kenya! We are actively seeking a reliable and experienced SAP Implementation Partner based in Kenya for an upcoming SAP S/4HANA Public Cloud Implementation Project.',
   'NetSuite partner':
     'Can anyone recommend a NetSuite implementation partner? We are moving off QuickBooks this quarter.',
   'web application with a portal':
@@ -38,6 +36,11 @@ const BUYERS = {
 
 // Not buyers or not Amzur work: must be skipped, for this reason.
 const NOT_LEADS = {
+  // Amzur doesn't do SAP (user, 2026-12-07); was a kept buyer before then.
+  'SAP implementation partner (Namrata Kumari, Kenya)': [
+    'Looking for an SAP Implementation Partner in Kenya! We are actively seeking a reliable and experienced SAP Implementation Partner based in Kenya for an upcoming SAP S/4HANA Public Cloud Implementation Project.',
+    /SAP work/,
+  ],
   'fractional CTO/CIO role (Democracy Fund)': [
     'Democracy Fund is looking for a technology partner. We are seeking a fractional CTO/CIO, firm, or combination of the two to serve as our interim technology lead through 2027. The work starts with an assessment of our financial systems.',
     /fractional \/ interim executive/,

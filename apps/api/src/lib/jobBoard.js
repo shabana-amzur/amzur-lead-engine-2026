@@ -5,7 +5,7 @@
 const axios = require('axios');
 const { isItRole } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
-const { salesforceRole } = require('./linkedinFilters');
+const { salesforceRole, sapRole } = require('./linkedinFilters');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -161,7 +161,7 @@ function techStack(text, max = MAX_STACK) {
  * Open IT roles on the company's board, with the titles and the careers page
  * so the count can be checked.
  * @param {string} url A Greenhouse / Lever / Ashby job link.
- * @returns {Promise<{ itRoles: number, salesforceRoles: number, totalRoles: number, roles: { title: string, location: string | null, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
+ * @returns {Promise<{ itRoles: number, salesforceRoles: number, sapRoles: number, totalRoles: number, roles: { title: string, location: string | null, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
  *   null when it isn't a job board link or the board can't be read.
  */
 async function openItRoles(url) {
@@ -180,15 +180,18 @@ async function openItRoles(url) {
     jobs.length >= 4 ? [...new Set(stacks.flat())].filter((tech) => stacks.filter((stack) => stack.includes(tech)).length >= minShared) : []
   );
   const stackOf = (job) => techStack(job.text, Infinity).filter((tech) => !shared.has(tech)).slice(0, MAX_STACK);
-  // Salesforce roles aren't counted: Amzur doesn't do Salesforce. Judged on
-  // the title; other IT roles that integrate with Salesforce stay (user, 2026-12-07).
-  const it = itAll.filter((job) => !salesforceRole(job.title));
+  // Salesforce and SAP roles aren't counted: Amzur doesn't do either. Judged on
+  // the title; other IT roles that integrate with them stay (user, 2026-12-07).
+  const it = itAll.filter((job) => !salesforceRole(job.title) && !sapRole(job.title));
+  const sap = itAll.filter((job) => sapRole(job.title) && !salesforceRole(job.title));
   // NetSuite roles among all jobs (a "NetSuite Financial Analyst" isn't counted as IT).
   const netsuite = jobs.filter((job) => NETSUITE_TITLE.test(job.title || ''));
   return {
     itRoles: it.length,
-    salesforceRoles: itAll.length - it.length,
+    salesforceRoles: itAll.length - it.length - sap.length,
+    sapRoles: sap.length,
     salesforceRule: 'title',
+    sapRule: 'title',
     netsuiteRoles: netsuite.length,
     netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
     totalRoles: jobs.length,

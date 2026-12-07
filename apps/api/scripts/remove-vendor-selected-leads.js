@@ -13,6 +13,8 @@
 // DRY_RUN=1 lists what would change.
 require('dotenv').config();
 const { PrismaClient } = require('@prisma/client');
+// Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
+const { isWorkedOn } = require('../src/lib/followUp');
 const { markedNotRelevant } = require('../src/lib/notRelevant');
 const { classifyVendorIntent } = require('../src/lib/vendorIntent');
 
@@ -36,7 +38,7 @@ async function main() {
   }
   const candidates = leads.filter((lead) => {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
-    if (NOT_READ_FOR_VENDOR.has(signals.leadType) || isJobPosting(signals.tavilyUrl) || markedNotRelevant(lead)) return false;
+    if (NOT_READ_FOR_VENDOR.has(signals.leadType) || isJobPosting(signals.tavilyUrl) || markedNotRelevant(lead) || isWorkedOn(lead)) return false;
     return recheck || !signals.vendorCheck;
   });
 

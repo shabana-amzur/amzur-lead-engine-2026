@@ -99,7 +99,9 @@ function creditUser(req: AuthRequest, res: Response) {
 const { searchNews } = require('../lib/freeSources');
 const { filterCompanyNews, newsName, NEWS_VERSION } = require('../lib/companyNews');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { hasFollowUp, applyFollowUp } = require('../lib/followUp');
+const { hasFollowUp, applyFollowUp, isWorkedOn } = require('../lib/followUp');
+// Screenshots of verified leads' LinkedIn posts (2026-12-07).
+const { captureLinkedInSnapshot } = require('../lib/postSnapshot');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { findAboutDescription } = require('../lib/companyAbout');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -240,9 +242,11 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       : inRegion.filter(
           (lead: any) =>
             (includeInternal || !(lead.signals?.leadType === 'inbound_form' && assessEnquiry(lead.signals).status === 'internal')) &&
-            lead.signals?.jobOpen !== false &&
-            !lead.signals?.linkedinPost?.removed &&
-            lead.signals?.linkedinPost?.isRequest !== false
+            // Leads the team is working on stay listed when the post or posting is gone (2026-12-07).
+            // (A deleted post is also marked isRequest: false by the daily recheck.)
+            (isWorkedOn(lead)
+              ? !!lead.signals?.linkedinPost?.removed || lead.signals?.linkedinPost?.isRequest !== false
+              : lead.signals?.jobOpen !== false && !lead.signals?.linkedinPost?.removed && lead.signals?.linkedinPost?.isRequest !== false)
         );
     // Validate every lead against the ICP before it is shown (always current,
     // so older leads are covered without a backfill).
@@ -315,6 +319,20 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
 });
 
 // Get single lead (protected route)
+// The saved screenshot of a verified lead's LinkedIn post (lib/postSnapshot.js).
+router.get('/:id/post-snapshot', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const shot = await prisma.leadSnapshot.findFirst({ where: { leadId: req.params.id, kind: 'linkedin_post' }, orderBy: { takenAt: 'desc' } });
+    if (!shot) return res.status(404).json({ error: 'No screenshot of this post' });
+    res.setHeader('Content-Type', shot.contentType);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.send(Buffer.from(shot.data));
+  } catch (error) {
+    console.error('Post screenshot read failed:', error);
+    res.status(500).json({ error: 'Failed to read the screenshot' });
+  }
+});
+
 router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
@@ -893,12 +911,14 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
     }
     // "Verified by marketing": the team checked the lead by hand (dashboard
     // checkbox). Needs Google sign-in, so it records who verified it.
+    let justVerified = false;
     if (body.verified !== undefined) {
       const user = signedInUser(req);
       if (!user) return res.status(401).json({ error: 'Sign in with Google to verify leads.' });
       req.user = { userId: user.userId, email: user.email };
       const verified = body.verified === true;
       const who = user.name || user.email;
+      if (verified && !workflow.verified) justVerified = true;
       if (verified !== !!workflow.verified) entries.push(['verified', verified ? `Verified by marketing (${who})` : `Marketing verification removed (${who})`]);
       workflow.verified = verified;
       workflow.verifiedAt = verified ? new Date().toISOString() : null;
@@ -939,7 +959,16 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
     let activity = signals.activity;
     for (const [type, detail] of entries) activity = logActivity({ activity }, req, type, detail);
     workflow.updatedAt = new Date().toISOString();
-    const updated = await prisma.lead.update({ where: { id: lead.id }, data: { signals: { ...signals, workflow, activity } } });
+    let updated = await prisma.lead.update({ where: { id: lead.id }, data: { signals: { ...signals, workflow, activity } } });
+    // A LinkedIn lead just verified: keep a screenshot of its post, so it can
+    // still be shown if the post is deleted later. A failure doesn't fail the update.
+    if (justVerified && (updated.signals as any)?.leadType === 'linkedin_post') {
+      const shot = await captureLinkedInSnapshot(prisma, lead.id).catch((error: any) => {
+        console.error('Post screenshot failed:', error.message);
+        return null;
+      });
+      if (shot) updated = (await prisma.lead.findUnique({ where: { id: lead.id } })) || updated;
+    }
     res.json({ lead: withChecks(updated) });
   } catch (error) {
     console.error('Workflow update failed:', error);

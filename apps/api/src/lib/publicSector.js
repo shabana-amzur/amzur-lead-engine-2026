@@ -46,8 +46,30 @@ const NON_PROFIT_INDUSTRY = /\b(religious institutions|non-?profit organi[sz]ati
  * @param {{ name?: string, industry?: string|null, linkedinIndustry?: string|null, aiIndustry?: string|null, website?: string|null, publisher?: string|null, tender?: boolean, leadType?: string, title?: string, location?: string }} lead
  * @returns {string|null} why the lead is public sector (and not a lead), or null
  */
+// Education ERP RFPs are leads (user, 2026-12-07: "show education RFPs from
+// now on", then "take only ERP related", after Harlem Unit School District
+// 122's ERP RFP): a school district, school, school board, college or
+// university asking for proposals for an ERP / finance / HR / payroll system,
+// in any target region. Other education RFPs and other public bodies stay out
+// (Texas excepted). Only RFPs / tenders: a university's job posting or news
+// story is not one.
+const EDUCATION_BUYER =
+  /\b(school districts?|unit school|unified school|independent school district|isd|school boards?|board of education|public schools?|schools?|community colleges?|colleges?|universit(y|ies)|polytechnic|k-?12)\b/i;
+const RFP_TITLE = /\b(rfps?|rfqs?|rfis?|tenders?|bids?|request for (proposals?|quotes?|quotations?|qualifications|information)|solicitation|procurement)\b/i;
+
+const ERP_NEED =
+  /\b(erp|enterprise resource planning|netsuite|sap|s\/4 ?hana|dynamics 365|business central|workday|peoplesoft|oracle (financials|cloud erp|fusion|e-?business)|tyler munis|munis|skyward|financial (management )?(system|software|solution)s?|finance (system|software)|accounting (system|software)|payroll (system|software|solution)|hr(is)?\s*(\/|and|&)\s*payroll|human (resources|capital) (management |information )?system|hris|hcm|business office software)\b/i;
+
+/** An ERP RFP / tender whose buyer is a school, district, college or university. */
+function isEducationRfp({ name = '', title = '', tender = false, rfp = false, lob = null } = {}) {
+  if (!EDUCATION_BUYER.test(`${name} ${title}`)) return false;
+  if (!(tender || rfp || RFP_TITLE.test(title))) return false;
+  return lob === 'ERP' || ERP_NEED.test(title);
+}
+
 function publicSectorReason(lead = {}) {
   const reason = publicSectorKind(lead);
+  if (reason && reason !== 'church / non-profit' && isEducationRfp(lead)) return null;
   // A Texas public body buys through Amzur's DIR contracts. Churches and non-profits stay out.
   if (reason && reason !== 'church / non-profit' && isTexasDirBuyer(lead)) return null;
   return reason;
@@ -79,10 +101,12 @@ function leadPublicSectorReason(lead) {
     website: (s.company && s.company.website) || lead.website || null,
     publisher: ((s.requirement && s.requirement.facts) || []).find((fact) => fact && fact.label === 'Published by')?.value || null,
     tender: !!s.tender,
+    rfp: !!s.rfp,
+    lob: lead.lob,
     leadType: s.leadType,
     title: [s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '),
     location: [s.location, lead.hq].filter(Boolean).join(' '),
   });
 }
 
-module.exports = { publicSectorReason, leadPublicSectorReason, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };
+module.exports = { publicSectorReason, leadPublicSectorReason, isEducationRfp, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };
