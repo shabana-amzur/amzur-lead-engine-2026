@@ -30,6 +30,7 @@ import { findRfpDeadline } from '../lib/rfpDeadline';
 import { HIRING_LOBS } from '../lib/searchValidation';
 import { LOB_SERVICES } from '../config/lobServices';
 import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsuiteHiring';
+import { netsuiteRelationship, rememberNetSuiteProvider, netsuiteProviderKeys, removeNetSuiteProviders } from '../lib/netsuiteRelationship';
 import { hiringIntent } from '../lib/jobIntent';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
@@ -2057,6 +2058,8 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   // all share a domain (jobs.lever.co), so domains can't identify a company.
   const existingLeads = await prisma.lead.findMany({ select: { companyName: true, signals: true } });
   const seenCompanies = new Set(existingLeads.map((lead) => companyKey(lead.companyName)));
+  // Companies that sell NetSuite / IT services, found earlier: never fetched again (2026-12-07).
+  for (const key of await netsuiteProviderKeys(prisma)) seenCompanies.add(key);
   // And by source link: a lead renamed by hand (LSP44 -> project44, 2026-12-07)
   // would otherwise come back under the job board's name.
   const seenSourceUrls = new Set(existingLeads.map((lead) => lead.signals?.tavilyUrl).filter(Boolean));
@@ -2324,6 +2327,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // client work: a competitor, not a buyer (Trace3, Ensono, CreateFuture).
         if ((search.lob === 'Staffing' || isJobBoard(domain)) && isServicesFirm(profile?.linkedinIndustry)) {
           console.log(`   ⏭️  Skipped: ${companyName} (IT services / staffing firm: a competitor, not a buyer)`);
+          // A NetSuite job: kept in the NetSuite exclusion log (2026-12-07).
+          // NetSuite jobs: remembered, so later scans skip the company without looking it up (2026-12-07).
+          if (netsuiteHire) await rememberNetSuiteProvider(prisma, companyName, `LinkedIn lists it as "${profile.linkedinIndustry}"`);
           return;
         }
         // The same, read on the job page itself, plus government-contract work
@@ -2333,6 +2339,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           : null;
         if (providerJob) {
           console.log(`   ⏭️  Skipped: ${companyName} (${providerJob})`);
+          if (netsuiteHire) await rememberNetSuiteProvider(prisma, companyName, `the job posting: ${providerJob}`);
           return;
         }
         // IT and software companies are not leads (2026-12-03).
@@ -2467,6 +2474,22 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         if (outOfScope) {
           console.log(`   ⏭️  Skipped: ${companyName} (${outOfScope})`);
           return;
+        }
+        // NetSuite leads: companies that sell NetSuite / IT services are not saved
+        // (services page, company description, job written for a client), and are
+        // remembered so later scans skip them (2026-12-07).
+        if (lob === 'ERP') {
+          const provider = netsuiteRelationship({
+            companyName,
+            lob,
+            intentSignal,
+            signals: { tavilyUrl: result.url, sourceTitle: result.title || null, searchContext: result.content?.substring(0, 500), company: profile, requirement: requirement || null, ...(netsuiteHiring ? { netsuiteHiring } : {}), ...(fromTender ? { tender: {} } : {}), ...(rfpDeadline ? { rfp: {} } : {}) },
+          });
+          if (provider && provider.relationship === 'provider') {
+            console.log(`   ⏭️  Skipped: ${companyName} (sells NetSuite / IT services: ${provider.reason})`);
+            await rememberNetSuiteProvider(prisma, companyName, provider.reason);
+            return;
+          }
         }
         await prisma.lead.create({
           data: {
@@ -2621,6 +2644,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     return { checked: 0, failed: 0, due: 0 };
   });
   console.log(`🧭 Eligibility: ${eligibility.checked} checked, ${eligibility.due - eligibility.checked} left for the next scan`);
+
+  // NetSuite leads are for companies that use NetSuite themselves (2026-12-07):
+  // a provider only recognised after saving (e.g. by the eligibility check
+  // above) is deleted and remembered, so it isn't fetched again. Free.
+  const netsuiteProviders = await removeNetSuiteProviders(prisma).catch((error) => {
+    console.error('NetSuite provider check failed:', error.message);
+    return { removed: [] };
+  });
+  if (netsuiteProviders.removed.length) console.log(`🚫 NetSuite providers removed: ${netsuiteProviders.removed.map((p) => p.name).join(', ')}`);
 
   // Email this scan's new leads to the marketing inboxes (lib/alerts.js): only
   // leads found by this scan, never earlier ones (decided 2026-12-03). A failed

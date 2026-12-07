@@ -61,7 +61,8 @@ function leadsToEnrich(leads) {
       if (s.leadType === 'inbound_form' || s.apollo?.company || s.apolloAuto || !verifiedWebsite(s)) return false;
       const icp = checkIcp(lead);
       // Only to learn the size: a company whose size is already known isn't looked up.
-      return icp.checks.size.status === 'unknown' && shownInMainList(lead, icp);
+      // Unverified NetSuite leads too: the company profile is what can verify them.
+      return icp.checks.size.status === 'unknown' && shownInMainList(lead, icp, { allowUnverifiedNetSuite: true });
     })
     // USA first (the priority region), then the newest.
     .sort((a, b) => (b.signals?.geography === 'USA') - (a.signals?.geography === 'USA') || new Date(b.discoveredAt) - new Date(a.discoveredAt));

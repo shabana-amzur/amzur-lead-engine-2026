@@ -38,6 +38,8 @@ const { currentEligibility, checkEligibility } = require('../lib/eligibilityAgen
 const { techStack } = require('../lib/jobBoard');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { netsuiteOpportunity } = require('../lib/netsuiteOpportunity');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { netsuiteRelationship } = require('../lib/netsuiteRelationship');
 
 // A job posting's tech stack. Leads read before 2026-12-07 have none stored:
 // it comes from the stored posting text instead (title, summary, key bullets).
@@ -71,7 +73,9 @@ function withChecks(rawLead: any) {
   const eligibility = lead.signals?.leadType === 'inbound_form' ? null : currentEligibility(lead);
   // NetSuite / ERP leads: opportunity category and project status (2026-12-07).
   const erpOpportunity = netsuiteOpportunity(lead);
-  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, eligibility, erpOpportunity, ...(enquiry ? { enquiry } : {}) };
+  // NetSuite job postings / pages: end user, provider or unverified, with the evidence (2026-12-07).
+  const netsuiteRelation = netsuiteRelationship(lead);
+  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, eligibility, erpOpportunity, netsuiteRelation, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)
@@ -275,7 +279,25 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     });
     const newSince = lastFinding ? new Date(lastFinding.startedAt).getTime() : null;
     const isNew = (lead: any) => newSince !== null && new Date(lead.discoveredAt).getTime() >= newSince;
+    // NetSuite leads whose company isn't established as a NetSuite user (2026-12-07):
+    // not in All leads; the unverified ones are listed under view=netsuite_unverified.
+    const netsuiteUnverified = inIcp.filter(
+      (lead: any) => lead.signals?.workflow?.status !== 'not_relevant' && lead.netsuiteRelation?.relationship === 'unverified'
+    );
+    if (req.query.view === 'netsuite_unverified') {
+      return res.json({
+        leads: netsuiteUnverified.slice((page - 1) * limit, page * limit),
+        view: 'netsuite_unverified',
+        netsuiteUnverifiedCount: netsuiteUnverified.length,
+        notRelevantCount,
+        verifiedCount,
+        olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
+        hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
+        pagination: { total: netsuiteUnverified.length, page, limit, totalPages: Math.ceil(netsuiteUnverified.length / limit) },
+      });
+    }
     const visible = (includeNotRelevant ? inIcp : inIcp.filter((lead: any) => lead.signals?.workflow?.status !== 'not_relevant'))
+      .filter((lead: any) => !lead.netsuiteRelation || lead.netsuiteRelation.relationship === 'end_user')
       .map((lead: any) => ({ ...lead, isNew: isNew(lead) }))
       .sort(
         (a: any, b: any) => Number(b.isNew) - Number(a.isNew) || foundDay(b).localeCompare(foundDay(a)) || b.leadScore - a.leadScore
@@ -288,6 +310,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       recentDays: includeOlder ? null : recentDays,
       view: olderView ? 'older' : 'current',
       notRelevantCount,
+      netsuiteUnverifiedCount: netsuiteUnverified.length,
       verifiedCount,
       // The latest scan that found leads, and how many of them are in this list.
       latestFinds: lastFinding

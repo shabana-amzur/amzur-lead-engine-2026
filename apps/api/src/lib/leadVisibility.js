@@ -13,6 +13,7 @@ const { leadDefenseReason } = require('./defense');
 const { leadProviderJobReason } = require('./providerHiring');
 const { HIRING_LOBS } = require('./searchValidation');
 const { isNetSuiteHiringLead } = require('./netsuiteHiring');
+const { netsuiteRelationship } = require('./netsuiteRelationship');
 
 // In a target region (or location unknown), and the kind of work wanted there
 // (Africa: ERP / NetSuite only).
@@ -26,13 +27,17 @@ function inTargetRegion(lead) {
   if (isOutsideRegion(s.geography)) return false;
   // Public-sector buyers are not Amzur leads (since 2026-12-01; Texas DIR buyers excepted).
   if (leadPublicSectorReason(lead)) return false;
-  // A job posting from an IT services / consulting / staffing firm is a competitor hiring.
-  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry)) return false;
+  // A job posting from an IT services / consulting / staffing firm is a competitor hiring,
+  // unless the team decided otherwise: verified it, or moved it back after the
+  // automatic NetSuite exclusion (Cologix, a data-centre company LinkedIn lists as
+  // "IT Services and IT Consulting", 2026-12-07).
+  const teamKept = !!s.workflow?.verified || (!!s.netsuiteExclusion && s.workflow?.status !== 'not_relevant');
+  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry) && !teamKept) return false;
   // Read on the job page itself: a competitor named in the title, a firm hiring
   // for its client or calling itself a consultancy, or government-contract work (2026-12-05).
   if (leadProviderJobReason(lead)) return false;
-  // IT and software companies are not leads (2026-12-03).
-  if (techCompanyReason(lead)) return false;
+  // IT and software companies are not leads (2026-12-03), with the same team override.
+  if (techCompanyReason(lead) && !teamKept) return false;
   // A job posting is only an IT Staffing / Extended Team lead, not a requirement
   // for ERP, Cloud, AI or another service (2026-12-03), except a NetSuite
   // hiring signal (a job whose title names NetSuite, under NetSuite ERP).
@@ -74,10 +79,15 @@ function stillOpen(lead) {
  * Whether the dashboard's main list shows the lead.
  * @param {object} lead
  * @param {{ status: string }} icp from checkIcp(lead)
+ * @param {{ allowUnverifiedNetSuite?: boolean }} [options] also pass NetSuite leads
+ *   still being verified (the company lookups that can verify them).
  */
-function shownInMainList(lead, icp) {
+function shownInMainList(lead, icp, { allowUnverifiedNetSuite = false } = {}) {
   const s = lead.signals || {};
   if (s.workflow?.status === 'not_relevant') return false;
+  // NetSuite leads: only companies that use NetSuite themselves (2026-12-07).
+  const netsuite = netsuiteRelationship(lead);
+  if (netsuite && netsuite.relationship !== 'end_user' && !(allowUnverifiedNetSuite && netsuite.relationship === 'unverified')) return false;
   if (!inCurrentWindow(lead) || !inTargetRegion(lead) || !stillOpen(lead)) return false;
   return icp.status !== 'outside' || s.leadType === 'inbound_form';
 }

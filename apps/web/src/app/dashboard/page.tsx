@@ -464,10 +464,10 @@ export default function DashboardPage() {
     scrollToTable();
   };
 
-  const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant' | 'verified') => {
+  const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant' | 'verified' | 'netsuite-unverified') => {
     setActiveView(view);
     setFilters(NO_FILTERS);
-    if (view === 'dashboard' || view === 'older' || view === 'not-relevant' || view === 'verified') {
+    if (view === 'dashboard' || view === 'older' || view === 'not-relevant' || view === 'verified' || view === 'netsuite-unverified') {
       document.getElementById('dashboard-main')?.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       scrollToTable();
@@ -481,7 +481,9 @@ export default function DashboardPage() {
   const notRelevantView = activeView === 'not-relevant';
   // "Verified" group: leads the team ticked as verified by marketing.
   const verifiedView = activeView === 'verified';
-  const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : verifiedView ? 'verified' : null;
+  // "Unverified NetSuite": NetSuite leads not yet shown to be NetSuite users (2026-12-07).
+  const netsuiteUnverifiedView = activeView === 'netsuite-unverified';
+  const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : verifiedView ? 'verified' : netsuiteUnverifiedView ? 'netsuite_unverified' : null;
   // With a date range picked, the list covers the whole 30-day window, so leads
   // from the Older group (posted 20-30 days ago) show when they fall in the range.
   const dateRangeActive = filters.dateFrom !== 'all' || filters.dateTo !== 'all';
@@ -500,6 +502,11 @@ export default function DashboardPage() {
   );
   const notRelevantCount: number = leadsData?.notRelevantCount ?? 0;
   const verifiedCount: number = leadsData?.verifiedCount ?? 0;
+  // Kept from the last list that reported it (the Older / Verified lists don't).
+  const [netsuiteUnverifiedCount, setNetsuiteUnverifiedCount] = useState(0);
+  useEffect(() => {
+    if (typeof leadsData?.netsuiteUnverifiedCount === 'number') setNetsuiteUnverifiedCount(leadsData.netsuiteUnverifiedCount);
+  }, [leadsData?.netsuiteUnverifiedCount]);
   // The Older tab's count, from whichever list is loaded (both report it).
   const olderCount: number = leadsData?.olderCount ?? 0;
 
@@ -808,6 +815,15 @@ export default function DashboardPage() {
                       title: `Leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`,
                     })}
                     {item({ id: 'not-relevant', icon: 'x', label: 'Not relevant', count: notRelevantCount, active: notRelevantView, onClick: () => selectView('not-relevant'), title: 'Leads ticked as not relevant. Untick one to move it back.' })}
+                    {item({
+                      id: 'netsuite-unverified',
+                      icon: 'warning',
+                      label: 'Unverified NetSuite',
+                      count: netsuiteUnverifiedCount,
+                      active: netsuiteUnverifiedView,
+                      onClick: () => selectView('netsuite-unverified'),
+                      title: 'NetSuite leads not yet shown to use NetSuite themselves: kept out of All leads until checked',
+                    })}
                     {item({ id: 'searches', icon: 'search', label: 'Searches', active: false, onClick: () => router.push('/dashboard/searches'), title: 'How each lead search performs: runs, results and the leads it found' })}
                   </>
                 )}
@@ -895,7 +911,7 @@ export default function DashboardPage() {
           {/* Header */}
           <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
             <div>
-              <h1 className="text-xl font-semibold text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : 'Lead Discovery Dashboard'}</h1>
+              <h1 className="text-xl font-semibold text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : netsuiteUnverifiedView ? 'Unverified NetSuite leads' : 'Lead Discovery Dashboard'}</h1>
               <p className="text-sm text-gray-500 mt-1">
                 {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 {olderView
@@ -970,6 +986,17 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {netsuiteUnverifiedView && (
+            <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              NetSuite leads where it isn&apos;t yet clear the company uses NetSuite itself rather than selling NetSuite services. They are kept
+              out of All leads. The company check usually settles them within a scan or two; tick <span className="font-medium">Verified</span> on
+              one you&apos;ve confirmed to move it into All leads, or <span className="font-medium">Not relevant</span> if it sells NetSuite services.{' '}
+              <button type="button" onClick={() => selectView('dashboard')} className="font-medium text-blue-700 hover:text-blue-900">
+                ← Back to current leads
+              </button>
+            </div>
+          )}
+
           {notRelevantView && (
             <div className="mb-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
               Leads the team marked not relevant, most recent first. They are left out of every other list and count. Untick
@@ -983,7 +1010,7 @@ export default function DashboardPage() {
           {/* Metrics: each card opens the leads it counts. The total card also
               shows how the total splits by signal type (High Intent is a score,
               so it overlaps all of them). */}
-          {!olderView && !notRelevantView && !verifiedView && (() => {
+          {!olderView && !notRelevantView && !verifiedView && !netsuiteUnverifiedView && (() => {
             const composition = SIGNAL_TYPES.map(({ value, label }, index) => ({
               value,
               label,
@@ -1129,7 +1156,9 @@ export default function DashboardPage() {
               ? dateRangeLabel(filters.dateFrom, filters.dateTo)
               : notRelevantView
                 ? 'Not relevant'
-                : olderView
+                : netsuiteUnverifiedView
+                  ? 'Unverified NetSuite'
+                  : olderView
                   ? `Posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
                   : `Last ${leadsData?.recentDays ?? 20} days (hiring leads: ${leadsData?.hiringWindow?.current ?? 45})`;
             return (
@@ -1389,6 +1418,29 @@ export default function DashboardPage() {
                           </div>
                           {notRelevantView && notRelevantByLine(lead) && (
                             <div className="mt-0.5 text-[11px] text-red-700">Not relevant · {notRelevantByLine(lead)}</div>
+                          )}
+                          {/* NetSuite exclusion log: why the company was excluded, with the evidence link (2026-12-07). */}
+                          {notRelevantView && lead.signals?.netsuiteExclusion && (
+                            <div className="mt-0.5 text-[11px] text-gray-600">
+                              Not a NetSuite end user: {lead.signals.netsuiteExclusion.reason}
+                              {lead.signals.netsuiteExclusion.evidenceUrl && (
+                                <>
+                                  {' · '}
+                                  <a
+                                    href={lead.signals.netsuiteExclusion.evidenceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(event) => event.stopPropagation()}
+                                    className="text-blue-700 hover:text-blue-900"
+                                  >
+                                    Evidence ↗
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {netsuiteUnverifiedView && lead.netsuiteRelation && (
+                            <div className="mt-0.5 text-[11px] text-amber-800">Unverified · {lead.netsuiteRelation.reason}</div>
                           )}
                           {verifiedView && lead.signals?.workflow?.verified && (
                             <div className="mt-0.5 text-[11px] text-green-700">

@@ -391,6 +391,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 })()}
               </div>
               {lead.erpOpportunity && <p className="text-xs text-gray-600 mt-1.5">{lead.erpOpportunity.reason}</p>}
+              {/* NetSuite jobs / pages: does the company use NetSuite itself or sell NetSuite services? (api lib/netsuiteRelationship.js, 2026-12-07) */}
+              {lead.netsuiteRelation && (
+                <p className={`text-xs mt-1 ${lead.netsuiteRelation.relationship === 'end_user' ? 'text-gray-600' : 'text-amber-800'}`}>
+                  <span className="font-medium">
+                    {{ end_user: 'NetSuite end user', provider: 'Sells NetSuite / IT services', unverified: 'NetSuite use unverified' }[lead.netsuiteRelation.relationship as string]}
+                  </span>{' '}
+                  ({lead.netsuiteRelation.confidence} confidence): {lead.netsuiteRelation.reason}
+                  {lead.netsuiteRelation.evidence && <span className="italic"> &ldquo;{lead.netsuiteRelation.evidence}&rdquo;</span>}
+                </p>
+              )}
             </div>
           </div>
 
