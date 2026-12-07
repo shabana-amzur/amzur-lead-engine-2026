@@ -222,6 +222,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     facts?: { label: string; value: string }[];
     summary?: string | null;
     sections?: { title: string; bullets: string[] }[];
+    stack?: string[];
   } | null = signals.requirement || null;
   const requirementText = requirement
     ? [requirement.headline, requirement.summary, ...(requirement.sections || []).flatMap((section) => section.bullets)].join(' ')
@@ -512,6 +513,13 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                       </span>
                     ))}
                   </div>
+                )}
+
+                {/* Technologies the job posting names; nothing when it names none. */}
+                {requirement?.kind === 'job' && (requirement.stack || []).length > 0 && (
+                  <p className="mt-2 text-sm text-gray-700">
+                    <span className="text-gray-400">Tech stack:</span> {(requirement.stack || []).join(', ')}
+                  </p>
                 )}
 
                 {postedDaysAgo !== null && postedDaysAgo > 365 && (

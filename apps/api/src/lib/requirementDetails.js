@@ -4,7 +4,12 @@
 // press-release page itself, so it costs no search credits.
 // CommonJS so backfill scripts can require it too.
 const axios = require('axios');
-const { ashbyPosting } = require('./jobBoard');
+const { ashbyPosting, techStack } = require('./jobBoard');
+
+// Technologies the posting names, most-mentioned first ("What they need" on
+// the lead page, 2026-12-07); [] when it names none.
+const MAX_STACK = 8;
+const postingStack = (html) => techStack(decodeEntities(String(html || '')).replace(/<[^>]+>/g, ' '), MAX_STACK);
 
 const TIMEOUT_MS = 8000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)' };
@@ -122,7 +127,7 @@ async function fromLever(url, companyName) {
     categories.team && { label: 'Team', value: categories.team },
   ].filter(Boolean);
 
-  return { kind: 'job', headline: data.text, facts, summary, sections, from: 'Lever job posting' };
+  return { kind: 'job', headline: data.text, facts, summary, sections, stack: postingStack(html), from: 'Lever job posting' };
 }
 
 async function fromGreenhouse(url, companyName) {
@@ -133,13 +138,14 @@ async function fromGreenhouse(url, companyName) {
     headers: HEADERS,
   });
   // Greenhouse content is HTML-escaped (sometimes twice).
-  const { summary, sections } = pickJobContent(sectionsFromHtml(decodeEntities(decodeEntities(data.content || ''))), companyName);
+  const content = decodeEntities(decodeEntities(data.content || ''));
+  const { summary, sections } = pickJobContent(sectionsFromHtml(content), companyName);
   const department = (data.departments || [])[0]?.name;
   const facts = [
     data.location?.name && { label: 'Location', value: data.location.name },
     department && { label: 'Team', value: department },
   ].filter(Boolean);
-  return { kind: 'job', headline: data.title, facts, summary, sections, from: 'Greenhouse job posting' };
+  return { kind: 'job', headline: data.title, facts, summary, sections, stack: postingStack(content), from: 'Greenhouse job posting' };
 }
 
 async function fromAshby(url, companyName) {
@@ -152,7 +158,7 @@ async function fromAshby(url, companyName) {
     posting.employmentType && { label: 'Type', value: posting.employmentType.replace(/([a-z])([A-Z])/g, '$1-$2') },
     (posting.team || posting.department) && { label: 'Team', value: posting.team || posting.department },
   ].filter(Boolean);
-  return { kind: 'job', headline: posting.title, facts, summary, sections, from: 'Ashby job posting' };
+  return { kind: 'job', headline: posting.title, facts, summary, sections, stack: postingStack(posting.descriptionHtml), from: 'Ashby job posting' };
 }
 
 // Press releases and other articles: headline plus the opening paragraph.

@@ -28,7 +28,7 @@ test('nothing is invented: no quote, or a quote not in the source, is "not state
 
 test('"Remote" alone is not "from anywhere" (Camunda, 2026-12-07)', () => {
   const source = 'Forward Deployed Engineer. Location: Remote. Work from anywhere in the world.';
-  assert.equal(cleanWorkLocation({ mode: 'remote_anywhere', quote: 'Location: Remote' }, source).mode, 'not_stated');
+  assert.equal(cleanWorkLocation({ mode: 'remote_anywhere', quote: 'Location: Remote' }, 'Forward Deployed Engineer. Location: Remote.').mode, 'not_stated');
   assert.equal(cleanWorkLocation({ mode: 'remote_anywhere', quote: 'Work from anywhere in the world.' }, source).mode, 'remote_anywhere');
 });
 
@@ -66,4 +66,14 @@ test('the eligibility agent stores the work location it can back with the source
   // An answer without workLocation (or an older model reply) is "not stated".
   const older = await checkEligibility(lead, { readPage: async () => null, ask: async () => ({ ...answer, workLocation: undefined }) });
   assert.equal(older.workLocation.mode, 'not_stated');
+});
+
+test('remote from anywhere quoted from the header uses the source\'s own anywhere sentence', () => {
+  const source = 'Forward Deployed Engineer\nLocation: Remote\nFully remote and global, we are in the middle of something bigger.\nRemote & Flexible: Work from anywhere with the setup that suits you.';
+  const result = cleanWorkLocation({ mode: 'remote_anywhere', quote: 'Location: Remote', wording: [] }, source, { region: 'Europe' });
+  assert.equal(result.mode, 'remote_anywhere');
+  assert.match(result.quote, /Fully remote and global/);
+  assert.deepEqual(result.delivery.options, ['Onshore', 'Nearshore', 'Offshore']);
+  // No anywhere sentence: not stated.
+  assert.equal(cleanWorkLocation({ mode: 'remote_anywhere', quote: 'Location: Remote' }, 'Location: Remote\nTrusted by customers worldwide.').mode, 'not_stated');
 });

@@ -32,6 +32,10 @@ const WORDING = ['onshore', 'nearshore', 'offshore', 'outsourcing', 'staff_augme
 // is not stated (Camunda, 2026-12-07, which the model read as anywhere).
 const ANYWHERE = /\b(anywhere|worldwide|world-wide|global(ly)?|any (country|location|time ?zone)|international(ly)?|fully distributed|all locations|location[- ]independent)\b/i;
 
+// A sentence saying the work can be done from anywhere: "Work from anywhere",
+// "Fully remote and global", "remote, worldwide".
+const ANYWHERE_SENTENCE = /[^.\n]{0,120}\b(work(ing)? from anywhere|remote\b[^.\n]{0,40}\b(worldwide|global(ly)?|anywhere)|(anywhere|worldwide|global(ly)?)\b[^.\n]{0,40}\bremote)\b[^.\n]{0,120}/i;
+
 // For comparing a quote with the source: case, punctuation and spacing ignored.
 const normalize = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -42,7 +46,7 @@ const normalize = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]+
  * @param {{ region?: string }} [lead] the lead's region, for the delivery reason
  */
 function cleanWorkLocation(raw, sourceText, { region } = {}) {
-  const quote = typeof raw?.quote === 'string' && raw.quote.trim() ? raw.quote.trim().slice(0, 300) : null;
+  let quote = typeof raw?.quote === 'string' && raw.quote.trim() ? raw.quote.trim().slice(0, 300) : null;
   // The quote must be in the source (its first 120 characters, normalized).
   const quoted = quote && normalize(sourceText).includes(normalize(quote).slice(0, 120));
   let mode = MODES.includes(raw?.mode) ? raw.mode : 'not_stated';
@@ -51,7 +55,14 @@ function cleanWorkLocation(raw, sourceText, { region } = {}) {
     mode = 'not_stated';
     wording = [];
   }
-  if (mode === 'remote_anywhere' && !ANYWHERE.test(quote)) mode = 'not_stated';
+  // The model often quotes the "Location: Remote" header for remote from
+  // anywhere (Camunda, 2026-12-07): the source's own anywhere sentence is used
+  // instead, when there is one.
+  if (mode === 'remote_anywhere' && !ANYWHERE.test(quote)) {
+    const sentence = String(sourceText || '').match(ANYWHERE_SENTENCE);
+    if (sentence) quote = sentence[0].trim().slice(0, 300);
+    else mode = 'not_stated';
+  }
   const place = mode === 'not_stated' || mode === 'remote_anywhere' ? null : typeof raw?.place === 'string' && raw.place.trim() ? raw.place.trim().slice(0, 80) : null;
   const evidence = quoted && (mode !== 'not_stated' || wording.length) ? quote : null;
   return { mode, place, wording, quote: evidence, delivery: deliveryOptions({ mode, place, wording, region }) };

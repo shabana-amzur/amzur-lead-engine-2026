@@ -37,6 +37,7 @@ const { inTargetRegion, inCurrentWindow, stillOpen } = require('./leadVisibility
 const { regionAllows, isOutsideRegion } = require('./geography');
 const { readLinkedInPost } = require('./linkedinPost');
 const { cleanWorkLocation } = require('./workLocation');
+const { ashbyPosting } = require('./jobBoard');
 
 // 2: the buyer check names what the organisation sells first (v1 passed SaaS
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
@@ -118,7 +119,7 @@ Also give "workLocation": where the person or team must work, from the SOURCE TE
 - mode: exactly one of "on_site" (must work at a stated office / site), "hybrid" (part of the week in an office), "remote_in_country" (remote, but only from a stated country or region, e.g. "Remote - US", "must reside in the United States"), "remote_anywhere" (remote with no country limit: "work from anywhere", "remote - worldwide"), "not_stated".
 - place: the city / state / country the person must be in, as the source gives it, or null.
 - wording: the delivery words the source itself uses, any of "onshore", "nearshore", "offshore", "outsourcing", "staff_augmentation", "dedicated_team", "time_zone_overlap" (asks for working hours that overlap theirs, or a time zone such as "EST hours"); [] when none.
-- quote: a short verbatim quote from the SOURCE TEXT that shows the mode or wording, or null.
+- quote: a short verbatim quote from the SOURCE TEXT that shows the mode or wording, or null. For "remote_anywhere" quote the sentence that says anywhere / worldwide / global (e.g. "Work from anywhere"), not the "Location: Remote" header.
 "Remote" alone, with no country, is "not_stated" unless the source says anywhere / worldwide. A location in the job header ("Location: Austin, TX") with no remote option is "on_site". The company's headquarters alone is "not_stated". Never guess: when the source doesn't say, use "not_stated", [] and null.
 
 Return only JSON: {"buyerKind": "...", "checks": {"opportunity": {"status": "...", "finding": "...", "quote": "..."}, "timing": {...}, "buyer": {...}, "service": {...}, "requirements": {...}, "contact": {...}}, "summary": "...", "nextStep": "...", "workLocation": {"mode": "...", "place": "...", "wording": [], "quote": "..."}}`;
@@ -155,6 +156,23 @@ async function readSource(url) {
     if (url.includes('linkedin.com/posts/')) {
       const { post } = await readLinkedInPost(url);
       return post?.body ? { text: post.body.slice(0, MAX_PAGE_CHARS), from: 'LinkedIn post (full text)' } : null;
+    }
+    // Ashby pages are drawn by JavaScript: the HTML holds only the title, so the
+    // posting comes from Ashby's public API (Camunda, 2026-12-07: "Fully remote
+    // and global" and "Work from anywhere" were never read).
+    if (url.includes('ashbyhq.com')) {
+      const posting = await ashbyPosting(url, { timeout: TIMEOUT_MS });
+      if (posting) {
+        const header = [
+          posting.title,
+          posting.location && `Location: ${posting.location}`,
+          ...(posting.secondaryLocations || []).map((place) => place && (place.location || place) && `Also: ${place.location || place}`),
+          posting.workplaceType && `Workplace: ${posting.workplaceType}`,
+          posting.employmentType && `Type: ${posting.employmentType}`,
+        ].filter((line) => typeof line === 'string');
+        const text = `${header.join('\n')}\n${pageText(posting.descriptionHtml || '')}`;
+        if (text.length > 200) return { text: text.slice(0, MAX_PAGE_CHARS), from: 'Ashby job posting (full text)' };
+      }
     }
     const { data } = await axios.get(url, { timeout: TIMEOUT_MS, headers: HEADERS, responseType: 'text', maxContentLength: 5_000_000 });
     const text = typeof data === 'string' ? pageText(data) : '';

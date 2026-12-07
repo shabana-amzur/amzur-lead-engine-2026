@@ -34,7 +34,20 @@ const HIRING_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { currentEligibility, checkEligibility } = require('../lib/eligibilityAgent');
 
-function withChecks(lead: any) {
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { techStack } = require('../lib/jobBoard');
+
+// A job posting's tech stack. Leads read before 2026-12-07 have none stored:
+// it comes from the stored posting text instead (title, summary, key bullets).
+function withJobStack(lead: any) {
+  const requirement = lead.signals?.requirement;
+  if (!requirement || requirement.kind !== 'job' || Array.isArray(requirement.stack)) return lead;
+  const text = [requirement.headline, requirement.summary, ...(requirement.sections || []).flatMap((section: any) => section.bullets || [])].join('\n');
+  return { ...lead, signals: { ...lead.signals, requirement: { ...requirement, stack: techStack(text, 8) } } };
+}
+
+function withChecks(rawLead: any) {
+  const lead = withJobStack(rawLead);
   const icp = checkIcp(lead);
   const score = scoreLead(lead, icp);
   // Website enquiries: internal test, junk, sales pitch or genuine.
