@@ -8,6 +8,7 @@ import { useState } from 'react';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
+import LeadNotes from '@/components/LeadNotes';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { useMarketingUser } from '@/lib/marketingUser';
 
@@ -56,8 +57,13 @@ export default function LeadActionBar({ lead, onChange, embedded = false }: { le
       {/* Follow-up: only once the lead is verified. */}
       {lead.signals?.workflow?.verified && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-100 pt-3">
-          <span className="text-xs font-medium uppercase text-gray-500">Follow-up</span>
+          <span className="text-xs font-medium uppercase text-gray-500">Follow-up stage</span>
           <FollowUpControls lead={lead} onChange={onChange} />
+        </div>
+      )}
+      {lead.signals?.workflow?.verified && (
+        <div className="mt-3 border-t border-gray-100 pt-3">
+          <LeadNotes lead={lead} onChange={onChange} />
         </div>
       )}
 

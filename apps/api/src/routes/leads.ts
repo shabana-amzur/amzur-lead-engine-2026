@@ -90,8 +90,10 @@ const STATUSES = ['new', 'contacted', 'replied', 'meeting', 'won', 'lost', 'not_
 function logActivity(signals: any, req: AuthRequest, type: string, detail: string) {
   const activity = Array.isArray(signals.activity) ? signals.activity : [];
   // The person signed in with Google (routes/auth.ts), when there is one.
-  const by = req.user?.email || signedInUser(req)?.email || 'Lead Discovery Engine user';
-  return [...activity, { type, detail, by, at: new Date().toISOString() }].slice(-200);
+  const viewer = signedInUser(req);
+  const by = req.user?.email || viewer?.email || 'Lead Discovery Engine user';
+  const name = viewer?.name || undefined;
+  return [...activity, { type, detail, by, ...(name ? { name } : {}), at: new Date().toISOString() }].slice(-200);
 }
 
 // Actions that spend Apollo credits need a Google sign-in, so every credit

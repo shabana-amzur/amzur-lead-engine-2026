@@ -1,7 +1,7 @@
 'use client';
 
-// Follow-up on a verified lead: "Email sent" and "Call scheduled" checkboxes,
-// who the call is with, and the lead status (Cold / Negative / Positive /
+// Follow-up on a verified lead: an "Email sent" checkbox, "Call scheduled
+// with" (a person picked = call scheduled; "Not scheduled" clears it), and the lead status (Cold / Negative / Positive /
 // Closure). Shown only once a lead is ticked "Verified"; the API refuses these
 // on other leads. Needs Google sign-in, like Verified, so the activity log
 // records who changed what. Saved on signals.workflow (api lib/followUp.js).
@@ -18,9 +18,12 @@ export const LEAD_STATUSES = [
   { value: 'closure', label: 'Closure', className: 'border-violet-300 bg-violet-50 text-violet-800' },
 ];
 const OTHER = '__other__';
+const UNNAMED = '__unnamed__'; // older leads: call ticked before a person was picked
 
 type FollowUp = { emailSent: boolean; callScheduled: boolean; callWith: string | null; leadStatus: string | null };
-type Props = { lead: any; onChange?: () => void; compact?: boolean };
+// part: 'stage' = email sent and call scheduled with; 'status' = lead status
+// only (the dashboard's Verified table shows them in separate columns).
+type Props = { lead: any; onChange?: () => void; compact?: boolean; part?: 'all' | 'stage' | 'status' };
 
 const fromLead = (lead: any): FollowUp => {
   const w = lead.signals?.workflow || {};
@@ -42,7 +45,7 @@ function Box({ checked, label, disabled, title, onClick }: { checked: boolean; l
   );
 }
 
-export default function FollowUpControls({ lead, onChange, compact = false }: Props) {
+export default function FollowUpControls({ lead, onChange, compact = false, part = 'all' }: Props) {
   const user = useMarketingUser();
   const saved = fromLead(lead);
   const savedKey = JSON.stringify(saved);
@@ -77,11 +80,10 @@ export default function FollowUpControls({ lead, onChange, compact = false }: Pr
   };
 
   const toggleEmail = () => save({ emailSent: !state.emailSent }, { ...state, emailSent: !state.emailSent });
-  const toggleCall = () =>
-    state.callScheduled
-      ? save({ callScheduled: false }, { ...state, callScheduled: false, callWith: null })
-      : save({ callScheduled: true }, { ...state, callScheduled: true });
-  const setCallWith = (name: string) => save({ callWith: name }, { ...state, callWith: name || null, callScheduled: name ? true : state.callScheduled });
+  const setCallWith = (name: string) =>
+    name
+      ? save({ callWith: name }, { ...state, callWith: name, callScheduled: true })
+      : save({ callScheduled: false }, { ...state, callScheduled: false, callWith: null });
   const saveOther = () => {
     const name = otherName.trim();
     setOtherOpen(false);
@@ -89,19 +91,25 @@ export default function FollowUpControls({ lead, onChange, compact = false }: Pr
   };
 
   const isOtherName = !!state.callWith && !CALL_PEOPLE.includes(state.callWith);
-  const selectValue = otherOpen ? OTHER : isOtherName ? OTHER : state.callWith || '';
+  const selectValue = otherOpen ? OTHER : isOtherName ? OTHER : state.callWith || (state.callScheduled ? UNNAMED : '');
+  const showStage = part !== 'status';
+  const showStatus = part !== 'stage';
   const status = LEAD_STATUSES.find((s) => s.value === state.leadStatus);
   const selectClass = 'rounded border border-gray-300 bg-white px-1.5 py-0.5 text-xs text-gray-700 disabled:cursor-not-allowed disabled:opacity-60';
 
   return (
     <div className={`flex ${compact ? 'flex-col gap-1.5' : 'flex-wrap items-center gap-x-4 gap-y-2'}`} onClick={(event) => event.stopPropagation()}>
+      {showStage && (
       <Box checked={state.emailSent} label="Email sent" disabled={disabled} title={hint || (state.emailSent ? 'Untick if no email was sent' : 'Tick once an email is sent')} onClick={toggleEmail} />
+      )}
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Box checked={state.callScheduled} label="Call scheduled" disabled={disabled} title={hint || (state.callScheduled ? 'Untick to clear the call' : 'Tick once a call is scheduled')} onClick={toggleCall} />
+      {showStage && (
+      <label className={`flex ${compact ? 'flex-col items-start gap-0.5' : 'flex-wrap items-center gap-1.5'} text-xs text-gray-700`}>
+        <span className="whitespace-nowrap">Call scheduled with</span>
+        <span className="flex flex-wrap items-center gap-1.5">
         <select
-          aria-label="Call with"
-          title={hint || 'Who the call is with'}
+          aria-label="Call scheduled with"
+          title={hint || 'Who the call is with. Pick a person once a call is scheduled.'}
           value={selectValue}
           disabled={disabled}
           onChange={(event) => {
@@ -114,9 +122,14 @@ export default function FollowUpControls({ lead, onChange, compact = false }: Pr
               setCallWith(value);
             }
           }}
-          className={selectClass}
+          className={`${selectClass} ${state.callScheduled ? 'border-blue-300 bg-blue-50 font-medium text-blue-800' : ''}`}
         >
-          <option value="">Select person</option>
+          <option value="">Not scheduled</option>
+          {state.callScheduled && !state.callWith && (
+            <option value={UNNAMED} disabled>
+              Scheduled (person not set)
+            </option>
+          )}
           {CALL_PEOPLE.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -138,8 +151,11 @@ export default function FollowUpControls({ lead, onChange, compact = false }: Pr
             className="w-28 rounded border border-gray-300 px-1.5 py-0.5 text-xs"
           />
         )}
-      </div>
+        </span>
+      </label>
+      )}
 
+      {showStatus && (
       <label className="flex items-center gap-1.5 text-xs text-gray-700">
         {!compact && <span>Lead status</span>}
         <select
@@ -150,7 +166,7 @@ export default function FollowUpControls({ lead, onChange, compact = false }: Pr
           onChange={(event) => save({ leadStatus: event.target.value || null }, { ...state, leadStatus: event.target.value || null })}
           className={`${selectClass} ${status ? `font-medium ${status.className}` : ''}`}
         >
-          <option value="">{compact ? 'Lead status' : 'Not set'}</option>
+          <option value="">{compact && part === 'all' ? 'Lead status' : 'Not set'}</option>
           {LEAD_STATUSES.map((s) => (
             <option key={s.value} value={s.value}>
               {s.label}
@@ -158,6 +174,7 @@ export default function FollowUpControls({ lead, onChange, compact = false }: Pr
           ))}
         </select>
       </label>
+      )}
 
       {message && <span className="text-xs text-red-700">{message}</span>}
     </div>

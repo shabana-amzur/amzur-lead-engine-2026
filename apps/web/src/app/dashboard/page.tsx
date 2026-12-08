@@ -13,6 +13,7 @@ import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/Sidebar
 import { EligibilityBadge } from '@/components/EligibilityPanel';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
+import { LatestNote } from '@/components/LeadNotes';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -1354,6 +1355,7 @@ export default function DashboardPage() {
                       {verifiedView && (
                         <div className="mt-2 rounded-md border border-gray-200 bg-white px-2.5 py-2">
                           <FollowUpControls lead={lead} onChange={() => refreshLeads()} />
+                          <LatestNote lead={lead} />
                         </div>
                       )}
                       <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-gray-500">
@@ -1394,8 +1396,13 @@ export default function DashboardPage() {
                       </th>
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Company</th>
                       {verifiedView && (
-                        <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Email sent, call scheduled (with whom) and lead status">
-                          Follow-up
+                        <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Email sent, who the call is scheduled with, and the latest note">
+                          Follow-up stage
+                        </th>
+                      )}
+                      {verifiedView && (
+                        <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Cold, Negative, Positive or Closure">
+                          Lead status
                         </th>
                       )}
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
@@ -1472,7 +1479,13 @@ export default function DashboardPage() {
                         </td>
                         {verifiedView && (
                           <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact />
+                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact part="stage" />
+                            <LatestNote lead={lead} />
+                          </td>
+                        )}
+                        {verifiedView && (
+                          <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
+                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact part="status" />
                           </td>
                         )}
                         <td className="px-3 py-3 align-middle">
