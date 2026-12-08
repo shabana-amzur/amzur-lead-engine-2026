@@ -90,6 +90,11 @@ export const authAPI = {
   },
 };
 
+// Admin only (ADMIN_EMAILS on the API): who signed in to the dashboard and when.
+export const adminAPI = {
+  signIns: async (days = 30) => fetchAPI(`/api/admin/sign-ins?days=${days}`),
+};
+
 // Leads API
 export const leadsAPI = {
   getAll: async (params = {}) => {

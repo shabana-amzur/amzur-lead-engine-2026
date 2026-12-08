@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID, loadGoogleSignIn, onSignInError, signOut, useMarketingUser } from '@/lib/marketingUser';
 
-export default function GoogleSignIn({ size = 'medium' }: { size?: 'small' | 'medium' }) {
+// align 'center': for the sign-in screen (components/AuthGate.tsx).
+export default function GoogleSignIn({ size = 'medium', align = 'end' }: { size?: 'small' | 'medium' | 'large'; align?: 'end' | 'center' }) {
   const user = useMarketingUser();
   const buttonRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
@@ -51,9 +52,9 @@ export default function GoogleSignIn({ size = 'medium' }: { size?: 'small' | 'me
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={`flex flex-col gap-1 ${align === 'center' ? 'items-center' : 'items-end'}`}>
       <div ref={buttonRef} />
-      {error && <span className="max-w-xs text-right text-xs text-red-700">{error}</span>}
+      {error && <span className={`max-w-xs text-xs text-red-700 ${align === 'center' ? 'text-center' : 'text-right'}`}>{error}</span>}
     </div>
   );
 }

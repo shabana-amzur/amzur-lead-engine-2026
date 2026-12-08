@@ -7,9 +7,13 @@ import authRoutes from './routes/auth';
 import leadsRoutes from './routes/leads';
 import discoveryRoutes from './routes/discovery';
 import inboundRoutes from './routes/inbound';
+import adminRoutes from './routes/admin';
+import prisma from './lib/prisma';
 import { signedInUser } from './lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { isOpen, emailAllowed, allowedDomains } = require('./lib/apiAccess');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { shouldTouch } = require('./lib/signIns');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -33,12 +37,16 @@ app.get('/health', (req, res) => {
 // Only people signed in with an Amzur Google account can use the API, reads
 // included; machine endpoints (scheduled scan, website form, webhooks) check
 // their own secrets (lib/apiAccess.js, 2026-12-08).
-app.use('/api', (req, res, next) => {
+app.use('/api', async (req, res, next) => {
   if (isOpen(req.method, req.originalUrl.split('?')[0])) return next();
   const user = signedInUser(req);
   if (!user) return res.status(401).json({ error: 'Sign in with your Amzur Google account.', signIn: true });
   if (!emailAllowed(user.email)) {
     return res.status(403).json({ error: `Only ${allowedDomains().map((d: string) => `@${d}`).join(', ')} accounts can use the dashboard.`, signIn: true });
+  }
+  // The sign-in log's "last active" (lib/signIns.js).
+  if (shouldTouch(user.sid)) {
+    await prisma.signIn.update({ where: { id: user.sid }, data: { lastSeenAt: new Date() } }).catch(() => null);
   }
   next();
 });
@@ -47,6 +55,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/leads', leadsRoutes);
 app.use('/api/scan', discoveryRoutes);
 app.use('/api/inbound', inboundRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

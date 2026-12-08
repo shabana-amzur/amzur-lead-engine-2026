@@ -15,7 +15,9 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-producti
 // issued. Only verified accounts on ALLOWED_EMAIL_DOMAINS (default amzur.com).
 const googleClient = new OAuth2Client();
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { allowedDomains, emailAllowed } = require('../lib/apiAccess');
+const { allowedDomains, emailAllowed, isAdmin } = require('../lib/apiAccess');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { describeDevice } = require('../lib/signIns');
 
 router.post('/google', async (req: Request, res: Response) => {
   try {
@@ -33,8 +35,17 @@ router.post('/google', async (req: Request, res: Response) => {
       return res.status(403).json({ error: `Only ${allowedDomains().map((d: string) => `@${d}`).join(', ')} Google accounts can sign in.` });
     }
 
-    const user = { userId: `google:${payload.sub}`, email, name: payload.name || email, picture: payload.picture || null };
+    // Saved for the admin's sign-in log; a failure here doesn't stop the sign-in.
+    const { browser, device } = describeDevice(req.headers['user-agent']);
+    const signIn = await prisma.signIn
+      .create({ data: { email, name: payload.name || null, browser, device } })
+      .catch((error: any) => {
+        console.error('Sign-in log failed:', error?.message || error);
+        return null;
+      });
+    const user = { userId: `google:${payload.sub}`, email, name: payload.name || email, picture: payload.picture || null, ...(signIn ? { sid: signIn.id } : {}) };
     const token = jwt.sign(user, secret, { expiresIn: '7d' });
+    console.log(`🔑 Sign-in: ${email}${browser ? ` (${browser}${device ? ` on ${device}` : ''})` : ''}`);
     res.json({ token, user: { email: user.email, name: user.name, picture: user.picture } });
   } catch (error: any) {
     console.error('Google sign-in error:', error?.message || error);
@@ -98,7 +109,8 @@ router.get('/verify', (req: Request, res: Response) => {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET) as any;
-    res.json({ valid: true, user: decoded });
+    // admin: sees the sign-in log (lib/apiAccess.js ADMIN_EMAILS).
+    res.json({ valid: true, user: decoded, admin: isAdmin(decoded && decoded.email) });
   } catch (error) {
     res.status(403).json({ error: 'Invalid token', valid: false });
   }

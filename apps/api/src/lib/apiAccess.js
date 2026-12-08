@@ -6,7 +6,9 @@
 //   - the scheduled scan (GitHub Actions, CRON_SECRET)
 //   - the amzur.com website's visitor tracker and contact form
 //   - Apollo's phone-number webhook (a per-request token)
-// Vercel setting (API project): ALLOWED_EMAIL_DOMAINS, default amzur.com.
+// Vercel settings (API project): ALLOWED_EMAIL_DOMAINS, default amzur.com;
+// ADMIN_EMAILS, who sees the sign-in log (default shabana.sheik@amzur.com,
+// user 2026-12-08: "Only I want to access it").
 
 const OPEN = [
   ['*', /^\/api\/auth\//],
@@ -36,4 +38,16 @@ function emailAllowed(email) {
   return !!match && allowedDomains().includes(match[1]);
 }
 
-module.exports = { isOpen, emailAllowed, allowedDomains };
+function adminEmails() {
+  return (process.env.ADMIN_EMAILS || 'shabana.sheik@amzur.com')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** True for the admin: the only person who sees who signs in. */
+function isAdmin(email) {
+  return emailAllowed(email) && adminEmails().includes(String(email).trim().toLowerCase());
+}
+
+module.exports = { isOpen, emailAllowed, allowedDomains, isAdmin };

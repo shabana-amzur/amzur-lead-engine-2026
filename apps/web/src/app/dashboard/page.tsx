@@ -1,7 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
-import { leadsAPI, scanAPI } from '@/lib/api';
+import { authAPI, leadsAPI, scanAPI } from '@/lib/api';
 import { LOB_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '@/lib/lobs';
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isLinkedInLead, leadSource } from '@/lib/sources';
@@ -520,6 +520,8 @@ export default function DashboardPage() {
 
   // Fetch latest scan
   const { data: scanData, mutate: refreshLatestScan } = useSWR('/api/scan/latest', () => scanAPI.getLatest());
+  // The admin sees the sign-in log link (the API decides who the admin is).
+  const { data: session } = useSWR('/api/auth/verify', () => authAPI.verify());
 
   // Fetch scan history
   const { data: historyData, mutate: refreshHistory } = useSWR('/api/scan/history', () => scanAPI.getHistory({ limit: 5 }));
@@ -844,6 +846,14 @@ export default function DashboardPage() {
                     {item({ id: 'visitors', icon: 'globe', label: 'Visitors', active: false, onClick: () => router.push('/dashboard/visitors'), title: 'Who is browsing amzur.com, where they came from and what they read' })}
                   </>
                 )}
+                {session?.admin &&
+                  section(
+                    'admin',
+                    'Admin',
+                    <>
+                      {item({ id: 'sign-ins', icon: 'user', label: 'Sign-ins', active: false, onClick: () => router.push('/dashboard/sign-ins'), title: 'Who signed in to the dashboard and when (only you see this)' })}
+                    </>
+                  )}
                 {section(
                   'services',
                   'Services',

@@ -158,3 +158,20 @@ model LeadSnapshot {
 
   @@index([leadId])
 }
+
+// Google sign-ins to the dashboard (user, 2026-12-08: "as admin I want to
+// check who is logging and their time of logins. Only I want to access it").
+// One row per sign-in; lastSeenAt is moved on while that session uses the
+// dashboard (at most every 5 minutes). Shown to the admin only (ADMIN_EMAILS).
+model SignIn {
+  id         String   @id @default(cuid())
+  email      String
+  name       String?
+  signedInAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  browser    String?
+  device     String?
+
+  @@index([email])
+  @@index([signedInAt])
+}
