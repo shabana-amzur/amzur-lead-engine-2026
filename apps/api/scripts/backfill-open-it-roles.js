@@ -14,6 +14,9 @@
 // 'manufacturing': controls software, robotics, security leadership, CRM marketing;
 // 'healthcare': firmware QA (Eko's medical-device testing);
 // 'agency': also reads the posting's refusal of outside staffing firms (agencyNotice).
+// Extended Team job leads in the USA with fewer than 3 distinct IT roles become
+// IT Staffing leads (lib/teamThreshold.js, 2026-12-08); they are recounted on
+// every run until they do.
 // Funded-company leads (signals.leadType 'funded_hiring') are recounted from
 // their careers board too, with their skills, services and summary.
 // DRY_RUN=1 prints the changes only.
@@ -22,6 +25,7 @@ const { openItRoles, jobBoardOf, boardJobs } = require('../src/lib/jobBoard');
 const { itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } = require('../src/lib/fundedCompanies');
 const { LOB_SERVICES } = require('../src/config/lobServices');
 const { hiringIntent } = require('../src/lib/jobIntent');
+const { staffingInstead } = require('../src/lib/teamThreshold');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -76,6 +80,7 @@ async function main() {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
     if (!boardLink(s)) return false;
+    if (s.openItRoles && staffingInstead(lead, s.openItRoles.itRoles, s.openItRoles.roles)) return true;
     return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'product-specialist' || s.openItRoles.countRule !== 'distinct-title';
   });
   let updated = 0;
@@ -104,17 +109,25 @@ async function main() {
         }
         // Extended Team job leads: "Hiring 23 IT roles (7 FDE)" (lib/jobIntent.js); others keep the job title.
         const title = s.sourceTitle || (s.requirement && s.requirement.headline);
+        // Too few roles for a team: an IT Staffing lead for the posting's own role.
+        const toStaffing = !!title && staffingInstead(lead, counted.itRoles, counted.roles);
         const teamIntent = lead.lob === 'Extended' && /^Hiring /.test(lead.intentSignal || '') && title;
         const base = (lead.intentSignal || '').replace(ROLES_PART, '');
-        const intentSignal = teamIntent
-          ? hiringIntent({ title, company: lead.companyName, lob: 'Extended', itRoles: counted.itRoles, roles: counted.roles })
-          : counted.itRoles >= 3 ? `${base} · ${counted.itRoles} open IT roles` : base;
+        const intentSignal = toStaffing
+          ? hiringIntent({ title, company: lead.companyName, lob: 'Staffing', itRoles: counted.itRoles, roles: counted.roles })
+          : teamIntent
+            ? hiringIntent({ title, company: lead.companyName, lob: 'Extended', itRoles: counted.itRoles, roles: counted.roles })
+            : counted.itRoles >= 3 ? `${base} · ${counted.itRoles} open IT roles` : base;
         const before = s.openItRoles ? s.openItRoles.itRoles : '-';
-        console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce and ${counted.sapRoles} SAP left out (${counted.boardUrl}) | ${intentSignal}${dryRun ? ' (DRY RUN)' : ''}`);
+        console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce and ${counted.sapRoles} SAP left out (${counted.boardUrl}) | ${intentSignal}${toStaffing ? ' | Extended Team -> IT Staffing (fewer than 3 IT roles)' : ''}${dryRun ? ' (DRY RUN)' : ''}`);
         if (dryRun) return;
         await prisma.lead.update({
           where: { id: lead.id },
-          data: { intentSignal, signals: { ...s, openItRoles: { ...counted, checkedAt: new Date().toISOString() } } },
+          data: {
+            intentSignal,
+            ...(toStaffing ? { lob: 'Staffing', recommendedService: LOB_SERVICES.Staffing } : {}),
+            signals: { ...s, openItRoles: { ...counted, checkedAt: new Date().toISOString() } },
+          },
         });
         updated++;
       })
