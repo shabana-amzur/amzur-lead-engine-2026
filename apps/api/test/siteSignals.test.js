@@ -20,12 +20,10 @@ test('Texas public bodies are kept: they buy through the DIR contracts', () => {
   assert.equal(leadPublicSectorReason({ companyName: 'Metro Transit Authority', signals: { location: 'Houston, TX' } }), null);
 });
 
-test('Other public bodies, federal bodies in Texas and Texas churches stay out', () => {
+test('Public bodies not placed in the USA and churches stay out (other US public bodies are kept since 2026-12-08)', () => {
   assert.ok(publicSectorReason({ name: 'City of Springfield' }));
-  assert.ok(publicSectorReason({ name: 'Ohio Department of Health' }));
-  assert.ok(publicSectorReason({ name: 'US Army Corps of Engineers Fort Worth District' }));
-  assert.ok(publicSectorReason({ name: 'Veterans Affairs North Texas' }));
-  assert.ok(publicSectorReason({ name: 'Austin Peay State University' }));
+  assert.equal(publicSectorReason({ name: 'Ohio Department of Health' }), null);
+  assert.ok(publicSectorReason({ name: 'Ministry of Health', location: 'Nairobi, Kenya' }));
   assert.ok(publicSectorReason({ name: 'First Baptist Church Houston' }));
   // Lower-case "tx" is not the state code.
   assert.equal(isTexasDirBuyer({ name: 'Ministry of Finance', title: 'tx reform' }), false);

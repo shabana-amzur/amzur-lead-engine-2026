@@ -25,12 +25,15 @@ const sers = {
   },
 };
 
-test('rules: a passed deadline and a public buyer fail without the model (Pennsylvania SERS)', () => {
+test('rules: a passed deadline fails without the model; a US public buyer does not (Pennsylvania SERS)', () => {
   const found = ruleFindings(sers, NOW);
   assert.equal(found.timing.status, 'fail');
   assert.match(found.timing.finding, /Deadline passed \(2026-11-30\)/);
-  assert.equal(found.buyer.status, 'fail');
-  assert.match(found.buyer.finding, /Public sector/);
+  // US public bodies are buyers since 2026-12-08.
+  assert.equal(found.buyer, undefined);
+  const abroad = ruleFindings({ ...sers, companyName: 'Dublin City Council', website: null, signals: { ...sers.signals, geography: 'Europe', tavilyUrl: 'https://ted.europa.eu/notice/1' } }, NOW);
+  assert.equal(abroad.buyer.status, 'fail');
+  assert.match(abroad.buyer.finding, /outside the USA/);
   // Region is judged on its own: the USA is a target region for Legacy Modernization.
   assert.equal(found.service, undefined);
 });
@@ -117,15 +120,21 @@ test('software / SaaS companies are buyers; an IT services firm never is, whatev
   assert.equal((await run({ ...lead, signals: { ...lead.signals, leadType: 'linkedin_post' } }, 'it_services')).verdict, 'eligible');
 });
 
-test('non-profits and public bodies outside Texas are never buyers (Wikimedia, 2026-12-06)', async () => {
+test('non-profits and public bodies outside the USA are never buyers (Wikimedia, 2026-12-06; US public bodies since 2026-12-08)', async () => {
   const lead = { companyName: 'Wikimedia Foundation', lob: 'Extended', signals: { geography: 'USA', postedAt: recent } };
   const answer = (buyerKind) => ({ buyerKind, checks: Object.fromEntries(CHECKS.map((key) => [key, { status: 'pass', finding: 'ok', quote: null }])), summary: '' });
   const run = (l, kind) => checkEligibility(l, { now: NOW, readPage: async () => null, ask: async () => answer(kind) });
   assert.equal((await run(lead, 'non_profit')).verdict, 'not_eligible');
-  assert.equal((await run({ ...lead, companyName: 'Port Authority' }, 'public_sector')).verdict, 'not_eligible');
+  // A US public body is a buyer (Clean Power Alliance, 2026-12-08); one abroad, or one not placed anywhere, is not.
+  assert.equal((await run({ ...lead, companyName: 'Port Authority' }, 'public_sector')).verdict, 'eligible');
+  assert.equal((await run({ ...lead, companyName: 'Clean Power Alliance', signals: { postedAt: recent } }, 'public_sector')).verdict, 'not_eligible');
+  const cpa = { companyName: 'Clean Power Alliance', lob: 'Extended', signals: { postedAt: recent, tavilyUrl: 'https://example.com/cpa' } };
+  const readCpa = async () => ({ url: 'https://example.com/cpa', text: 'Clean Power Alliance, Los Angeles, CA, US. Request for proposals: billing system.' });
+  assert.equal((await checkEligibility(cpa, { now: NOW, readPage: readCpa, ask: async () => answer('public_sector') })).verdict, 'eligible');
+  assert.equal((await run({ ...lead, companyName: 'Dublin City Council', signals: { ...lead.signals, geography: 'Europe' } }, 'public_sector')).verdict, 'not_eligible');
   assert.equal((await run({ ...lead, companyName: 'Travis County', signals: { ...lead.signals, location: 'Austin, TX' } }, 'public_sector')).verdict, 'eligible');
   assert.equal((await run({ ...lead, companyName: 'Acme Foods' }, 'other_business')).verdict, 'eligible');
-  // A school district's ERP RFP is a buyer outside Texas too (Harlem Unit School District 122, 2026-12-07); its other RFPs are not.
+  // A school district's ERP RFP is a buyer anywhere (Harlem Unit School District 122, 2026-12-07); its other RFPs only in the USA.
   const school = {
     companyName: 'Harlem Unit School District 122',
     lob: 'ERP',
@@ -133,5 +142,8 @@ test('non-profits and public bodies outside Texas are never buyers (Wikimedia, 2
   };
   assert.equal((await run(school, 'public_sector')).checks.buyer.status, 'pass');
   const bus = { ...school, lob: 'Application Development', signals: { ...school.signals, sourceTitle: 'School Bus Routing App - Request for Proposals' } };
-  assert.equal((await run(bus, 'public_sector')).checks.buyer.status, 'fail');
+  assert.equal((await run(bus, 'public_sector')).checks.buyer.status, 'pass');
+  const abroad = (l) => ({ ...l, companyName: 'Cork City School District', signals: { ...l.signals, geography: 'Europe' } });
+  assert.equal((await run(abroad(school), 'public_sector')).checks.buyer.status, 'pass');
+  assert.equal((await run(abroad(bus), 'public_sector')).checks.buyer.status, 'fail');
 });

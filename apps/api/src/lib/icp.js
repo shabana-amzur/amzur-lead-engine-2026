@@ -224,11 +224,28 @@ function checkIcp(lead) {
   const forService = rules.label ? ` for ${rules.label}` : '';
   let size;
   const tooLarge = largeEnterpriseReason(name);
-  // Texas public bodies buy through Amzur's Texas DIR contracts, whatever their size.
-  const texasDir = publicSector && isTexasDirBuyer({ name, title: signals.sourceTitle || '', location: `${signals.location || ''} ${lead.hq || ''}` });
+  // US public bodies are buyers whatever their size (user, 2026-12-08); Texas ones
+  // can also buy directly through Amzur's Texas DIR contracts. Required here, not
+  // at the top: lib/publicSector.js requires this file.
+  const { isUsPublicBody } = require('./publicSector');
+  const bodyFields = {
+    name,
+    industry: lead.industry,
+    linkedinIndustry: profile.linkedinIndustry,
+    aiIndustry: profile.aiIndustry,
+    website: profile.website || lead.website || null,
+    title: signals.sourceTitle || '',
+    location: `${signals.location || ''} ${lead.hq || ''}`,
+    region: signals.geography || null,
+    url: signals.tavilyUrl || null,
+    leadType: signals.leadType,
+  };
+  const usPublic = isUsPublicBody(bodyFields);
+  const texasDir = usPublic && isTexasDirBuyer(bodyFields);
   if (linkedIn) size = linkedInSize(revenue, employees);
   else if (tooLarge) size = { status: 'outside', reason: `Large enterprise, well above ${money(rules.maxRevenue)} revenue` };
   else if (texasDir) size = { status: 'match', reason: `Texas public body: can buy from Amzur directly through its Texas DIR contracts (${DIR_CONTRACTS})` };
+  else if (usPublic) size = { status: 'match', reason: 'US public body: company-size bands don’t apply, so check the budget and contract size' };
   else if (LARGE_PUBLIC_BODY.test(name)) size = { status: 'outside', reason: 'National / federal public body, far larger than the ICP' };
   else if (typeof revenue === 'number' && revenue > 0) {
     if (revenue < rules.minRevenue) size = { status: 'outside', reason: `Revenue ${money(revenue)} is below ${money(rules.minRevenue)}${forService}` };

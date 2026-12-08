@@ -15,7 +15,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
-import { publicSectorReason, isEducationRfp } from '../lib/publicSector';
+import { publicSectorReason, isEducationRfp, inUsa } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
@@ -1819,8 +1819,9 @@ const TRIGGER_WHY = {
 async function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousCio = false }) {
   const tooLarge = largeEnterpriseReason(name, profile?.employees);
   if (tooLarge) return { skip: tooLarge };
-  const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, title });
-  if (publicBody) return { skip: `${publicBody}: public sector` };
+  // Public bodies are buyers only in the USA (2026-12-08).
+  const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, title, region: geo?.region || null, location: geo?.location || '' });
+  if (publicBody) return { skip: `${publicBody}: public sector outside the USA` };
   if (isServicesFirm(profile?.linkedinIndustry)) return { skip: 'IT services / staffing firm: a competitor' };
   // IT and software companies are not leads (2026-12-03).
   const triggerCompany = await withAiIndustry(name, profile, title);
@@ -2197,12 +2198,17 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // The Texas public-body search: a Texas county, city or ISD buys through Amzur's DIR contracts.
       const texasLocation =
         search.texasPublicBodies && (isTexasCountyName(companyName) || isTexasDirBuyer({ name: companyName, title: result.title || '' })) ? 'Texas' : '';
-      // Public-sector buyers are not leads (checked again with the company profile).
-      const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '', publisher: result.publisher || null, location: texasLocation });
-      if (publicByName) {
-        console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector)`);
+      // Public bodies are buyers only in the USA (user, 2026-12-08; only Texas before),
+      // non-profits nowhere (checked again with the company profile). One the text
+      // places outside the USA is skipped now; where the region isn't clear yet, it
+      // is decided once the lead's region is known (publicBody, below).
+      const nameRegion = fromTender ? 'Europe' : classifyGeography({ text: `${result.title || ''} ${result.content || ''}` }).region;
+      const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '', publisher: result.publisher || null, location: texasLocation, region: nameRegion, url: result.url });
+      if (publicByName && (nameRegion !== 'Unknown' || publicByName === 'church / non-profit')) {
+        console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector outside the USA)`);
         continue;
       }
+      let publicBody = publicByName;
       // Defence and military buyers and stories are not leads (checked again with the company profile).
       const defenseByName = defenseReason({ name: companyName, title: result.title || '', publisher: result.publisher || null });
       if (defenseByName) {
@@ -2318,9 +2324,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;
         }
-        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation, title: result.title || '', tender: fromTender, lob });
-        if (publicByProfile) {
-          console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector)`);
+        const bodyRegion = fromTender ? 'Europe' : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` }).region;
+        const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation, title: result.title || '', tender: fromTender, lob, region: bodyRegion, url: result.url });
+        publicBody = publicBody || publicByProfile;
+        if (publicByProfile && (bodyRegion !== 'Unknown' || publicByProfile === 'church / non-profit')) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector outside the USA)`);
           return;
         }
         // An IT services / consulting / staffing firm hiring is staffing its own
@@ -2345,9 +2353,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // IT and software companies are not leads (2026-12-03).
         const companyInfo = await withAiIndustry(companyName, profile, result.title || '');
         // The AI's answer can name a public body ("Other industry: government").
-        const publicByAi = publicSectorReason({ name: companyName, aiIndustry: companyInfo?.aiIndustry, location: texasLocation, title: result.title || '', tender: fromTender, lob });
-        if (publicByAi) {
-          console.log(`   ⏭️  Skipped: ${companyName} (${publicByAi}: public sector)`);
+        const publicByAi = publicSectorReason({ name: companyName, aiIndustry: companyInfo?.aiIndustry, location: texasLocation, title: result.title || '', tender: fromTender, lob, region: bodyRegion, url: result.url });
+        publicBody = publicBody || publicByAi;
+        if (publicByAi && (bodyRegion !== 'Unknown' || publicByAi === 'church / non-profit')) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${publicByAi}: public sector outside the USA)`);
           return;
         }
         // A job ad's own introduction of the company counts (CHAOS Industries: "empowering warfighters").
@@ -2447,6 +2456,14 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         if (requiredRegions && geo.region === 'Unknown') geo.region = requiredRegions[0];
         // Saved with its state, so the dashboard's public-sector check sees a Texas body.
         if (texasLocation && !geo.location) geo.location = 'Texas';
+        // A public body is a buyer only in the USA (decided here once the region is known).
+        if (publicBody) {
+          if (!inUsa({ region: geo.region, location: geo.location || '', name: companyName, title: result.title || '', website, url: result.url })) {
+            console.log(`   ⏭️  Skipped: ${companyName} (${publicBody}: public sector, not placed in the USA)`);
+            return;
+          }
+          if (geo.region === 'Unknown') geo.region = 'USA';
+        }
         // Regional searches: the job location / HQ must confirm the region.
         if (requiredRegions && !requiredRegions.includes(geo.region)) {
           console.log(`   ⏭️  Skipped: ${companyName} (${geo.location || geo.region}, not ${requiredRegions.join(' / ')})`);

@@ -10,7 +10,7 @@
 //   opportunity   a real, open way in: a solicitation accepting responses, a
 //                 buyer asking for a provider, an open job, an upcoming project
 //   timing        deadline / posting still open
-//   buyer         a buyer Amzur sells to (not public sector except Texas,
+//   buyer         a buyer Amzur sells to (not public bodies outside the USA,
 //                 defence, IT services firms, big-tech units, resellers, non-profits)
 //   service       the need is work Amzur delivers, in a region it serves
 //   requirements  what the notice demands of vendors: set-asides, in-state
@@ -29,7 +29,7 @@
 // Stored as signals.eligibility. CommonJS so scripts and tests can use it.
 const axios = require('axios');
 const { LOB_SERVICES } = require('../config/lobServices');
-const { leadPublicSectorReason, leadIsEducationRfp } = require('./publicSector');
+const { leadPublicSectorReason, leadIsEducationRfp, leadInUsa } = require('./publicSector');
 const { leadDefenseReason } = require('./defense');
 const { techCompanyReason } = require('./techCompany');
 const { leadProviderJobReason } = require('./providerHiring');
@@ -51,7 +51,7 @@ const { checkIcp } = require('./icp');
 // us", narrowed to software / tech companies; v3 passed Prove, Yes Energy,
 // Bluesight and RapidAI while describing their software).
 // 5: buyerKind decided on what the company mainly sells; non-profits and
-// non-Texas public bodies always fail (v4 passed Wikimedia while calling it a
+// public bodies outside Texas (outside the USA since 2026-12-08) always fail (v4 passed Wikimedia while calling it a
 // non-profit, and called Bright Machines and Eko, makers of physical products,
 // software companies).
 // 6: software / SaaS product companies are buyers again (user, 2026-12-06: "we
@@ -89,7 +89,7 @@ Services Amzur delivers (lines of business): ${Object.entries(LOB_SERVICES)
 Product engineering stack (amzur.com): React, Next.js, Node.js, Python, Java, .NET, AWS, Azure, Kubernetes, Docker, PostgreSQL, MongoDB, OpenAI / Google Gemini / Anthropic Claude, RAG pipelines, GitHub Copilot, Playwright; also modernizes Java EE, .NET Framework and Oracle systems. Forward Deployed Engineer roles at software companies are IT roles Amzur can staff. A job that asks for CAD / CAM software experience (even as one of several options) fails "service": Amzur has no CAD / CAM people. A Salesforce role (Salesforce developer, admin, consultant) or a Salesforce implementation fails "service": Amzur doesn't do Salesforce. Other IT roles that integrate with Salesforce among other systems are fine, and NetSuite work that integrates with Salesforce is still NetSuite work. An SAP role (SAP Basis, ABAP, S/4HANA, SuccessFactors, Ariba ...) or SAP work (implementation, upgrade, S/4HANA migration, support) fails "service": Amzur doesn't do SAP. Moving off SAP to NetSuite or another ERP is ERP work Amzur does.
 Amzur does NOT offer: cybersecurity, Shopify store work, low-code development, website-only work (websites, WordPress, landing pages, web design), fractional / interim executives (CTO, CIO ...), Salesforce (development, administration, implementation, consulting), SAP (implementation, upgrades, S/4HANA, support, SAP roles), CAD / CAM software and CNC work (SolidWorks, AutoCAD, Creo, CATIA, Mastercam, CNC programming), hardware, construction, telecoms infrastructure or other non-technology work.
 
-Buyers Amzur sells to: private-sector companies (listed or privately held), including software / SaaS / platform / data / AI product companies, which can use Amzur's developers, extended teams and staff. NOT buyers: governments and public bodies (agencies, cities, counties, states, public universities, schools, public hospitals, public pension / retirement systems, state utilities), EXCEPT Texas public bodies, which can buy through Amzur's Texas DIR contracts, and EXCEPT education ERP RFPs: a school district, public school, school board, college or university asking for proposals (RFP / RFQ / tender) for an ERP / finance / HR / payroll system is a buyer anywhere in Amzur's regions (their other RFPs are not); defence and military; IT services, consulting and staffing firms (competitors: they sell the same work as Amzur); units of a big technology group (Google / Alphabet, Microsoft, Amazon, Meta, Apple, Oracle, Salesforce ...); resellers and middlemen finding providers for their own clients; churches and non-profits.
+Buyers Amzur sells to: private-sector companies (listed or privately held), including software / SaaS / platform / data / AI product companies, which can use Amzur's developers, extended teams and staff. Public bodies in the USA are buyers too: federal civilian agencies, states, counties, cities, special districts, public utilities and power agencies, public universities, school districts, public hospitals, public pension / retirement systems (Texas ones can also buy directly through Amzur's Texas DIR contracts). NOT buyers: governments and public bodies outside the USA (agencies, councils, ministries, public universities, schools, public hospitals, state utilities), EXCEPT education ERP RFPs: a school district, public school, school board, college or university asking for proposals (RFP / RFQ / tender) for an ERP / finance / HR / payroll system is a buyer anywhere in Amzur's regions (their other RFPs are not); defence and military; IT services, consulting and staffing firms (competitors: they sell the same work as Amzur); units of a big technology group (Google / Alphabet, Microsoft, Amazon, Meta, Apple, Oracle, Salesforce ...); resellers and middlemen finding providers for their own clients; churches and non-profits.
 
 Regions: USA (first priority), UAE, Europe, and Africa for ERP / NetSuite only. IT Staffing is USA only; Extended / Offshore teams USA and Europe; Cloud, Solution Engineering, Application Development and Legacy Modernization USA and UAE. India and other regions are out.
 
@@ -229,7 +229,7 @@ function ruleFindings(lead, now = Date.now()) {
   // The vendor-intent check (lib/vendorIntent.js) found no open call.
   if (CLOSED_VENDOR_STATUSES.has(s.vendorCheck?.status)) fail('opportunity', s.vendorCheck.reason || 'Vendor already chosen or no open call');
   const publicSector = leadPublicSectorReason(lead);
-  if (publicSector) fail('buyer', `Public sector (${publicSector}): Amzur doesn't sell to public bodies outside Texas`);
+  if (publicSector) fail('buyer', `Public sector (${publicSector}): Amzur doesn't sell to public bodies outside the USA`);
   const defense = leadDefenseReason(lead);
   if (defense) fail('buyer', `Defence / military (${defense})`);
   // Without the agent's earlier verdict, which techCompanyReason also reads.
@@ -336,11 +336,13 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
   if (TECH_BUYER_KINDS.has(buyerKind) && s.leadType !== 'linkedin_post' && checks.buyer.status !== 'fail') {
     checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'it_services' ? 'An IT services firm is a competitor' : 'A big-tech unit'}: not an Amzur buyer.`.trim() };
   }
-  // Non-profits, and public bodies outside Texas (Texas DIR contracts), are never buyers either,
-  // except a school, district, college or university's ERP RFP (user, 2026-12-07).
-  const texas = /\btexas\b|,\s*tx\b/i.test([s.location, lead.hq, lead.companyName, s.sourceTitle].filter(Boolean).join(' '));
-  if ((buyerKind === 'non_profit' || (buyerKind === 'public_sector' && !texas && !leadIsEducationRfp(lead))) && checks.buyer.status !== 'fail') {
-    checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'non_profit' ? 'A non-profit' : 'A public body outside Texas'} is not an Amzur buyer.`.trim() };
+  // Non-profits, and public bodies outside the USA, are never buyers either, except a
+  // school, district, college or university's ERP RFP (user, 2026-12-07). US public
+  // bodies are buyers (user, 2026-12-08; only Texas ones before): placed in the USA by
+  // the lead, or by the source ("SpecialDistrict · CA, US", "Washington, DC, United States").
+  const usa = leadInUsa(lead) || /\b(United States|USA)\b|,\s*[A-Z]{2},?\s*US\b/.test(source ? source.text : '');
+  if ((buyerKind === 'non_profit' || (buyerKind === 'public_sector' && !usa && !leadIsEducationRfp(lead))) && checks.buyer.status !== 'fail') {
+    checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'non_profit' ? 'A non-profit' : 'A public body outside the USA'} is not an Amzur buyer.`.trim() };
   }
   const verdict = verdictOf(checks);
   // Kept only where its quote is in what the model read.

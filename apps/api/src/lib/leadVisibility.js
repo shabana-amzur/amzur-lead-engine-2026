@@ -25,7 +25,7 @@ function inTargetRegion(lead) {
   if (s.addedManually) return true;
   // Outside the target regions (USA, UAE, Europe, Africa), e.g. India since 2026-12-01.
   if (isOutsideRegion(s.geography)) return false;
-  // Public-sector buyers are not Amzur leads (since 2026-12-01; Texas DIR buyers excepted).
+  // Public bodies outside the USA are not Amzur leads (since 2026-12-01; US ones are since 2026-12-08).
   if (leadPublicSectorReason(lead)) return false;
   // A job posting from an IT services / consulting / staffing firm is a competitor hiring,
   // unless the team decided otherwise: verified it, or moved it back after the

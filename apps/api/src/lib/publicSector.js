@@ -1,12 +1,13 @@
 // Public-sector buyers (governments, councils, agencies, public health bodies,
 // universities, official tenders) are not Amzur leads (decided 2026-12-01):
 // they are skipped by the scan and hidden from the lists. Website enquiries
-// are kept: someone contacted Amzur directly. Texas public bodies are kept too:
-// they can buy from Amzur through its Texas DIR contracts (lib/texasDir.js,
-// decided 2026-12-03). CommonJS so scripts and tests can use it.
+// are kept: someone contacted Amzur directly. US public bodies are kept too
+// (user, 2026-12-08: "allow ALL US public bodies"; until then only Texas ones,
+// which can buy through Amzur's Texas DIR contracts, lib/texasDir.js). Public
+// bodies outside the USA stay out. CommonJS so scripts and tests can use it.
 const { PUBLIC_BODY, LARGE_PUBLIC_BODY } = require('./icp');
 const { isTexasDirBuyer } = require('./texasDir');
-const { US_STATES } = require('./geography');
+const { US_STATES, classifyGeography } = require('./geography');
 
 // "agency" alone is too broad for names (a marketing agency is a business).
 const PUBLIC_NAME = new RegExp(PUBLIC_BODY.source.replace('|agency|', '|'), 'i');
@@ -50,8 +51,8 @@ const NON_PROFIT_INDUSTRY = /\b(religious institutions|non-?profit organi[sz]ati
 // now on", then "take only ERP related", after Harlem Unit School District
 // 122's ERP RFP): a school district, school, school board, college or
 // university asking for proposals for an ERP / finance / HR / payroll system,
-// in any target region. Other education RFPs and other public bodies stay out
-// (Texas excepted). Only RFPs / tenders: a university's job posting or news
+// in any target region. Other education RFPs and public bodies outside the USA
+// stay out. Only RFPs / tenders: a university's job posting or news
 // story is not one.
 const EDUCATION_BUYER =
   /\b(school districts?|unit school|unified school|independent school district|isd|school boards?|board of education|public schools?|schools?|community colleges?|colleges?|universit(y|ies)|polytechnic|k-?12)\b/i;
@@ -67,12 +68,35 @@ function isEducationRfp({ name = '', title = '', tender = false, rfp = false, lo
   return lob === 'ERP' || ERP_NEED.test(title);
 }
 
+// A US government web address: "spearfish.gov", "osc.ct.gov", "co.hays.tx.us"
+// (other countries' are "gov.in", "gov.uk"). ".mil" is defence (lib/defense.js).
+const US_GOVERNMENT_HOST = /\.(gov|us)$/;
+
+/**
+ * Whether a body is in the USA: its region, else its location or name ("North
+ * Carolina", "Houston, TX"), a US government web address, or a Texas public body.
+ * A region outside the USA decides it.
+ */
+function inUsa({ region = null, location = '', name = '', title = '', website = null, url = null } = {}) {
+  if (region === 'USA') return true;
+  if (region && region !== 'Unknown') return false;
+  if ([website, url].some((address) => US_GOVERNMENT_HOST.test(hostOf(address)))) return true;
+  if (classifyGeography({ text: `${location || ''} ${name || ''}` }).region === 'USA') return true;
+  return isTexasDirBuyer({ name, title, location });
+}
+
 function publicSectorReason(lead = {}) {
   const reason = publicSectorKind(lead);
-  if (reason && reason !== 'church / non-profit' && isEducationRfp(lead)) return null;
-  // A Texas public body buys through Amzur's DIR contracts. Churches and non-profits stay out.
-  if (reason && reason !== 'church / non-profit' && isTexasDirBuyer(lead)) return null;
+  // Churches and non-profits stay out everywhere.
+  if (!reason || reason === 'church / non-profit') return reason;
+  if (isEducationRfp(lead) || inUsa(lead)) return null;
   return reason;
+}
+
+/** A public body in the USA (a buyer since 2026-12-08), e.g. for the ICP size check. */
+function isUsPublicBody(lead = {}) {
+  const kind = publicSectorKind(lead);
+  return !!kind && kind !== 'church / non-profit' && inUsa(lead);
 }
 
 function publicSectorKind({ name = '', industry = null, linkedinIndustry = null, aiIndustry = null, website = null, publisher = null, tender = false, leadType, title = '' } = {}) {
@@ -91,9 +115,10 @@ function publicSectorKind({ name = '', industry = null, linkedinIndustry = null,
 }
 
 /** The same check for a saved lead row. */
-function leadPublicSectorReason(lead) {
+/** A saved lead row in the shape the checks above take. */
+function leadFields(lead) {
   const s = (lead && lead.signals) || {};
-  return publicSectorReason({
+  return {
     name: lead.companyName || '',
     industry: lead.industry,
     linkedinIndustry: s.company && s.company.linkedinIndustry,
@@ -106,19 +131,23 @@ function leadPublicSectorReason(lead) {
     leadType: s.leadType,
     title: [s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '),
     location: [s.location, lead.hq].filter(Boolean).join(' '),
-  });
+    region: s.geography || null,
+    url: s.tavilyUrl || null,
+  };
+}
+
+function leadPublicSectorReason(lead) {
+  return publicSectorReason(leadFields(lead));
+}
+
+/** inUsa for a saved lead. */
+function leadInUsa(lead) {
+  return inUsa(leadFields(lead));
 }
 
 /** isEducationRfp for a saved lead. */
 function leadIsEducationRfp(lead) {
-  const s = (lead && lead.signals) || {};
-  return isEducationRfp({
-    name: lead.companyName || '',
-    title: [s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '),
-    tender: !!s.tender,
-    rfp: !!s.rfp,
-    lob: lead.lob,
-  });
+  return isEducationRfp(leadFields(lead));
 }
 
-module.exports = { publicSectorReason, leadPublicSectorReason, isEducationRfp, leadIsEducationRfp, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };
+module.exports = { publicSectorReason, leadPublicSectorReason, inUsa, leadInUsa, isUsPublicBody, leadFields, isEducationRfp, leadIsEducationRfp, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };
