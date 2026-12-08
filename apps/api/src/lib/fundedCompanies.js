@@ -6,7 +6,7 @@
 //   4. the Amzur services those roles map to
 // Tech stack comes from Apollo on demand (the lead page's company-profile button).
 // CommonJS so scripts and tests can use it.
-const { isItRole } = require('./staffing');
+const { isItRole, hardwareRole } = require('./staffing');
 const { matchLob } = require('./lineOfBusiness');
 
 // A lead needs at least this many open IT roles on the careers board.
@@ -184,7 +184,7 @@ function servicesForRoles(jobs) {
  * @param {{ title: string, text?: string, location?: string }[]} jobs
  */
 function itJobs(jobs) {
-  return (jobs || []).filter((job) => isItRole(job.title));
+  return (jobs || []).filter((job) => isItRole(job.title) && !hardwareRole(job.title, job.text));
 }
 
 module.exports = {

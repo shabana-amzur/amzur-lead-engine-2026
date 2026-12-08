@@ -46,11 +46,34 @@ const CAD_CAM_TITLE =
 // (Amzur doesn't do cybersecurity), office / corporate network engineers
 // (network hardware; cloud network engineers stay IT), hardware integration and test engineers ("Integrated Test
 // Engineer": hardware-in-the-loop testing of an ocean device), and power /
-// electrical infrastructure engineers.
+// electrical infrastructure engineers. Also control systems / instrumentation
+// (operational technology running a plant or machine) and embedded / firmware
+// engineers (circuit boards and device firmware; the lead page already gives
+// them no Amzur pitch): Thea Energy, Xcimer Energy, Kairos Power (2026-12-08).
 const NOT_IT_ENGINEERING_TITLE =
-  /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage)\b/i;
+  /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage|control systems? (engineer|architect|lead)|plant control|controls? and integration|i&c|ic&e|instrumentation|scada|plc|embedded (engineer|systems engineer|software engineer|developer)|firmware( design)? (engineer|developer)|fpga)\b/i;
 const NOT_IT_TITLE =
   /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|electrical|mechanical|hardware|manufacturing|technician|controls engineer|field engineer)\b/i;
+
+// "Systems Engineer" and "Test Engineer" with nothing saying software, QA, IT or
+// cloud mean different jobs: at a fusion, nuclear, space or plant-automation
+// company they engineer the physical system (requirements, architecture,
+// hardware validation); at Cloudflare a "Systems Engineer" writes Go and Rust.
+// Judged on the job text: two or more hardware words, and more of them than
+// software words (Thea, Kairos, Proconex 2026-12-08; Cloudflare stays IT).
+const BARE_ENGINEERING_TITLE =
+  /^((senior|sr\.?|staff|lead|principal|junior|jr\.?|associate)\s+)*(systems|test|integration|verification) engineer(\s+(i{1,3}|iv|[1-4]))?(\s*[,\-\u2013(].*)?$/i;
+const HARDWARE_WORDS =
+  /\b(hardware|plant|reactor|stellarator|fusion|laser|electrical|mechanical|requirements traceability|mbse|model-based systems|pcb|high voltage|commissioning|spacecraft|satellite|aircraft|vehicle|subsystem|test articles?|hardware-in-the-loop)\b/gi;
+const SOFTWARE_WORDS = /\b(software|golang|go|rust|python|java|kubernetes|linux|apis?|distributed systems|backend|cloud|c\+\+|typescript|sql)\b/gi;
+const distinct = (text, pattern) => new Set((String(text || '').match(pattern) || []).map((word) => word.toLowerCase())).size;
+
+/** An engineering title that, read with its job text, is hardware / plant work, not IT. */
+function hardwareRole(title, jobText = '') {
+  if (!BARE_ENGINEERING_TITLE.test(String(title || '').trim())) return false;
+  const hardware = distinct(jobText, HARDWARE_WORDS);
+  return hardware >= 2 && hardware > distinct(jobText, SOFTWARE_WORDS);
+}
 
 function isItRole(title, jobText = '') {
   if (NOT_STAFFABLE.test(String(title || ''))) return false;
@@ -67,4 +90,4 @@ function isServicesFirm(industry) {
   return SERVICES_FIRM_INDUSTRY.test(String(industry || ''));
 }
 
-module.exports = { isContractRole, isItRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };
+module.exports = { isContractRole, isItRole, hardwareRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };

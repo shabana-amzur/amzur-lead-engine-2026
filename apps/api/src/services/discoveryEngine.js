@@ -14,7 +14,7 @@ import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
-import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
+import { hardwareRole, isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
@@ -2399,7 +2399,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // hiring signal is any NetSuite job, e.g. a NetSuite Financial Analyst).
         if ((search.lob === 'Staffing' || isJobBoard(domain)) && !netsuiteHire) {
           const jobText = [requirement?.summary, ...((requirement?.sections || []).flatMap((s) => s.bullets || [])), result.content].filter(Boolean).join(' ');
-          if (!isItRole(result.title, jobText)) {
+          if (!isItRole(result.title, jobText) || hardwareRole(result.title, jobText)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
             return;
           }

@@ -3,7 +3,7 @@
 // sheet, and a strong staffing signal; funded companies are checked for 2+.
 // CommonJS so scripts and tests can use it.
 const axios = require('axios');
-const { isItRole } = require('./staffing');
+const { isItRole, hardwareRole } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
 const { salesforceRole, sapRole } = require('./linkedinFilters');
 
@@ -177,7 +177,7 @@ async function openItRoles(url) {
   // With descriptions, for each role's tech stack; titles only if the full board can't be read.
   const jobs = (await boardJobs(board.kind, board.slug, { withText: true })) || (await boardJobs(board.kind, board.slug));
   if (!jobs) return null;
-  const itAll = jobs.filter((job) => isItRole(job.title));
+  const itAll = jobs.filter((job) => isItRole(job.title) && !hardwareRole(job.title, job.text));
   // Technologies named in (nearly) every posting on the board come from the
   // company's shared blurb, not the role ("backed by Spark Capital" on all of
   // Eve's postings), so they are left out of each role's stack.
@@ -199,8 +199,10 @@ async function openItRoles(url) {
     sapRoles: sap.length,
     salesforceRule: 'title',
     sapRule: 'title',
-    // Security, office network, hardware test and power engineers left out (2026-12-08).
-    engineeringRule: 'title',
+    // Security, office network, hardware test and power engineers left out, then
+    // control systems, embedded / firmware, and hardware-context Systems / Test
+    // Engineers (judged on the job text) (2026-12-08).
+    engineeringRule: 'jobtext',
     netsuiteRoles: netsuite.length,
     netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
     totalRoles: jobs.length,

@@ -102,3 +102,29 @@ test('"Node" alone is not Node.js (Panthalassa\'s ocean Node, 2026-12-08)', () =
   assert.ok(!techStack('Integrated testing on the Node', Infinity).includes('Node.js'));
   assert.ok(techStack('We use NodeJS and React', Infinity).includes('Node.js'));
 });
+
+test('control systems, embedded and hardware Systems Engineers are not IT (energy leads, 2026-12-08)', () => {
+  const { hardwareRole } = require('../src/lib/staffing');
+  for (const title of ['Control Systems Engineer', 'Control System Architect', 'Plant Control Systems Engineer', 'I&C Engineer', 'SCADA Engineer', 'PLC Programmer', 'Embedded Engineer', 'Senior Embedded Software Engineer', 'Firmware Engineer', 'Embedded SW/Firmware Design Engineer', 'Senior FPGA & Firmware Engineer - SDR']) {
+    assert.equal(isItRole(title), false, title);
+  }
+  // Bare Systems / Test Engineer: hardware when the job text says so (Thea, Xcimer, Kairos).
+  assert.equal(hardwareRole('Senior Systems Engineer', 'Own requirements and interfaces for the stellarator plant subsystems.'), true);
+  assert.equal(hardwareRole('Systems Engineer', 'MBSE and requirements traceability for the laser driver.'), true);
+  assert.equal(hardwareRole('Senior Test Engineer', 'Plan hardware qualification of magnet test articles.'), true);
+  assert.equal(hardwareRole('Sr. Systems Engineer II', 'Commissioning of plant electrical systems.'), true);
+  assert.equal(hardwareRole('Principal Systems Engineer, Requirements and Verification', 'MBSE for aircraft subsystems.'), true);
+  // Cloudflare: "Systems Engineer" is a software title, and one "hardware" in the blurb doesn't change that.
+  assert.equal(hardwareRole('Senior Systems Engineer', 'Build distributed systems in Go and Rust on Linux; our own hardware runs in 300 cities.'), false);
+  assert.equal(hardwareRole('Systems Engineer, DNS', 'Write Go and Rust for our DNS software on Linux; we run our own hardware.'), false);
+  assert.equal(hardwareRole('Lead Systems Engineer, Laser Element', 'Requirements and interfaces for the laser and its electrical and mechanical subsystems.'), true);
+  assert.equal(hardwareRole('Data Systems Engineer', 'Plant, reactor, electrical, mechanical.'), false);
+  // ...and IT when it doesn't, or when the title says what kind.
+  assert.equal(hardwareRole('Systems Engineer', 'Administer Windows servers, Active Directory and Microsoft 365.'), false);
+  assert.equal(hardwareRole('Test Engineer', 'Write automated tests for our web and mobile apps.'), false);
+  assert.equal(hardwareRole('Software Test Engineer', 'Test the control software on plant hardware.'), false);
+  assert.equal(hardwareRole('Cloud Systems Engineer', 'Hardware and cloud infrastructure.'), false);
+  for (const title of ['Principal Real-Time Software Engineer', 'Staff Software Engineer, Research Platform', 'IT Systems Engineer', 'Cloud Software Developer (Firmware Update Service)', 'Systems Engineer - Database Platform']) {
+    assert.equal(isItRole(title), true, title);
+  }
+});
