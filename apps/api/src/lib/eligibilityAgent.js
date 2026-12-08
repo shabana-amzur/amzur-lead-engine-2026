@@ -316,10 +316,11 @@ async function askModel({ lead, source, rules, today }) {
   }
 }
 
+// Limits long enough that a detailed finding isn't cut mid-word (DRJTBC's vendor requirements, 2026-12-08).
 function cleanCheck(raw) {
   if (!raw || !STATUSES.has(raw.status)) return null;
-  const quote = typeof raw.quote === 'string' && raw.quote.trim() ? raw.quote.trim().slice(0, 300) : null;
-  return { status: raw.status, finding: String(raw.finding || '').slice(0, 400), quote, by: 'agent' };
+  const quote = typeof raw.quote === 'string' && raw.quote.trim() ? raw.quote.trim().slice(0, 500) : null;
+  return { status: raw.status, finding: String(raw.finding || '').slice(0, 1200), quote, by: 'agent' };
 }
 
 /**
@@ -362,8 +363,8 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
     buyerKind,
     checks,
     workLocation,
-    summary: String(answer.summary || '').slice(0, 600),
-    nextStep: verdict === 'not_eligible' ? null : answer.nextStep ? String(answer.nextStep).slice(0, 300) : null,
+    summary: String(answer.summary || '').slice(0, 1200),
+    nextStep: verdict === 'not_eligible' ? null : answer.nextStep ? String(answer.nextStep).slice(0, 600) : null,
     sourceRead: source ? source.from : null,
     model: MODEL,
     checkedAt: new Date(now).toISOString(),
