@@ -11,13 +11,15 @@ const { icpRank } = require('../src/lib/apollo');
 
 const enquiry = (message, extra = {}) => ({ leadType: 'inbound_form', inbound: { email: 'someone@example-co.com', message, ...extra } });
 
-test('NetSuite ICP in Africa starts at ~$5M / 30 staff; elsewhere stays $10M / 50', () => {
+test('NetSuite ICP starts at $5M everywhere (2026-12-08); Africa from 30 staff, elsewhere 50', () => {
   assert.equal(icpRules('ERP', 'Africa').minRevenue, 5e6);
-  assert.equal(icpRules('ERP', 'USA').minRevenue, 10e6);
+  assert.equal(icpRules('ERP', 'USA').minRevenue, 5e6);
+  assert.equal(icpRules('ERP', 'Africa').minEmployees, 30);
+  assert.equal(icpRules('ERP', 'USA').minEmployees, 50);
   // A Kenyan logistics firm, $5.4M revenue: progressed to discovery calls.
   assert.notEqual(checkIcp({ companyName: 'East Africa Freight', lob: 'ERP', revenue: 5.4e6, signals: { geography: 'Africa' } }).status, 'outside');
-  // The same size in the USA is below the NetSuite band.
-  assert.equal(checkIcp({ companyName: 'Small US Co', lob: 'ERP', revenue: 5.4e6, signals: { geography: 'USA' } }).status, 'outside');
+  // Under $5M in the USA is below the NetSuite band.
+  assert.equal(checkIcp({ companyName: 'Small US Co', lob: 'ERP', revenue: 4e6, signals: { geography: 'USA' } }).status, 'outside');
   // A 10-person Kenyan shop stalled on the entry price: too small.
   assert.equal(checkIcp({ companyName: 'Tiny Shop', lob: 'ERP', employees: 10, signals: { geography: 'Africa' } }).status, 'outside');
 });

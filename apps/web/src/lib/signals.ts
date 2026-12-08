@@ -51,7 +51,7 @@ export const needsReview = (lead: any) => vendorStatus(lead) === 'review';
 
 export const vendorStatusReason = (lead: any): string | null => lead?.signals?.vendorCheck?.reason || null;
 
-// Ideal customer profile check from the API (lead.icp): $10M–$200M revenue,
+// Ideal customer profile check from the API (lead.icp): $5M–$200M revenue (floor $5M since 2026-12-08),
 // established business, CTO / COO / CIO-level contact. Leads clearly outside
 // it are hidden by the API; the rest are 'match' or 'unverified'.
 export const ICP_OPTIONS = [
@@ -63,9 +63,9 @@ export const icpStatus = (lead: any): string => lead?.icp?.status || 'unverified
 
 // Revenue bands for the Revenue filter: actual revenue when known, else an
 // estimate from headcount (about $200k revenue per employee, the same proxy the
-// ICP check uses: 50-1,000 employees ~ $10M-$200M).
+// ICP check uses: 50-1,000 employees ~ $10M-$200M). The ICP floor is $5M (2026-12-08).
 export const REVENUE_BANDS = [
-  { value: '10-50', label: '$10M–50M' },
+  { value: '5-50', label: '$5M–50M' },
   { value: '50-100', label: '$50M–100M' },
   { value: '100-200', label: '$100M–200M' },
   { value: 'unknown', label: 'Not known' },
@@ -78,6 +78,6 @@ export function revenueBand(lead: any): { band: string; estimated: boolean } {
   const fromRevenue = typeof revenue === 'number' && revenue > 0;
   const value = fromRevenue ? revenue : typeof employees === 'number' && employees > 0 ? employees * 200000 : null;
   if (value === null) return { band: 'unknown', estimated: false };
-  const band = value < 10e6 ? 'under-10' : value <= 50e6 ? '10-50' : value <= 100e6 ? '50-100' : value <= 200e6 ? '100-200' : 'over-200';
+  const band = value < 5e6 ? 'under-5' : value <= 50e6 ? '5-50' : value <= 100e6 ? '50-100' : value <= 200e6 ? '100-200' : 'over-200';
   return { band, estimated: !fromRevenue };
 }

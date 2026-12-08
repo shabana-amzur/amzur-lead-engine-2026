@@ -62,6 +62,11 @@ const hostOf = (url) => String(url || '').replace(/^[a-z]+:\/\//i, '').split(/[/
 // Baptist Church, ACK Diocese of Nakuru): not Amzur buyers.
 const NON_PROFIT_NAME =
   /\b(church|churches|diocese|parish|cathedral|mosque|synagogue|ministries|baptist|anglican|catholic|methodist|presbyterian|pentecostal|lutheran|evangelical|religious|non-?profit|charity|charitable trust)\b/i;
+// A public agency the company profile describes as one, though its name doesn't say so
+// (user, 2026-12-08, Clean Power Alliance of Southern California: "a Community Choice
+// Aggregator set up as a Joint Powers Authority ... a not-for-profit public agency").
+const PUBLIC_AGENCY_DESCRIPTION =
+  /\b(joint powers (authority|agency)|community choice aggregat(or|ion)|(is|as) an? ([\w-]+ ){0,3}public (agency|authority|utility)|special district|municipal utility district|public utility district)\b/i;
 const NON_PROFIT_INDUSTRY = /\b(religious institutions|non-?profit organi[sz]ations|civic (and|&) social organi[sz]ations|philanthropic fundraising services|philanthropy)\b/i;
 
 /**
@@ -126,7 +131,7 @@ function isUsPublicBody(lead = {}) {
   return !!kind && kind !== 'church / non-profit' && kind !== PRIVATE_COLLEGE && inUsa(lead);
 }
 
-function publicSectorKind({ name = '', industry = null, linkedinIndustry = null, aiIndustry = null, website = null, publisher = null, tender = false, leadType, title = '' } = {}) {
+function publicSectorKind({ name = '', industry = null, linkedinIndustry = null, aiIndustry = null, website = null, publisher = null, tender = false, leadType, title = '', description = '' } = {}) {
   if (leadType === 'inbound_form') return null;
   if (tender) return 'official public tender';
   if (publicSectorIndustry({ name, industry, linkedinIndustry, tender })) return 'public sector';
@@ -135,6 +140,7 @@ function publicSectorKind({ name = '', industry = null, linkedinIndustry = null,
   if (PUBLIC_EDUCATION.test(name)) return 'public college / school';
   if (LARGE_PUBLIC_BODY.test(name) || PUBLIC_NAME.test(name) || PUBLIC_EXTRA.test(name)) return 'public body';
   if (STATE_GOVERNMENT.test(String(name).trim())) return 'state government';
+  if (PUBLIC_AGENCY_DESCRIPTION.test(String(description || '')) && !COMPANY_NAME.test(name)) return 'public agency';
   if (/\.edu$/.test(hostOf(website)) && !PUBLIC_EDUCATION.test(name)) return PRIVATE_COLLEGE;
   if (GOVERNMENT_SITE.test(hostOf(website))) return `public body (${hostOf(website)})`;
   if (GOVERNMENT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'government';
@@ -159,6 +165,7 @@ function leadFields(lead) {
     industry: lead.industry,
     linkedinIndustry: s.company && s.company.linkedinIndustry,
     aiIndustry: s.company && s.company.aiIndustry,
+    description: (s.company && s.company.description) || '',
     website: (s.company && s.company.website) || lead.website || null,
     publisher: ((s.requirement && s.requirement.facts) || []).find((fact) => fact && fact.label === 'Published by')?.value || null,
     tender: !!s.tender,

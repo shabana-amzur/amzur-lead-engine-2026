@@ -42,3 +42,11 @@ test('Solutions: a Head of Product counts as a buyer', () => {
   const role = checkIcp({ companyName: 'X', lob: 'Application Development', signals: { leadType: 'linkedin_post', searchContext: 'Ana Ruiz – Head of Product at Acme | looking for a development partner' } }).checks.role.status;
   assert.equal(role, 'match');
 });
+
+test('Minimum revenue is $5M for every service (2026-12-08)', () => {
+  const { checkIcp } = require('../src/lib/icp');
+  for (const lob of ['Application Development', 'Cloud', 'Extended', 'Staffing', 'ERP', 'AI']) {
+    assert.notEqual(checkIcp({ companyName: 'Acme Foods', lob, revenue: 7.75e6, signals: {} }).checks.size.status, 'outside', lob);
+    assert.equal(checkIcp({ companyName: 'Acme Foods', lob, revenue: 4e6, signals: {} }).checks.size.status, 'outside', lob);
+  }
+});

@@ -124,3 +124,20 @@ test('only public universities and school districts are public bodies; other col
   assert.equal(publicSectorReason({ name: 'Harvard University', region: 'USA', rfp: true, title: 'ERP Software - Request for Proposals' }), null);
   assert.ok(publicSectorReason({ name: 'Harvard University', region: 'USA', rfp: true, title: 'Campus Wi-Fi - Request for Proposals' }));
 });
+
+test('a public agency is recognised from its description (Clean Power Alliance)', () => {
+  const cpa = {
+    name: 'Clean Power Alliance of Southern California',
+    industry: 'Energy',
+    linkedinIndustry: 'utilities',
+    description: 'Clean Power Alliance (CPA) is a Community Choice Aggregator set up as a Joint Powers Authority by 38 local agencies. It reinvests its revenues in local programs as a not-for-profit public agency.',
+    location: 'Los Angeles, CA',
+    region: 'USA',
+  };
+  assert.equal(isUsPublicBody(cpa), true);
+  // Outside the USA the same body is public sector, so not a lead.
+  assert.equal(publicSectorReason({ ...cpa, location: 'Leeds', region: 'UK' }), 'public agency');
+  // A vendor that serves public agencies is not one.
+  assert.equal(isUsPublicBody({ name: 'Acme Software', description: 'We build software for public agencies and utilities.', region: 'USA' }), false);
+  assert.equal(isUsPublicBody({ name: 'Grid Consulting LLC', description: 'Consultants to every joint powers authority in California.', region: 'USA' }), false);
+});

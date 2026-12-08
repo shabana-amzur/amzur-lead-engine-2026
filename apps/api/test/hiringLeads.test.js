@@ -82,5 +82,5 @@ test('LinkedIn asks: from $1M revenue, no upper limit; other leads keep their ba
   // Not a LinkedIn ask: the usual band applies.
   const rfp = { companyName: 'Acme Foods', lob: 'Application Development', revenue: 2e6, signals: { sourceTitle: 'RFP for a customer portal' } };
   assert.equal(size(rfp), 'outside');
-  assert.match(checkIcp(rfp).sizeBand, /\$10M/);
+  assert.match(checkIcp(rfp).sizeBand, /\$5M/);
 });

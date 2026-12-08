@@ -17,8 +17,10 @@
 const { largeEnterpriseReason } = require('./largeEnterprise');
 const { isTexasDirBuyer, DIR_CONTRACTS } = require('./texasDir');
 
+// Minimum revenue $5M for every service (user, 2026-12-08, after Clean Power
+// Alliance at $7.75M fell out under the old $10M floor).
 const ICP = {
-  minRevenue: 10e6,
+  minRevenue: 5e6,
   maxRevenue: 200e6,
   // Headcount proxy for the revenue band.
   minEmployees: 50,
@@ -39,7 +41,7 @@ const ICP_ROLE =
 // Per-service ICPs (Amzur Marketing "Key Data Points by Service Line" sheet).
 // Services not listed use ICP / ICP_ROLE above.
 // NetSuite ERP (decided 2026-12-01): 50-1,000 employees (up to 2,000 allowed;
-// under 50 or over 2,000 ruled out), $10M-$100M revenue; buyers are finance
+// under 50 or over 2,000 ruled out), $5M-$100M revenue (floor lowered from $10M on 2026-12-08); buyers are finance
 // leaders (CFO / VP Finance / Finance Director / Controller) with the CEO / MD
 // as approver, plus COO, NetSuite admin and CTO / IT manager.
 // 2026 MQL sheet: procurement officers / managers, finance managers and IT
@@ -56,12 +58,12 @@ const PRODUCT_LEADER_ROLE = /\b((vp|vice president|head|director)(,? of)? produc
 
 // Solutions / Software (ICP sheet, 2026-12-01): Solution Engineering,
 // Application Development and Legacy Modernization. 50-1,000 employees,
-// $10M-$500M, small IT team that can't absorb a new build or modernization;
+// $5M-$500M (floor $5M since 2026-12-08), small IT team that can't absorb a new build or modernization;
 // buyers are technology / engineering / product leaders and the CIO, the
 // CEO / Founder at smaller companies; funded startups fit (MVP work).
 const SOLUTIONS_ICP = {
   label: 'Solutions / Software',
-  minRevenue: 10e6,
+  minRevenue: 5e6,
   maxRevenue: 500e6,
   minEmployees: 50,
   maxEmployees: 1000,
@@ -73,7 +75,7 @@ const SOLUTIONS_ICP = {
 };
 
 // Cloud & Managed Services (ICP sheet "Managed Services", 2026-12-01):
-// 100-2,000 employees, $10M-$500M, a small IT team (under ~10) stretched by
+// 100-2,000 employees, $5M-$500M (floor $5M since 2026-12-08), a small IT team (under ~10) stretched by
 // run work; buyers are IT operations / infrastructure / QA leaders, the CTO /
 // Head of Engineering, and the CEO / COO at smaller firms.
 const OPS_LEADER_ROLE =
@@ -83,7 +85,7 @@ const OPS_LEADER_ROLE =
 const EXTENDED_TEAMS_ICP = {
     label: 'Extended Teams',
     allowFundedStartups: true,
-    minRevenue: 10e6,
+    minRevenue: 5e6,
     maxRevenue: 500e6,
     minEmployees: 50,
     maxEmployees: 1000,
@@ -96,7 +98,7 @@ const EXTENDED_TEAMS_ICP = {
 const SERVICE_ICP = {
   Cloud: {
     label: 'Cloud & Managed Services',
-    minRevenue: 10e6,
+    minRevenue: 5e6,
     maxRevenue: 500e6,
     minEmployees: 100,
     maxEmployees: 2000,
@@ -109,7 +111,7 @@ const SERVICE_ICP = {
   'Application Development': SOLUTIONS_ICP,
   'Legacy Modernization': SOLUTIONS_ICP,
   // Extended Teams (ICP sheet, 2026-12-01): growing
-  // companies of 50-1,000 employees and $10M-$500M with a lean IT team;
+  // companies of 50-1,000 employees and $5M-$500M (floor $5M since 2026-12-08) with a lean IT team;
   // buyers are technology / engineering / product leaders, Talent Acquisition
   // and, at small companies, the CEO / Founder or COO.
   Extended: EXTENDED_TEAMS_ICP,
@@ -117,11 +119,11 @@ const SERVICE_ICP = {
   Offshore: { ...EXTENDED_TEAMS_ICP, label: 'Offshore Extended Teams' },
   // USA IT Staffing (ICP sheet + discussion, 2026-12-01): end-client US
   // companies with live IT hiring; small / mid-sized first (50-3,000
-  // employees, $10M-$100M); large enterprises are secondary, not excluded;
+  // employees, $5M-$100M, floor $5M since 2026-12-08); large enterprises are secondary, not excluded;
   // buyers are IT leaders and Talent Acquisition / Recruiting / HR leaders.
   Staffing: {
     label: 'IT Staffing',
-    minRevenue: 10e6,
+    minRevenue: 5e6,
     maxRevenue: 100e6,
     minEmployees: 50,
     maxEmployees: 3000,
@@ -133,7 +135,7 @@ const SERVICE_ICP = {
   },
   ERP: {
     label: 'NetSuite ERP',
-    minRevenue: 10e6,
+    minRevenue: 5e6,
     maxRevenue: 100e6,
     minEmployees: 50,
     maxEmployees: 1000,
@@ -236,6 +238,7 @@ function checkIcp(lead) {
     industry: lead.industry,
     linkedinIndustry: profile.linkedinIndustry,
     aiIndustry: profile.aiIndustry,
+    description: profile.description || '',
     website: profile.website || lead.website || null,
     title: signals.sourceTitle || '',
     location: `${signals.location || ''} ${lead.hq || ''}`,

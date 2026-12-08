@@ -738,7 +738,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                   <dl className="space-y-3 text-sm">
                     {[
-                      ['Size', lead.icp.sizeBand || '$10M–$200M revenue', lead.icp.checks?.size],
+                      ['Size', lead.icp.sizeBand || '$5M–$200M revenue', lead.icp.checks?.size],
                       ['Maturity', 'Established, existing systems', lead.icp.checks?.maturity],
                       ['Role', 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
                     ].map(([label, target, check]: any) => (

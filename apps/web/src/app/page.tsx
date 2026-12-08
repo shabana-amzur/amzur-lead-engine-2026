@@ -52,7 +52,7 @@ const CHECKS = [
   },
   {
     title: 'Fits the ICP',
-    text: '$10M–$200M companies with established systems, reached through a CTO, COO, CIO or Head of Digital.',
+    text: '$5M–$200M companies with established systems, reached through a CTO, COO, CIO or Head of Digital.',
   },
   {
     title: 'Scored and explained',

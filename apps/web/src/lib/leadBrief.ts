@@ -483,7 +483,7 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
   if (pointsElsewhere) { points -= 1; reasons.push(`The source points more to ${pointsElsewhere} than ${leadService}: confirm the service line`); }
   if (netsuiteHiring) reasons.push('NetSuite hiring signal: a potential opportunity, not a confirmed requirement');
   const icp = lead.icp;
-  if (icp?.status === 'match') { points += 1; reasons.push(`Matches ICP (${icp.sizeBand || '$10M–$200M revenue'}, established business)`); }
+  if (icp?.status === 'match') { points += 1; reasons.push(`Matches ICP (${icp.sizeBand || '$5M–$200M revenue'}, established business)`); }
   else if (icp) { points -= 1; reasons.push('ICP not verified yet'); }
   if (options.possibleVendor) { points -= 2; reasons.push('Source reads like a vendor, not a buyer'); }
   const level: Brief['fit']['level'] = points >= 4 ? 'Strong fit' : points >= 2 ? 'Good fit' : 'Needs qualification';
