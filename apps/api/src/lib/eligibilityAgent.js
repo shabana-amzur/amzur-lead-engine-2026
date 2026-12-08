@@ -62,7 +62,8 @@ const { checkIcp } = require('./icp');
 // lead is read once more for it (2026-12-07).
 const VERSION = 7;
 const TECH_BUYER_KINDS = new Set(['it_services', 'big_tech']);
-const MODEL = process.env.OPENAI_ELIGIBILITY_MODEL || 'gpt-4o';
+// Claude (lib/claude.js) since 2026-12-08; gpt-4o before.
+const { askJson, aiUnavailable, CLAUDE_MODEL: MODEL } = require('./claude');
 const CHECKS = ['opportunity', 'timing', 'buyer', 'service', 'requirements', 'contact'];
 const CHECK_LABELS = {
   opportunity: 'Real opportunity',
@@ -254,11 +255,6 @@ function verdictOf(checks) {
 
 // ---- the model ----
 
-let openai = null;
-let modelDisabled = !process.env.OPENAI_API_KEY;
-// Why the model is off, for the lead page's "Run check" message.
-let modelProblem = modelDisabled ? 'OPENAI_API_KEY is not set' : null;
-
 /** What the model is given about one lead (also scripts/eligibility-in-chat.js). */
 function modelInput({ lead, source, rules, today }) {
   const s = lead.signals || {};
@@ -282,33 +278,9 @@ function modelInput({ lead, source, rules, today }) {
 }
 
 async function askModel({ lead, source, rules, today }) {
-  if (modelDisabled) return null;
-  if (!openai) {
-    const OpenAI = require('openai');
-    openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY, timeout: 45000, maxRetries: 1 });
-  }
   const user = modelInput({ lead, source, rules, today });
-  try {
-    const completion = await openai.chat.completions.create({
-      model: MODEL,
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: PROMPT },
-        { role: 'user', content: user },
-      ],
-    });
-    return JSON.parse(completion.choices[0].message.content || '{}');
-  } catch (error) {
-    if (error?.status === 401 || error?.status === 403 || error?.status === 404 || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) {
-      modelDisabled = true;
-      modelProblem = error?.code === 'billing_not_active' ? "the OpenAI account's billing is inactive" : error?.code === 'insufficient_quota' ? 'the OpenAI account is out of credits' : `OpenAI refused the key (${error.status})`;
-      console.warn(`Eligibility model unavailable (${error.status || error.code}).`);
-    } else {
-      console.warn('Eligibility check failed:', error.message);
-    }
-    return null;
-  }
+  // A judgement over the whole source: medium effort (the other checks use low).
+  return askJson({ system: PROMPT, user, label: 'Eligibility check', effort: 'medium', maxTokens: 8000, timeout: 60000 });
 }
 
 function cleanCheck(raw) {
@@ -443,10 +415,10 @@ async function validatePendingLeads(prisma, { limit = 40, force = false, ids = n
 
 module.exports = {
   checkEligibility,
-  modelUnavailable: () => (modelDisabled ? modelProblem : null),
   modelInput,
   readSource,
   PROMPT,
+  modelUnavailable: aiUnavailable,
   currentEligibility,
   validatePendingLeads,
   needsCheck,

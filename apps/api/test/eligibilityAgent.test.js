@@ -92,7 +92,7 @@ test('page text: scripts, styles and entities removed', () => {
 });
 
 test('no model available: no verdict is stored (the lead is tried again later)', async () => {
-  if (process.env.OPENAI_API_KEY) return;
+  if (process.env.ANTHROPIC_API_KEY) return;
   assert.equal(await checkEligibility(sers, { now: NOW, readPage: async () => null }), null);
 });
 

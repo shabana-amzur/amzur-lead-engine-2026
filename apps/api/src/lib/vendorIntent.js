@@ -15,7 +15,7 @@
 //
 // The headline is what the news is about, so a vendor-chosen headline is
 // excluded even if the body mentions an RFP ("X selects Y after RFP").
-// When OPENAI_API_KEY works, the model reads the item for intent and these
+// When ANTHROPIC_API_KEY works, the model (Claude, lib/claude.js) reads the item for intent and these
 // rules are the fallback. CommonJS so scripts can require it.
 
 // ---- vendor already chosen / engagement done ----
@@ -153,9 +153,8 @@ function ruleVendorIntent({ title = '', text = '' } = {}) {
 
 // ---- optional model check ----
 
-let openai = null;
-let modelDisabled = !process.env.OPENAI_API_KEY;
-const MODEL = process.env.OPENAI_INTENT_MODEL || 'gpt-4o-mini';
+// Claude Sonnet 5.5 since 2026-12-08 (gpt-4o-mini before).
+const { askJson, aiUnavailable } = require('./claude');
 const cache = new Map();
 
 // A few at a time: a scan can classify dozens of items at once.
@@ -205,44 +204,20 @@ status (exactly one):
 Return only JSON: {"status": "...", "buyer": "<organization that needs the service, or null>", "reason": "<one short sentence>"}`;
 
 async function modelVendorIntent({ title, text }) {
-  if (modelDisabled) return null;
-  if (!openai) {
-    const OpenAI = require('openai');
-    openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY });
-  }
-  try {
-    const completion = await limited(() =>
-      openai.chat.completions.create({
-        model: MODEL,
-        temperature: 0,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: PROMPT },
-          { role: 'user', content: `Headline: ${title || '(none)'}\n\nText: ${(text || '').slice(0, 2500) || '(none)'}` },
-        ],
-      })
-    );
-    const parsed = JSON.parse(completion.choices[0].message.content || '{}');
-    const mapped = MODEL_STATUSES[parsed.status];
-    if (!mapped) return null;
-    return {
-      decision: mapped[0],
-      status: mapped[1],
-      reason: parsed.reason || REASONS[mapped[1]],
-      buyer: parsed.buyer || null,
-      method: 'model',
-    };
-  } catch (error) {
-    // Bad key or no access: stop trying for this process and use the rules.
-    // No credits or billing off (429 insufficient_quota / billing_not_active) also stops it: every later call would fail the same way.
-    if (error?.status === 401 || error?.status === 403 || error?.status === 404 || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) {
-      modelDisabled = true;
-      console.warn(`Vendor-intent model unavailable (${error.status}); using rules.`);
-    } else {
-      console.warn('Vendor-intent model check failed; using rules:', error.message);
-    }
-    return null;
-  }
+  if (aiUnavailable()) return null;
+  const parsed = await limited(() =>
+    askJson({ system: PROMPT, user: `Headline: ${title || '(none)'}\n\nText: ${(text || '').slice(0, 2500) || '(none)'}`, label: 'Vendor-intent check' })
+  );
+  if (!parsed) return null;
+  const mapped = MODEL_STATUSES[parsed.status];
+  if (!mapped) return null;
+  return {
+    decision: mapped[0],
+    status: mapped[1],
+    reason: parsed.reason || REASONS[mapped[1]],
+    buyer: parsed.buyer || null,
+    method: 'model',
+  };
 }
 
 /**

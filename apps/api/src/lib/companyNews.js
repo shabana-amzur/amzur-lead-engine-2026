@@ -4,14 +4,13 @@
 // for Karat (an interviewing platform) and an Icelandic garden for Gyde (an
 // insurance group), and the outreach plan quoted them (2026-12-06). So:
 // 1. rules: the name as a whole word, not a "14-Karat" / "24 Karat" measure;
-// 2. the AI (gpt-4o-mini) compares the rest with what the company does and
+// 2. the AI (Claude Sonnet 5.5, lib/claude.js; gpt-4o-mini before 2026-12-08) compares the rest with what the company does and
 //    keeps only headlines about it. Without a model or a description, only the
 //    rules apply. CommonJS so scripts and tests can use it.
 
 // Stored news without this version is filtered again (the endpoint refetches).
 const NEWS_VERSION = 2;
-const MODEL = process.env.OPENAI_NEWS_MODEL || 'gpt-4o-mini';
-let openai = null;
+const { askJson } = require('./claude');
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -45,21 +44,7 @@ function companyContext(lead) {
 const PROMPT = `You check news headlines for a sales team. Given a company (its name and what it does) and numbered headlines that contain its name, return the numbers of the headlines that are about THIS company. Keep every headline about this company, whatever the topic: products, funding, deals and acquisitions (including being acquired), results, stock and earnings, lawsuits, leadership and former staff, strategy. Drop headlines about a different company, place, person or thing that shares the name (e.g. "Karat Packaging" or "24-karat gold" for Karat, an interviewing platform; an obituary of someone named Myers; a word in another language). Return only JSON: {"about": [numbers]}.`;
 
 async function defaultAsk(user) {
-  if (!process.env.OPENAI_API_KEY) return null;
-  if (!openai) {
-    const OpenAI = require('openai');
-    openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY, timeout: 20000, maxRetries: 1 });
-  }
-  const completion = await openai.chat.completions.create({
-    model: MODEL,
-    temperature: 0,
-    response_format: { type: 'json_object' },
-    messages: [
-      { role: 'system', content: PROMPT },
-      { role: 'user', content: user },
-    ],
-  });
-  return JSON.parse(completion.choices[0].message.content || '{}');
+  return askJson({ system: PROMPT, user, label: 'Company news check', timeout: 20000 });
 }
 
 /**

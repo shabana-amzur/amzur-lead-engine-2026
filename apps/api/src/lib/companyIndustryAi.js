@@ -1,16 +1,14 @@
-// What kind of company a lead is, from the AI (OpenAI), when its LinkedIn
+// What kind of company a lead is, from the AI (Claude, lib/claude.js), when its LinkedIn
 // industry isn't known: lib/techCompany.js removes IT services firms (decided
 // 2026-12-03); software / internet product companies are leads again (2026-12-06). The model knows most
 // companies by name (Airbnb, Twilio, Quisitive). The answer is stored on the
 // lead (signals.company.aiIndustry), so each company is asked about once.
-// Without OPENAI_API_KEY, or with no credits, it returns null and only the
+// Without ANTHROPIC_API_KEY, or with no credits, it returns null and only the
 // rules in techCompany.js apply. CommonJS so scripts and tests can use it.
 
-// A larger model than the intent check: few companies, and small models mistake
-// consulting firms for IT firms (Sodali & Co., 2026-12-03).
-const MODEL = process.env.OPENAI_INDUSTRY_MODEL || 'gpt-4o';
-let openai = null;
-let disabled = !process.env.OPENAI_API_KEY;
+// Small models mistook consulting firms for IT firms (Sodali & Co., 2026-12-03):
+// Claude Sonnet 5.5 since 2026-12-08 (gpt-4o before).
+const { askJson, aiUnavailable } = require('./claude');
 const cache = new Map();
 
 const PROMPT = `Classify a company for a B2B IT services firm's lead list.
@@ -28,45 +26,25 @@ Return only JSON: {"category": "...", "industry": "<the company's industry in a 
  * @returns {Promise<string|null>} e.g. "Software / internet product company", or null when unknown
  */
 async function aiCompanyIndustry({ name, website = null, description = null, context = '', linkedinIndustry = null }) {
-  if (disabled || !name) return null;
+  if (aiUnavailable() || !name) return null;
   const key = `${name}|${website || ''}`.toLowerCase();
   if (cache.has(key)) return cache.get(key);
-  if (!openai) {
-    const OpenAI = require('openai');
-    openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY });
-  }
-  try {
-    const completion = await openai.chat.completions.create({
-      model: MODEL,
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: PROMPT },
-        {
-          role: 'user',
-          content: `Company: ${name}\nWebsite: ${website || 'unknown'}\nLinkedIn industry: ${linkedinIndustry || 'unknown'}\nDescription: ${(description || '').slice(0, 600) || 'unknown'}\nContext (why it is a lead): ${(context || '').slice(0, 400) || 'none'}`,
-        },
-      ],
-    });
-    const parsed = JSON.parse(completion.choices[0].message.content || '{}');
-    const category = ['Software / internet product company', 'IT services / consulting firm', 'Other industry', 'Unknown'].find(
-      (c) => c.toLowerCase() === String(parsed.category || '').toLowerCase()
-    );
-    // Only a confident IT services answer counts (it removes the lead);
-    // anything less is stored as "Unsure" so the lead stays.
-    const removing = category && /^it services/i.test(category);
-    const label = removing && parsed.confidence !== 'high' ? `Unsure (${category}, ${parsed.confidence || 'no'} confidence)` : category;
-    const answer = label ? `${label}${parsed.industry ? `: ${String(parsed.industry).slice(0, 60)}` : ''}` : null;
-    cache.set(key, answer);
-    return answer;
-  } catch (error) {
-    // Bad key, no access or no credits: stop asking for this run.
-    if ([401, 403, 404].includes(error?.status) || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) {
-      disabled = true;
-      console.warn(`Company-industry AI check unavailable (${error.status || error.code}); rules only.`);
-    }
-    return null;
-  }
+  const parsed = await askJson({
+    system: PROMPT,
+    user: `Company: ${name}\nWebsite: ${website || 'unknown'}\nLinkedIn industry: ${linkedinIndustry || 'unknown'}\nDescription: ${(description || '').slice(0, 600) || 'unknown'}\nContext (why it is a lead): ${(context || '').slice(0, 400) || 'none'}`,
+    label: 'Company-industry AI check',
+  });
+  if (!parsed) return null;
+  const category = ['Software / internet product company', 'IT services / consulting firm', 'Other industry', 'Unknown'].find(
+    (c) => c.toLowerCase() === String(parsed.category || '').toLowerCase()
+  );
+  // Only a confident IT services answer counts (it removes the lead);
+  // anything less is stored as "Unsure" so the lead stays.
+  const removing = category && /^it services/i.test(category);
+  const label = removing && parsed.confidence !== 'high' ? `Unsure (${category}, ${parsed.confidence || 'no'} confidence)` : category;
+  const answer = label ? `${label}${parsed.industry ? `: ${String(parsed.industry).slice(0, 60)}` : ''}` : null;
+  cache.set(key, answer);
+  return answer;
 }
 
 module.exports = { aiCompanyIndustry };

@@ -1,12 +1,13 @@
 // The submission / closing date of an RFP or tender (decided 2026-12-03): read
 // from the RFP page itself ("Proposals are due January 15, 2026", "Closing
 // date: 15/01/2026"), else from the headline and snippet. When the page
-// mentions a deadline that the rules can't read, the AI reads it (OpenAI,
-// gpt-4o-mini). Google News article links are never fetched: Google's
+// mentions a deadline that the rules can't read, the AI reads it (Claude
+// Sonnet 5.5, lib/claude.js; gpt-4o-mini before 2026-12-08). Google News article links are never fetched: Google's
 // robots.txt disallows them, so news leads use the headline and snippet only.
 // Stored as signals.rfp.detectedDeadline; a deadline set by hand
 // (signals.rfp.deadline) always wins. CommonJS so scripts and tests can use it.
 const axios = require('axios');
+const { askJson, aiUnavailable } = require('./claude');
 
 const TIMEOUT_MS = 10000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)', Accept: 'text/html,application/xhtml+xml' };
@@ -91,10 +92,8 @@ async function pageText(url) {
   }
 }
 
-let openai = null;
-let aiDisabled = !process.env.OPENAI_API_KEY;
 async function deadlineByAi(text, postedAt) {
-  if (aiDisabled) return null;
+  if (aiUnavailable()) return null;
   // Only the passages that talk about deadlines (keeps the request small).
   const passages = [];
   const clean = String(text || '');
@@ -102,31 +101,15 @@ async function deadlineByAi(text, postedAt) {
   let m;
   while ((m = re.exec(clean)) && passages.join(' ').length < 3500) passages.push(clean.slice(Math.max(0, m.index - 160), m.index + 220));
   if (!passages.length) return null;
-  try {
-    if (!openai) {
-      const OpenAI = require('openai');
-      openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY });
-    }
-    const completion = await openai.chat.completions.create({
-      model: process.env.OPENAI_INTENT_MODEL || 'gpt-4o-mini',
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'system',
-          content:
-            'From passages of an RFP / tender / procurement page, give the deadline for submitting proposals, bids or responses. Not a question deadline, pre-bid meeting or award date. Return only JSON: {"deadline": "YYYY-MM-DD" or null, "quote": "<the words that state it>"}.',
-        },
-        { role: 'user', content: `Posted: ${postedAt || 'unknown'}\n\n${passages.join('\n…\n')}` },
-      ],
-    });
-    const parsed = JSON.parse(completion.choices[0].message.content || '{}');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.deadline || '')) return null;
-    return { deadline: parsed.deadline, quote: String(parsed.quote || '').slice(0, 160) };
-  } catch (error) {
-    if ([401, 403, 404].includes(error?.status) || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) aiDisabled = true;
-    return null;
-  }
+  const parsed = await askJson({
+    system:
+      'From passages of an RFP / tender / procurement page, give the deadline for submitting proposals, bids or responses. Not a question deadline, pre-bid meeting or award date. Return only JSON: {"deadline": "YYYY-MM-DD" or null, "quote": "<the words that state it>"}.',
+    user: `Posted: ${postedAt || 'unknown'}\n\n${passages.join('\n…\n')}`,
+    label: 'RFP deadline check',
+  });
+  if (!parsed) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.deadline || '')) return null;
+  return { deadline: parsed.deadline, quote: String(parsed.quote || '').slice(0, 160) };
 }
 
 /**

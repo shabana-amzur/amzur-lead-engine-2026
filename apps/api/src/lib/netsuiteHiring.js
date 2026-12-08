@@ -105,8 +105,8 @@ function quoteAround(text, match) {
   return text.slice(start, end === -1 ? undefined : end + 1).trim().slice(0, 220);
 }
 
-let openai = null;
-let aiDisabled = !process.env.OPENAI_API_KEY;
+// Claude Sonnet 5.5 (lib/claude.js) since 2026-12-08; gpt-4o-mini before.
+const { askJson, aiUnavailable } = require('./claude');
 const PROMPT = `You read a job posting whose title names NetSuite, for an IT services firm that offers NetSuite implementation, customization, integration, data migration and managed support.
 Return only JSON:
 {"status": "adopting" | "existing" | "unclear",
@@ -117,34 +117,17 @@ Return only JSON:
 "adopting": they are implementing or moving to NetSuite. "existing": they already run NetSuite. "unclear": the posting doesn't say. Judge from the posting text, not the title alone. Wording about the candidate ("experience with NetSuite implementations", "preferably with ERP implementations", "background in") describes skills, not the company's own project.`;
 
 async function analyseByAi({ company, title, text }) {
-  if (aiDisabled) return null;
-  try {
-    if (!openai) {
-      const OpenAI = require('openai');
-      openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY });
-    }
-    const completion = await openai.chat.completions.create({
-      model: process.env.OPENAI_INTENT_MODEL || 'gpt-4o-mini',
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: PROMPT },
-        { role: 'user', content: `Company: ${company}\nJob title: ${title}\n\n${String(text || '').slice(0, 6000)}` },
-      ],
-    });
-    const parsed = JSON.parse(completion.choices[0].message.content || '{}');
-    const list = (value, max) => (Array.isArray(value) ? value.map((item) => String(item).slice(0, 80)).filter(Boolean).slice(0, max) : []);
-    return {
-      status: ['adopting', 'existing', 'unclear'].includes(parsed.status) ? parsed.status : 'unclear',
-      evidence: parsed.evidence ? String(parsed.evidence).slice(0, 220) : null,
-      skills: list(parsed.skills, 6),
-      challenges: list(parsed.challenges, 3),
-      summary: parsed.summary ? String(parsed.summary).slice(0, 400) : null,
-    };
-  } catch (error) {
-    if ([401, 403, 404].includes(error?.status) || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) aiDisabled = true;
-    return null;
-  }
+  if (aiUnavailable()) return null;
+  const parsed = await askJson({ system: PROMPT, user: `Company: ${company}\nJob title: ${title}\n\n${String(text || '').slice(0, 6000)}`, label: 'NetSuite hiring check' });
+  if (!parsed) return null;
+  const list = (value, max) => (Array.isArray(value) ? value.map((item) => String(item).slice(0, 80)).filter(Boolean).slice(0, max) : []);
+  return {
+    status: ['adopting', 'existing', 'unclear'].includes(parsed.status) ? parsed.status : 'unclear',
+    evidence: parsed.evidence ? String(parsed.evidence).slice(0, 220) : null,
+    skills: list(parsed.skills, 6),
+    challenges: list(parsed.challenges, 3),
+    summary: parsed.summary ? String(parsed.summary).slice(0, 400) : null,
+  };
 }
 
 /** The recommended next step, from what was found. */

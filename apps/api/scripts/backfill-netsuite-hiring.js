@@ -2,7 +2,7 @@
 // leads saved before them: a job whose title names NetSuite / SuiteScript /
 // SuiteCloud moves to NetSuite ERP with its NetSuite profile (role, service,
 // existing user or adopting, skills, NetSuite roles open), contract roles
-// too: NetSuite roles are only ever NetSuite ERP leads (2026-12-03). Reads the careers page (free) and asks the AI (gpt-4o-mini).
+// too: NetSuite roles are only ever NetSuite ERP leads (2026-12-03). Reads the careers page (free) and asks the AI (Claude Sonnet 5.5, lib/claude.js).
 // Lists the changes; --save stores them.
 require('dotenv').config();
 const path = require('node:path');

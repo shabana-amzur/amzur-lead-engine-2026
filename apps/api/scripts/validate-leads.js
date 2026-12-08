@@ -1,7 +1,7 @@
 // Run the eligibility agent (src/lib/eligibilityAgent.js) over saved leads:
 // can Amzur apply for / reach out about each one. Scans check up to 20 leads
 // each in the time they have left; this catches up on the rest, e.g. the leads
-// saved before the agent existed. Uses the OpenAI model (gpt-4o, a few cents a
+// saved before the agent existed. Uses Claude Sonnet 5.5 (lib/claude.js, a few cents a
 // lead), so it is run by hand, not on deploy.
 //
 //   node scripts/validate-leads.js [--env .env.live] [--limit 100] [--force] [--id <leadId>]
@@ -11,7 +11,7 @@
 // --force  check again leads that already have a verdict
 // --id     one lead only (any lead type except website enquiries)
 // DRY_RUN=1 lists the leads that would be checked.
-// OPENAI_API_KEY comes from the env file, else from .env.
+// ANTHROPIC_API_KEY comes from the env file, else from .env.
 const fs = require('node:fs');
 const path = require('node:path');
 const dotenv = require('dotenv');
@@ -33,11 +33,11 @@ function args(argv) {
   const envFile = path.resolve(__dirname, '..', String(opts.env || '.env'));
   if (!fs.existsSync(envFile)) throw new Error(`No env file at ${envFile}`);
   dotenv.config({ path: envFile, override: true });
-  if (!process.env.OPENAI_API_KEY) {
+  if (!process.env.ANTHROPIC_API_KEY) {
     const local = path.resolve(__dirname, '..', '.env');
-    if (fs.existsSync(local)) process.env.OPENAI_API_KEY = dotenv.parse(fs.readFileSync(local)).OPENAI_API_KEY || '';
+    if (fs.existsSync(local)) process.env.ANTHROPIC_API_KEY = dotenv.parse(fs.readFileSync(local)).ANTHROPIC_API_KEY || '';
   }
-  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not set');
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
   let host = 'unknown';
   try {
     host = new URL(process.env.DATABASE_URL || '').hostname;
