@@ -7,6 +7,7 @@ import { LOB_OPTIONS } from '@/lib/lobs';
 import { REGION_OPTIONS } from '@/lib/regions';
 import { signalType } from '@/lib/signals';
 import SidebarIcon from '@/components/SidebarIcon';
+import { signOut, useMarketingUser } from '@/lib/marketingUser';
 
 const BRAND = '#2f0a4d';
 const DAY_MS = 86400000;
@@ -72,6 +73,8 @@ function formatScanTime(value?: string) {
 export default function HomePage() {
   const { data: leadsData, error } = useSWR(LEADS_KEY, () => leadsAPI.getAll({ page: 1, limit: 1000 }));
   const { data: scanData } = useSWR('/api/scan/latest', () => scanAPI.getLatest());
+  // Who is signed in (the whole app needs an Amzur Google sign-in, components/AuthGate.tsx).
+  const user = useMarketingUser();
 
   const leads: any[] = leadsData?.leads || [];
   const loaded = !!leadsData;
@@ -106,12 +109,36 @@ export default function HomePage() {
                 Lead Discovery Engine
               </span>
             </div>
-            <Link
-              href="/dashboard"
-              className="text-sm font-medium bg-white/10 hover:bg-white/20 border border-white/20 rounded-md px-4 py-2 transition-colors"
-            >
-              Open dashboard
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/dashboard"
+                className="text-sm font-medium bg-white/10 hover:bg-white/20 border border-white/20 rounded-md px-4 py-2 transition-colors"
+              >
+                Open dashboard
+              </Link>
+              {user && (
+                <div className="flex items-center gap-2.5 border-l border-white/20 pl-3">
+                  {user.picture ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={user.picture} alt="" className="h-8 w-8 rounded-full ring-2 ring-white/20" referrerPolicy="no-referrer" />
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-sm font-medium">
+                      {user.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden max-w-[10rem] truncate text-sm text-white/90 md:inline" title={user.email}>
+                    {user.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    className="text-sm font-medium text-white/80 hover:text-white underline-offset-4 hover:underline"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </header>
 
           <div className="pt-10 pb-28 max-w-3xl">
