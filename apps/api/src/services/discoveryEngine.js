@@ -86,6 +86,9 @@ const OPEN_CALL_TERMS = '(RFP OR RFQ OR RFI OR tender OR "request for proposals"
 // drop job ads, adverts and announcements on the full post.
 const LINKEDIN_EXCLUDE = ' -hiring -jobs -"open to work" -webinar';
 
+// "looking to connect with" / "looking to partner with" are in the LinkedIn asks
+// for every service (user, 2026-12-08, after "Factor4 is looking to connect with a
+// software development company" was found four weeks late).
 const SEARCHES = [
   // ---- Job postings (paid web search) ----
   // A job posting is a hiring signal, not a requirement for a service
@@ -261,6 +264,22 @@ const SEARCHES = [
     lob: 'auto',
     intent: 'Open RFP for automation / AI / data',
   },
+  // Public healthcare RFPs (user, 2026-12-08): public hospitals, health
+  // departments and health districts publish RFPs on listing sites such as
+  // Starbridge, not in the news, so the Google News hospital search found none.
+  // Software, integration, data, cloud and ERP work; buying an EHR / EMR product
+  // is left out (Amzur doesn't sell one). Once a day on Google (Serper), about
+  // 30 searches a month. Private hospitals and manufacturers rarely publish RFPs:
+  // their needs come through the LinkedIn and news searches.
+  {
+    // Starbridge only: HigherGov results were mostly contract records and company
+    // profiles (tested 2026-12-08). "2027" keeps to current solicitations.
+    query: 'site:starbridge.ai/rfp (hospital OR "hospital district" OR "health district" OR "public health" OR "health department") (integration OR "patient portal" OR "data warehouse" OR "software development" OR software OR ERP OR cloud) -"EHR system" -"EMR solution" 2027',
+    lob: 'auto',
+    intent: 'Open public healthcare RFP (software, integration, data, cloud, ERP)',
+    prefer: 'serper',
+    anyDate: true,
+  },
   // LinkedIn posts where someone has a requirement and asks for a provider:
   // buying language ("can anyone recommend", "looking for a vendor", "looking
   // for a team to build", "seeking proposals") together with an Amzur service,
@@ -272,7 +291,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // NetSuite / ERP recommendations
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "seeking recommendations" OR "any recommendations for") (NetSuite OR ERP OR "Dynamics 365" OR "Business Central")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "looking for recommendations" OR "seeking recommendations" OR "any recommendations for") (NetSuite OR ERP OR "Dynamics 365" OR "Business Central")' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for a NetSuite / ERP partner',
   },
@@ -380,7 +399,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("managed service provider" OR "managed IT" OR "IT support partner" OR "QA partner" OR "testing partner" OR "QA outsourcing" OR "test automation partner")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking for" OR "looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "any recommendations") ("managed service provider" OR "managed IT" OR "IT support partner" OR "QA partner" OR "testing partner" OR "QA outsourcing" OR "test automation partner")' + LINKEDIN_EXCLUDE,
     lob: 'Cloud',
     intent: 'Asked on LinkedIn for managed IT / QA testing services',
     dailyOnly: true,
@@ -460,7 +479,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Cloud migration
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "seeking recommendations" OR "looking for a partner" OR "need help") ("cloud migration" OR "migrate to AWS" OR "migrate to Azure" OR "AWS partner" OR "Azure partner")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "looking for recommendations" OR "seeking recommendations" OR "looking for a partner" OR "need help") ("cloud migration" OR "migrate to AWS" OR "migrate to Azure" OR "AWS partner" OR "Azure partner")' + LINKEDIN_EXCLUDE,
     lob: 'Cloud',
     intent: 'Asked on LinkedIn for a cloud partner',
   },
@@ -476,7 +495,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Mobile / app development (Android, Flutter, app agencies)
-    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations for" OR "looking for recommendations") ("mobile app development" OR "mobile application development" OR "android app development" OR "Flutter app development" OR "app development agency" OR "app development company")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking for" OR "looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "any recommendations for" OR "looking for recommendations") ("mobile app development" OR "mobile application development" OR "android app development" OR "Flutter app development" OR "app development agency" OR "app development company")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for a mobile / app development partner',
   },
@@ -534,7 +553,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking for a reliable" OR "looking for an experienced" OR "looking for a professional") ("software development company" OR "development company" OR "technology partner" OR "development partner")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "looking for a reliable" OR "looking for an experienced" OR "looking for a professional") ("software development company" OR "development company" OR "technology partner" OR "development partner")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Looking on LinkedIn to connect with a development company',
     // Google's past-week window surfaces new posts this search misses over a month.
@@ -551,7 +570,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Process automation (AI asks have their own search below)
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "looking for a partner to" OR "need help") ("automate our" OR "process automation" OR RPA OR "workflow automation" OR UiPath OR "Power Automate")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "looking for recommendations" OR "looking for a partner to" OR "need help") ("automate our" OR "process automation" OR RPA OR "workflow automation" OR UiPath OR "Power Automate")' + LINKEDIN_EXCLUDE,
     lob: 'Process Automation',
     intent: 'Asked on LinkedIn for a process automation partner',
   },
@@ -559,7 +578,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // AI implementation / integration / automation / support
-    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations" OR "need help") ("AI implementation" OR "AI integration" OR "AI automation" OR "AI consultant" OR "AI agency" OR "AI development partner" OR "implement AI")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking for" OR "looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "any recommendations" OR "need help") ("AI implementation" OR "AI integration" OR "AI automation" OR "AI consultant" OR "AI agency" OR "AI development partner" OR "implement AI")' + LINKEDIN_EXCLUDE,
     lob: 'AI',
     intent: 'Asked on LinkedIn for AI implementation / integration',
   },
@@ -567,7 +586,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Data / analytics
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for recommendations" OR "looking for a consultant") ("Power BI" OR "data warehouse" OR "data analytics" OR "data engineering")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "looking for recommendations" OR "looking for a consultant") ("Power BI" OR "data warehouse" OR "data analytics" OR "data engineering")' + LINKEDIN_EXCLUDE,
     lob: 'Solution',
     intent: 'Asked on LinkedIn for a data / analytics partner',
   },
@@ -575,7 +594,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Legacy modernization
-    query: 'site:linkedin.com/posts ("can anyone recommend" OR "looking for a partner" OR "looking for recommendations" OR "need help") ("legacy system" OR "modernize our" OR mainframe OR "replace our system" OR "outdated system" OR "Oracle Forms" OR VB6)' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "looking for a partner" OR "looking for recommendations" OR "need help") ("legacy system" OR "modernize our" OR mainframe OR "replace our system" OR "outdated system" OR "Oracle Forms" OR VB6)' + LINKEDIN_EXCLUDE,
     lob: 'Legacy Modernization',
     intent: 'Asked on LinkedIn for a modernization partner',
   },
@@ -583,7 +602,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // Vendors / RFP / offshore
-    query: 'site:linkedin.com/posts ("looking for a vendor" OR "seeking proposals" OR "request for proposal" OR "outsource our development" OR "looking for an offshore" OR "dedicated development team" OR "offshore development partner")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with an offshore" OR "looking to partner with an offshore" OR "looking for a vendor" OR "seeking proposals" OR "request for proposal" OR "outsource our development" OR "looking for an offshore" OR "dedicated development team" OR "offshore development partner")' + LINKEDIN_EXCLUDE,
     lob: 'Extended', // the post's own words decide; Offshore when it asks for offshore
     intent: 'Looking on LinkedIn for a vendor or offshore team',
   },
@@ -1095,7 +1114,9 @@ async function fetchForSearch(search) {
   return search.kind === 'linkedin'
     ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'serper' })
     : // `prefer`: e.g. 'serper' (Google) for searches that rely on exact quotes and ORs.
-      searchWithTavily(search.query, search.depth, { prefer: search.prefer });
+      // anyDate: no "past month" filter (RFP listing pages carry old index dates); the
+      // scan still checks each page's posting date and deadline.
+      searchWithTavily(search.query, search.depth, { prefer: search.prefer, ...(search.anyDate ? { recentDays: null } : {}) });
 }
 
 /**

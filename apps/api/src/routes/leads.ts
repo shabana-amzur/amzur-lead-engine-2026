@@ -123,7 +123,7 @@ const router = Router();
 
 // In a target region, and the kind of work wanted there: lib/leadVisibility.js (shared with the alert email).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { inTargetRegion, openDeadline } = require('../lib/leadVisibility');
+const { inTargetRegion, openDeadline, foundRecently } = require('../lib/leadVisibility');
 
 // Get all leads with pagination and filters (protected route)
 router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -146,7 +146,8 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     // view=older: the "Older leads" tab, posted LEAD_MAX_AGE_DAYS-LEAD_ARCHIVE_DAYS days ago.
     const olderView = req.query.view === 'older';
     const inOlderWindow = (lead: any) => {
-      if (openDeadline(lead)) return false;
+      // An open RFP, or a LinkedIn ask found in the last few days, is in the current list.
+      if (openDeadline(lead) || foundRecently(lead)) return false;
       const age = ageInDays(lead.signals?.postedAt);
       return age !== null && age > maxAgeFor(lead.lob, isHiringLead(lead)) && age <= archiveFor(lead.lob, isHiringLead(lead));
     };
@@ -239,7 +240,13 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       ? matching
       : olderView
         ? matching.filter(inOlderWindow)
-        : matching.filter((lead: any) => isRecent(lead.signals?.postedAt, pickedDays || maxAgeFor(lead.lob)) || openDeadline(lead));
+        : matching.filter(
+            (lead: any) =>
+              isRecent(lead.signals?.postedAt, pickedDays || maxAgeFor(lead.lob)) ||
+              openDeadline(lead) ||
+              // Late-found LinkedIn asks, unless a date range was picked (that filters by posting date).
+              (!pickedDays && foundRecently(lead))
+          );
     const inRegion = includeOtherRegions ? recent : recent.filter(inTargetRegion);
     // Not worth contacting: job postings found to be closed, and LinkedIn posts
     // that were deleted or whose full text shows they aren't a request

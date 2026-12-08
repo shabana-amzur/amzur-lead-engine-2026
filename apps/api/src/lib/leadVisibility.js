@@ -60,9 +60,19 @@ function openDeadline(lead) {
   return !Number.isNaN(end) && end >= Date.now();
 }
 
-/** Posted within the service's recency window (or an RFP still open). */
+// LinkedIn asks that Google lists late (user, 2026-12-08: Michael Pettit's
+// Nov 10 ask was found on Dec 7, already in Older leads) stay in the current
+// list for LATE_FIND_DAYS after they're found, whatever the post's age.
+const LATE_FIND_DAYS = 5;
+
+/** A LinkedIn post found in the last LATE_FIND_DAYS days. */
+function foundRecently(lead) {
+  return lead.signals?.leadType === 'linkedin_post' && isRecent(lead.discoveredAt, LATE_FIND_DAYS);
+}
+
+/** Posted within the service's recency window (or an RFP still open, or a LinkedIn ask just found). */
 function inCurrentWindow(lead) {
-  return isRecent(lead.signals?.postedAt, maxAgeFor(lead.lob, isHiringLead(lead))) || openDeadline(lead);
+  return isRecent(lead.signals?.postedAt, maxAgeFor(lead.lob, isHiringLead(lead))) || openDeadline(lead) || foundRecently(lead);
 }
 
 /** Still worth contacting: not a closed job, deleted post or non-request, nor an internal test enquiry. */
@@ -92,4 +102,4 @@ function shownInMainList(lead, icp, { allowUnverifiedNetSuite = false } = {}) {
   return icp.status !== 'outside' || s.leadType === 'inbound_form';
 }
 
-module.exports = { inTargetRegion, openDeadline, inCurrentWindow, stillOpen, shownInMainList };
+module.exports = { inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, stillOpen, shownInMainList };

@@ -30,21 +30,25 @@ const POSTS_KEY = 'apify-linkedin-posts';
 // Lead.source starts with this (Searches page report: lib/searchPerformance.js).
 const SOURCE_PREFIX = 'Apify LinkedIn search';
 
+// "looking to connect with" / "looking to partner with" added to each query (user,
+// 2026-12-08: Michael Pettit's "Factor4 is looking to connect with a software
+// development company" was missed); added inside the queries with OR, not as new
+// queries, so the per-run post cap still covers every query.
 // Precise asks only: broad wording ("looking for" AND "MVP") returned job ads,
 // self-promotion and unrelated posts in the 2026-12-03 tests ("we are looking
 // for" is how a buyer writes; "looking for" alone matched recruiters). LinkedIn search
 // allows at most 5 AND / OR / NOT per query.
 const APIFY_SEARCHES = [
-  { query: '"looking for recommendations" AND ("software development company" OR "development agency" OR "AI development")', lob: 'Application Development', intent: 'Asked on LinkedIn for a development company' },
-  { query: '"can anyone recommend" AND ("development company" OR "app developer" OR "dev team" OR "software company")', lob: 'Application Development', intent: 'Asked on LinkedIn for a development company' },
-  { query: '"we are looking for" AND ("software development partner" OR "technology partner" OR "MVP development")', lob: 'Application Development', intent: 'Asked on LinkedIn for a development partner' },
-  { query: '"looking for recommendations" AND ("AI company" OR "AI agency" OR "AI consultant" OR "automation partner")', lob: 'AI', intent: 'Asked on LinkedIn for an AI partner' },
-  { query: '"can anyone recommend" AND (NetSuite OR "ERP partner" OR "ERP consultant" OR "ERP implementation")', lob: 'ERP', intent: 'Asked on LinkedIn for a NetSuite / ERP partner' },
-  { query: '"we are looking for" AND ("NetSuite partner" OR "NetSuite consultant" OR "NetSuite implementation partner")', lob: 'ERP', intent: 'Asked on LinkedIn for a NetSuite partner' },
+  { query: '("looking for recommendations" OR "looking to connect with") AND ("software development company" OR "development agency" OR "AI development")', lob: 'Application Development', intent: 'Asked on LinkedIn for a development company' },
+  { query: '("can anyone recommend" OR "looking to connect with") AND ("development company" OR "app developer" OR "dev team" OR "software company")', lob: 'Application Development', intent: 'Asked on LinkedIn for a development company' },
+  { query: '("we are looking for" OR "looking to partner with") AND ("software development partner" OR "technology partner" OR "MVP development")', lob: 'Application Development', intent: 'Asked on LinkedIn for a development partner' },
+  { query: '("looking for recommendations" OR "looking to connect with") AND ("AI company" OR "AI agency" OR "AI consultant" OR "automation partner")', lob: 'AI', intent: 'Asked on LinkedIn for an AI partner' },
+  { query: '("can anyone recommend" OR "looking to connect with") AND (NetSuite OR "ERP partner" OR "ERP consultant" OR "ERP implementation")', lob: 'ERP', intent: 'Asked on LinkedIn for a NetSuite / ERP partner' },
+  { query: '("we are looking for" OR "looking to partner with") AND ("NetSuite partner" OR "NetSuite consultant" OR "NetSuite implementation partner")', lob: 'ERP', intent: 'Asked on LinkedIn for a NetSuite partner' },
   { query: '"recommend" AND ("outgrown QuickBooks" OR "replace QuickBooks" OR "moving off QuickBooks")', lob: 'ERP', intent: 'Asked on LinkedIn for help moving off QuickBooks' },
-  { query: '"can anyone recommend" AND ("AWS partner" OR "cloud migration" OR "Azure partner" OR "managed services provider")', lob: 'Cloud', intent: 'Asked on LinkedIn for a cloud partner' },
-  { query: '"we are looking for" AND ("modernize our" OR "legacy system replacement" OR "application modernization partner")', lob: 'Legacy Modernization', intent: 'Asked on LinkedIn for a modernization partner' },
-  { query: '"looking for recommendations" AND ("offshore development team" OR "dedicated development team" OR "nearshore team")', lob: 'Extended', intent: 'Asked on LinkedIn for a dedicated development team' },
+  { query: '("can anyone recommend" OR "looking to connect with") AND ("AWS partner" OR "cloud migration" OR "Azure partner" OR "managed services provider")', lob: 'Cloud', intent: 'Asked on LinkedIn for a cloud partner' },
+  { query: '("we are looking for" OR "looking to partner with") AND ("modernize our" OR "legacy system replacement" OR "application modernization partner")', lob: 'Legacy Modernization', intent: 'Asked on LinkedIn for a modernization partner' },
+  { query: '("looking for recommendations" OR "looking to connect with") AND ("offshore development team" OR "dedicated development team" OR "nearshore team")', lob: 'Extended', intent: 'Asked on LinkedIn for a dedicated development team' },
 ];
 
 /** The 6-hour block (UTC) this run belongs to: one Apify run per block. */

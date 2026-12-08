@@ -30,3 +30,11 @@ test('one run per 6-hour block; nothing runs without a token', async () => {
   assert.deepEqual(await fetchApifyLinkedIn({ force: true }), []);
   if (saved) process.env.APIFY_TOKEN = saved;
 });
+
+test('every Apify ask also matches "looking to connect with" or "looking to partner with" (2026-12-08)', () => {
+  const broad = APIFY_SEARCHES.filter(({ query }) => /"looking to (connect|partner) with"/.test(query));
+  // All but the QuickBooks search, whose wording ("outgrown QuickBooks") is the ask itself.
+  assert.ok(broad.length >= APIFY_SEARCHES.length - 1, `${broad.length} of ${APIFY_SEARCHES.length}`);
+  const lobs = new Set(broad.map((s) => s.lob));
+  for (const lob of ['Application Development', 'AI', 'ERP', 'Cloud', 'Legacy Modernization', 'Extended']) assert.ok(lobs.has(lob), lob);
+});
