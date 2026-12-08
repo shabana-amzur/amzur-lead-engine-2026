@@ -8,13 +8,14 @@ import { jwtSecret } from '../lib/signedInUser';
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
 
-// Google sign-in (used to verify leads as marketing). The browser's "Sign in
+// Google sign-in: needed to use the dashboard at all (2026-12-08), and records
+// who verifies leads and spends Apollo credits. The browser's "Sign in
 // with Google" button returns an ID token; Google's signature, this app's
 // client id and the account's domain are checked, then a session token is
 // issued. Only verified accounts on ALLOWED_EMAIL_DOMAINS (default amzur.com).
 const googleClient = new OAuth2Client();
-const allowedDomains = () =>
-  (process.env.ALLOWED_EMAIL_DOMAINS || 'amzur.com').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { allowedDomains, emailAllowed } = require('../lib/apiAccess');
 
 router.post('/google', async (req: Request, res: Response) => {
   try {
@@ -28,9 +29,8 @@ router.post('/google', async (req: Request, res: Response) => {
     const payload = ticket.getPayload();
     const email = (payload?.email || '').toLowerCase();
     if (!payload || !email || !payload.email_verified) return res.status(401).json({ error: 'Google account email is not verified' });
-    const domain = email.split('@')[1];
-    if (!allowedDomains().includes(domain)) {
-      return res.status(403).json({ error: `Only ${allowedDomains().map((d) => `@${d}`).join(', ')} Google accounts can sign in.` });
+    if (!emailAllowed(email)) {
+      return res.status(403).json({ error: `Only ${allowedDomains().map((d: string) => `@${d}`).join(', ')} Google accounts can sign in.` });
     }
 
     const user = { userId: `google:${payload.sub}`, email, name: payload.name || email, picture: payload.picture || null };

@@ -45,6 +45,17 @@ async function fetchAPI(endpoint, options = {}) {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ error: 'Request failed' }));
+    // The API wants a (new) sign-in: the session expired or isn't an Amzur
+    // account. Sign out so the sign-in screen shows (components/AuthGate.tsx).
+    if (error.signIn && typeof window !== 'undefined') {
+      removeToken();
+      try {
+        localStorage.removeItem('marketing_user');
+      } catch {
+        // storage unavailable
+      }
+      window.dispatchEvent(new Event('marketing-user-changed'));
+    }
     throw new Error(error.error || `HTTP ${response.status}`);
   }
 

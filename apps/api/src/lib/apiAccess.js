@@ -1,0 +1,39 @@
+// Who may call the API (user, 2026-12-08: "only logged in people can access
+// the dashboard, only amzur.com email ids"). Every /api request needs a Google
+// sign-in token (routes/auth.ts POST /google) for an allowed email domain,
+// reads included. Open without a sign-in: the sign-in itself, and the
+// endpoints machines call, each with its own check:
+//   - the scheduled scan (GitHub Actions, CRON_SECRET)
+//   - the amzur.com website's visitor tracker and contact form
+//   - Apollo's phone-number webhook (a per-request token)
+// Vercel setting (API project): ALLOWED_EMAIL_DOMAINS, default amzur.com.
+
+const OPEN = [
+  ['*', /^\/api\/auth\//],
+  ['POST', /^\/api\/scan\/scheduled\/?$/],
+  ['GET', /^\/api\/inbound\/tracker\.js$/],
+  ['POST', /^\/api\/inbound\/(event|form)\/?$/],
+  ['POST', /^\/api\/leads\/apollo\/phone-webhook\/?$/],
+];
+
+/** True when this request needs no sign-in. */
+function isOpen(method, path) {
+  const upper = String(method || '').toUpperCase();
+  if (upper === 'OPTIONS') return true; // CORS preflight carries no token
+  return OPEN.some(([m, pattern]) => (m === '*' || m === upper) && pattern.test(String(path || '')));
+}
+
+function allowedDomains() {
+  return (process.env.ALLOWED_EMAIL_DOMAINS || 'amzur.com')
+    .split(',')
+    .map((domain) => domain.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** True for an email on an allowed domain (amzur.com): subdomains and look-alikes don't count. */
+function emailAllowed(email) {
+  const match = String(email || '').trim().toLowerCase().match(/^[^@\s]+@([^@\s]+)$/);
+  return !!match && allowedDomains().includes(match[1]);
+}
+
+module.exports = { isOpen, emailAllowed, allowedDomains };

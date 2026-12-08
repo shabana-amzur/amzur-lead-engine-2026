@@ -7,6 +7,9 @@ import authRoutes from './routes/auth';
 import leadsRoutes from './routes/leads';
 import discoveryRoutes from './routes/discovery';
 import inboundRoutes from './routes/inbound';
+import { signedInUser } from './lib/signedInUser';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { isOpen, emailAllowed, allowedDomains } = require('./lib/apiAccess');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -25,6 +28,19 @@ app.get('/', (req, res) => {
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Only people signed in with an Amzur Google account can use the API, reads
+// included; machine endpoints (scheduled scan, website form, webhooks) check
+// their own secrets (lib/apiAccess.js, 2026-12-08).
+app.use('/api', (req, res, next) => {
+  if (isOpen(req.method, req.originalUrl.split('?')[0])) return next();
+  const user = signedInUser(req);
+  if (!user) return res.status(401).json({ error: 'Sign in with your Amzur Google account.', signIn: true });
+  if (!emailAllowed(user.email)) {
+    return res.status(403).json({ error: `Only ${allowedDomains().map((d: string) => `@${d}`).join(', ')} accounts can use the dashboard.`, signIn: true });
+  }
+  next();
 });
 
 app.use('/api/auth', authRoutes);
