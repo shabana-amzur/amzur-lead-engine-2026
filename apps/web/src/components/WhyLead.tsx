@@ -1,4 +1,4 @@
-// "Why this is a lead" and "What to offer", in plain words, for every kind of
+// "Why this is an opportunity" (user, 2026-12-08: a "lead" is only after meetings) and "What to offer", in plain words, for every kind of
 // lead (user, 2026-12-08, after the funded-company box: "I like this way. Can
 // we add similarly for other signals"). Built from what the lead already
 // carries: the kind of signal, the company, the role or ask, the open IT roles
@@ -49,7 +49,7 @@ const firstPlace = (location?: string | null) => (location ? String(location).sp
 export function WhyLeadBox({ why, service, offer }: { why: ReactNode; service?: string | null; offer?: string | null }) {
   return (
     <div className="mt-4 rounded-md border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm leading-relaxed text-gray-800">
-      <p className="font-medium text-gray-900">Why this is a lead</p>
+      <p className="font-medium text-gray-900">Why this is an opportunity</p>
       <p className="mt-1">{why}</p>
       {service && (
         <p className="mt-2">

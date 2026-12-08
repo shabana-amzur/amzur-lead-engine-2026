@@ -469,7 +469,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           <LeadActionBar lead={lead} onChange={() => mutate()} embedded />
         </div>
 
-        {/* Tab bar: stays visible while scrolling, with the lead's name, verdict and score. */}
+        {/* Tab bar: stays visible while scrolling. Only the tabs: the name, score and verdict are in the header above (user, 2026-12-08). */}
         <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
           <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
@@ -483,24 +483,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   aria-current={tab === t.id ? 'page' : undefined}
                 >
                   {t.label}
-                  {t.id === 'apply' && lead.eligibility && (
-                    <span className="ml-1.5 align-middle">
-                      <EligibilityBadge eligibility={lead.eligibility} />
-                    </span>
-                  )}
                   {t.id === 'approach' && brief.risks.length > 0 && (
                     <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-800" title="Watch-outs">{brief.risks.length}</span>
                   )}
                 </button>
               ))}
             </nav>
-            <div className="ml-auto hidden md:flex items-center gap-2 min-w-0 py-2">
-              <span className="truncate text-sm font-medium text-gray-700 max-w-[220px]">{company}</span>
-              {lead.eligibility && <EligibilityBadge eligibility={lead.eligibility} />}
-              <span className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold font-mono text-white ${lead.leadScore >= 75 ? 'bg-emerald-600' : lead.leadScore >= 55 ? 'bg-amber-500' : 'bg-gray-400'}`} title="Lead score">
-                {lead.leadScore}
-              </span>
-            </div>
           </div>
         </div>
 
@@ -620,7 +608,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </p>
                 )}
 
-                {/* Why this is a lead and what to offer, in plain words (components/WhyLead.tsx). */}
+                {/* Why this is an opportunity and what to offer, in plain words (components/WhyLead.tsx). */}
                 {!fundedView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
 
                 {teamView || fundedView ? null : needSummary ? (

@@ -162,7 +162,7 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
       {paused && (
         <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
           <span className="font-medium">The automatic check is switched off</span>: there is no AI budget at the moment. Ask Claude in
-          chat to check this lead (it costs nothing), or judge it from the source and the &ldquo;Why this is a lead&rdquo; box.
+          chat to check this lead (it costs nothing), or judge it from the source and the &ldquo;Why this is an opportunity&rdquo; box.
         </p>
       )}
       {message && <p className="mt-2 text-xs text-red-600">{message}</p>}
