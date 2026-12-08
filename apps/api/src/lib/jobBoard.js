@@ -113,7 +113,8 @@ const TECH = [
   ['Next.js', /\bnext\.?js\b/gi],
   ['Angular', /\bangular\b/gi],
   ['Vue', /\bvue(\.js)?\b/gi],
-  ['Node.js', /\bnode(\.js|js)?\b/gi],
+  // "Node.js" / "NodeJS", not "node" alone (Panthalassa's ocean "Node", 2026-12-08).
+  ['Node.js', /\bnode\.?js\b/gi],
   ['Django', /\bdjango\b/gi],
   ['FastAPI', /\bfastapi\b/gi],
   ['Spring', /\bSpring( Boot)?\b/g],
@@ -198,6 +199,8 @@ async function openItRoles(url) {
     sapRoles: sap.length,
     salesforceRule: 'title',
     sapRule: 'title',
+    // Security, office network, hardware test and power engineers left out (2026-12-08).
+    engineeringRule: 'title',
     netsuiteRoles: netsuite.length,
     netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
     totalRoles: jobs.length,

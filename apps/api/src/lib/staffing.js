@@ -27,8 +27,9 @@ const IT_TITLE =
 const IT_CONTEXT =
   /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 
-// Internships and student / new-grad roles aren't staffing opportunities.
-const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|apprentice(ship)?|co-op)\b/i;
+// Internships and student / new-grad roles aren't staffing opportunities, nor
+// "General Application" / talent-pool postings (no role at all).
+const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|apprentice(ship)?|co-op|general application|open application|general interest|talent (pool|community|network)|future opportunities)\b/i;
 
 // Sales, marketing, product management, HR, finance, legal and hardware roles
 // aren't IT roles even when the title names a platform ("Head of Sales - Data
@@ -40,12 +41,20 @@ const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|ap
 // Engineer - Creo" were being counted as open IT roles.
 const CAD_CAM_TITLE =
   /\b(cad|cam|cad\/cam|cnc|cae\/cad|solidworks|autocad|auto cad|creo|catia|mastercam|siemens nx|nx cam|fusion 360|g-code|draft(er|ers|sman|sperson|ing))\b/i;
+// Engineering roles that aren't IT work Amzur supplies (user, 2026-12-08,
+// Panthalassa: 7 of its 9 "IT roles" were these): security engineers
+// (Amzur doesn't do cybersecurity), office / corporate network engineers
+// (network hardware; cloud network engineers stay IT), hardware integration and test engineers ("Integrated Test
+// Engineer": hardware-in-the-loop testing of an ocean device), and power /
+// electrical infrastructure engineers.
+const NOT_IT_ENGINEERING_TITLE =
+  /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage)\b/i;
 const NOT_IT_TITLE =
   /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|electrical|mechanical|hardware|manufacturing|technician|controls engineer|field engineer)\b/i;
 
 function isItRole(title, jobText = '') {
   if (NOT_STAFFABLE.test(String(title || ''))) return false;
-  if (NOT_IT_TITLE.test(String(title || '')) || CAD_CAM_TITLE.test(String(title || ''))) return false;
+  if (NOT_IT_TITLE.test(String(title || '')) || CAD_CAM_TITLE.test(String(title || '')) || NOT_IT_ENGINEERING_TITLE.test(String(title || ''))) return false;
   if (IT_TITLE.test(String(title || ''))) return true;
   return IT_CONTEXT.test(`${title || ''} ${jobText || ''}`);
 }

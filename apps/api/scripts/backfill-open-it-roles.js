@@ -7,30 +7,97 @@
 // stack (added 2026-12-07 for the lead page's "Other IT roles" list), and
 // once more to leave out Salesforce roles, judged on the title (2026-12-07:
 // Amzur doesn't do Salesforce; counts made since carry salesforceRule 'title'),
-// and SAP roles likewise (2026-12-07, sapRule 'title').
+// and SAP roles likewise (2026-12-07, sapRule 'title'), and once more to leave
+// out security, office network, hardware test and power engineering roles
+// (2026-12-08, engineeringRule 'title': Panthalassa's 9 "IT roles" were 2).
+// Funded-company leads (signals.leadType 'funded_hiring') are recounted from
+// their careers board too, with their skills, services and summary.
 // DRY_RUN=1 prints the changes only.
 const { PrismaClient } = require('@prisma/client');
-const { openItRoles, jobBoardOf } = require('../src/lib/jobBoard');
+const { openItRoles, jobBoardOf, boardJobs } = require('../src/lib/jobBoard');
+const { itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } = require('../src/lib/fundedCompanies');
+const { LOB_SERVICES } = require('../src/config/lobServices');
 const { hiringIntent } = require('../src/lib/jobIntent');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 const ROLES_PART = /\s*·\s*\d+ open IT roles?/i;
 
+// The careers board to count: the job posting itself, or a funded company's board.
+const boardLink = (s) =>
+  jobBoardOf(s.tavilyUrl) ? s.tavilyUrl : s.leadType === 'funded_hiring' && s.openItRoles && jobBoardOf(s.openItRoles.boardUrl) ? s.openItRoles.boardUrl : null;
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** A funded-company lead's role-based fields, recounted from its careers board. */
+async function fundedFields(lead, s, counted) {
+  const board = jobBoardOf(boardLink(s));
+  const jobs = (await boardJobs(board.kind, board.slug, { withText: true })) || [];
+  const it = itJobs(jobs);
+  const skills = skillsFromJobs(it);
+  const { lob, services } = servicesForRoles(it);
+  const serviceNames = services.map((x) => `${LOB_SERVICES[x.lob] || x.lob} (${plural(x.roles, 'role')})`);
+  const requirement = s.requirement || {};
+  const sections = (requirement.sections || []).filter((x) => !/^(Skills and platforms|Maps to Amzur)/.test(x.title));
+  return {
+    below: it.length < MIN_FUNDED_IT_ROLES,
+    lob,
+    intentSignal: (lead.intentSignal || '').replace(/hiring \d+ IT roles?/i, `hiring ${plural(it.length, 'IT role')}`),
+    signals: {
+      requirement: {
+        ...requirement,
+        summary: (requirement.summary || '').replace(/has \d+ open IT roles? \(of \d+ jobs\)/, `has ${plural(it.length, 'open IT role')} (of ${jobs.length} jobs)`),
+        facts: (requirement.facts || []).map((f) => (f.label === 'Open IT roles' ? { ...f, value: `${it.length} of ${jobs.length} jobs` } : f)),
+        sections: [
+          ...(skills.length ? [{ title: 'Skills and platforms they hire for', bullets: skills.slice(0, 10).map((x) => `${x.name}: ${plural(x.roles, 'role')}`) }] : []),
+          { title: 'Maps to Amzur services', bullets: serviceNames },
+          ...sections,
+        ],
+      },
+      whyThisLead: (s.whyThisLead || [])
+        .map((line) =>
+          /open IT roles? on its/.test(line) ? line.replace(/^\d+ open IT roles?/, plural(it.length, 'open IT role'))
+          : /^Hiring for: /.test(line) ? (skills.length ? `Hiring for: ${skills.slice(0, 6).map((x) => x.name).join(', ')}` : null)
+          : /^Maps to: /.test(line) ? `Maps to: ${serviceNames.join(', ')}`
+          : line
+        )
+        .filter(Boolean),
+    },
+  };
+}
+
 async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, intentSignal: true, signals: true } });
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
-    return jobBoardOf(s.tavilyUrl) && (!roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title');
+    if (!boardLink(s)) return false;
+    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'title';
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {
     await Promise.all(
       todo.slice(i, i + 6).map(async (lead) => {
         const s = lead.signals || {};
-        const counted = await openItRoles(s.tavilyUrl);
+        const counted = await openItRoles(boardLink(s));
         if (!counted) return; // board gone or unreadable: leave as it was
+        if (s.leadType === 'funded_hiring') {
+          const funded = await fundedFields(lead, s, counted);
+          const before = s.openItRoles ? s.openItRoles.itRoles : '-';
+          console.log(`Open IT roles (funded): ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles} | ${funded.intentSignal} | ${funded.lob}${funded.below ? ` | below the ${MIN_FUNDED_IT_ROLES}-role minimum: review` : ''}${dryRun ? ' (DRY RUN)' : ''}`);
+          if (dryRun) return;
+          await prisma.lead.update({
+            where: { id: lead.id },
+            data: {
+              intentSignal: funded.intentSignal,
+              lob: funded.lob,
+              recommendedService: LOB_SERVICES[funded.lob] || null,
+              signals: { ...s, ...funded.signals, openItRoles: { ...counted, checkedAt: new Date().toISOString() } },
+            },
+          });
+          updated++;
+          return;
+        }
         // Extended Team job leads: "Hiring 23 IT roles (7 FDE)" (lib/jobIntent.js); others keep the job title.
         const title = s.sourceTitle || (s.requirement && s.requirement.headline);
         const teamIntent = lead.lob === 'Extended' && /^Hiring /.test(lead.intentSignal || '') && title;

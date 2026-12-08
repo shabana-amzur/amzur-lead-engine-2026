@@ -84,3 +84,21 @@ test('LinkedIn asks: from $1M revenue, no upper limit; other leads keep their ba
   assert.equal(size(rfp), 'outside');
   assert.match(checkIcp(rfp).sizeBand, /\$5M/);
 });
+
+test('engineering roles that are not IT work Amzur supplies (Panthalassa, 2026-12-08)', () => {
+  for (const title of ['Corporate Network Engineer', 'Integrated Test Engineer', 'Senior Integrated Test Engineer', 'Lead Application Security Engineer', 'Lead Infrastructure Security Engineer', 'Senior Power Infrastructure Engineer', 'High Voltage Test Engineer', 'Senior Cybersecurity Engineer', 'General Application', 'General Application - Register Your Interest']) {
+    assert.equal(isItRole(title), false, title);
+  }
+  for (const title of ['IT Business Systems Engineer', 'Senior HPC Platform Engineer', 'Cloud Network Engineer - AWS', 'QA Engineer', 'Test Automation Engineer', 'Power BI Developer', 'Platform Engineer']) {
+    assert.equal(isItRole(title), true, title);
+  }
+});
+
+test('"Node" alone is not Node.js (Panthalassa\'s ocean Node, 2026-12-08)', () => {
+  const { skillsFromJobs } = require('../src/lib/fundedCompanies');
+  const { techStack } = require('../src/lib/jobBoard');
+  assert.deepEqual(skillsFromJobs([{ title: 'Integrated Test Engineer', text: 'Hardware-in-the-loop testing on the Node before deployment.' }]), []);
+  assert.ok(skillsFromJobs([{ title: 'Backend Engineer', text: 'Build services in Node.js and TypeScript.' }]).some((s) => s.name === 'Node.js'));
+  assert.ok(!techStack('Integrated testing on the Node', Infinity).includes('Node.js'));
+  assert.ok(techStack('We use NodeJS and React', Infinity).includes('Node.js'));
+});

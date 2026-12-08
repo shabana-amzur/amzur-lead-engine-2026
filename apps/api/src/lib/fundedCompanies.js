@@ -121,7 +121,8 @@ const SKILLS = [
   ['Java', /\bjava\b(?!script)/i, null],
   ['.NET / C#', /(\.net\b|\bc#)/i, null],
   ['Go', /\b(golang|go engineer|go developer)\b/i, null],
-  ['Node.js', /\bnode(\.js|js)?\b/i, null],
+  // "Node.js" / "NodeJS", not "node" alone (Panthalassa's ocean "Node", 2026-12-08).
+  ['Node.js', /\bnode\.?js\b/i, null],
   ['TypeScript', /\btypescript\b/i, null],
   ['React', /\breact\b/i, null],
   ['Angular', /\bangular\b/i, null],
