@@ -8,14 +8,20 @@ import { useState } from 'react';
 import { rolePitch, isFdeRole, PITCHES_FOR_LOBS } from '@/lib/rolePitch';
 
 type Counted = {
+  // Distinct IT job titles: the same role posted in several cities counts once
+  // (countRule 'distinct-title', since 2026-12-08); before that, postings.
   itRoles: number;
+  itPostings?: number;
+  itLocations?: number;
+  countRule?: string;
   totalRoles?: number;
   // Roles asking for Salesforce, left out of the count (since 2026-12-07).
   salesforceRoles?: number;
   // SAP roles, left out of the count (since 2026-12-07).
   sapRoles?: number;
   // url and stack: each posting's link and the technologies it asks for (saved since 2026-12-07).
-  roles?: { title: string; location?: string | null; url?: string | null; stack?: string[] }[];
+  // location: every place the role is posted in, joined with '; '; postings: how many postings it has.
+  roles?: { title: string; location?: string | null; postings?: number; url?: string | null; stack?: string[] }[];
   boardUrl?: string;
   board?: string;
   checkedAt?: string;
@@ -23,6 +29,14 @@ type Counted = {
 
 const BOARD_NAMES: Record<string, string> = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' };
 const SHOWN = 8;
+
+const MAX_PLACES = 3;
+
+// "Austin; Denver; NYC; Remote; Toronto" -> "Austin, Denver, NYC +2 more".
+function places(location?: string | null) {
+  const list = String(location || '').split(/;\s*/).filter(Boolean);
+  return list.length > MAX_PLACES ? `${list.slice(0, MAX_PLACES).join(', ')} +${list.length - MAX_PLACES} more` : list.join(', ');
+}
 
 const sameTitle = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -33,6 +47,7 @@ export default function OpenItRoles({
   region = 'USA',
   team = false,
   leadStack,
+  threshold,
 }: {
   counted: Counted;
   lob?: string;
@@ -42,6 +57,9 @@ export default function OpenItRoles({
   // included (user, 2026-12-07), not "other" roles after one job.
   team?: boolean;
   leadStack?: string[];
+  // The distinct IT roles this kind of lead needs (3 for Extended Team / Offshore
+  // job leads, 2 for funded companies); none for single-role leads.
+  threshold?: number | null;
 }) {
   const [showAll, setShowAll] = useState(false);
   const all = counted.roles || [];
@@ -82,11 +100,23 @@ export default function OpenItRoles({
         )}
       </div>
       <p className="mt-0.5 text-xs text-gray-500">
-        {counted.itRoles} open IT role{counted.itRoles === 1 ? '' : 's'}
-        {typeof counted.totalRoles === 'number' && ` of ${counted.totalRoles} jobs`} on their public job board{checked ? `, counted on ${checked}` : ''}. Sales,
+        {counted.itRoles} {counted.countRule === 'distinct-title' ? 'distinct ' : 'open '}IT role{counted.itRoles === 1 ? '' : 's'}
+        {counted.countRule === 'distinct-title' && typeof counted.itPostings === 'number' &&
+          ` (${counted.itPostings} posting${counted.itPostings === 1 ? '' : 's'}${counted.itLocations ? ` in ${counted.itLocations} location${counted.itLocations === 1 ? '' : 's'}` : ''})`}
+        {typeof counted.totalRoles === 'number' && ` of ${counted.totalRoles} jobs`} on their public job board{checked ? `, counted on ${checked}` : ''}.
+        {counted.countRule === 'distinct-title' && ' The same job posted in several cities counts as one role.'} Sales,
         marketing, product-manager, HR, finance and hardware roles, internships, Salesforce roles{counted.salesforceRoles ? ` (${counted.salesforceRoles})` : ''} and SAP roles{counted.sapRoles ? ` (${counted.sapRoles})` : ''} are not counted: Salesforce and SAP aren't Amzur services.
         {pitching && ' Next to each role: the Amzur service to pitch for it.'} Under each role: the tech stack its posting asks for.
       </p>
+      {typeof threshold === 'number' && counted.countRule === 'distinct-title' && (
+        <p className={`mt-1.5 text-xs font-medium ${counted.itRoles >= threshold ? 'text-green-700' : 'text-amber-700'}`}>
+          {counted.itRoles >= threshold
+            ? `Qualifies: ${counted.itRoles} distinct IT roles (needs ${threshold}+).`
+            : `Below the ${threshold}+ distinct IT roles this lead needs: ${counted.itRoles}${
+                typeof counted.itPostings === 'number' && counted.itPostings > counted.itRoles ? ` (${counted.itPostings} postings, some the same role in different places)` : ''
+              }. Kept for review.`}
+        </p>
+      )}
       {fde.length >= 2 && (
         <p className="mt-1.5 text-xs font-medium text-gray-800">
           {fde.length} of them are Forward Deployed Engineer roles{fdePlaces.length > 0 ? ` (${fdePlaces.join(', ')})` : ''}, listed first.
@@ -107,7 +137,8 @@ export default function OpenItRoles({
                   ) : (
                     role.title
                   )}
-                  {role.location && <span className="text-gray-400"> · {role.location}</span>}
+                  {role.location && <span className="text-gray-400"> · {places(role.location)}</span>}
+                  {(role.postings || 1) > 1 && <span className="text-xs text-gray-400"> ({role.postings} postings)</span>}
                   {isLeadJob(role.title) && <span className="text-xs text-gray-400"> · the posting this lead was found through</span>}
                   {pitch?.service && <span className="text-xs font-medium text-blue-700"> → {pitch.service}</span>}
                   {pitch?.note && <span className="text-xs text-gray-400"> → {pitch.note}</span>}

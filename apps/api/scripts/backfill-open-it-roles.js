@@ -76,7 +76,7 @@ async function main() {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
     if (!boardLink(s)) return false;
-    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'agency';
+    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'agency' || s.openItRoles.countRule !== 'distinct-title';
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {

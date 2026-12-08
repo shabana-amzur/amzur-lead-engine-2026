@@ -1684,7 +1684,8 @@ export async function discoverFundedLeads(seenCompanies) {
       const { lob, services } = servicesForRoles(it);
       const raised = [funding.round, funding.amount].filter(Boolean).join(', ');
       const intentSignal = `Raised funding${raised ? ` (${raised})` : ''} · hiring ${it.length} IT roles`;
-      const hiringIn = [...new Set(it.map((job) => job.location).filter(Boolean))].slice(0, 6);
+      const hiringIn = [...new Set(it.flatMap((job) => job.locations || [job.location]).filter(Boolean))].slice(0, 6);
+      const itPostings = it.reduce((sum, job) => sum + (job.postings || 1), 0);
 
       const profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch(() => null);
       const industry = classifyIndustry(`${name} ${item.title} ${profile?.linkedinIndustry || ''} ${profile?.description || ''}`, name);
@@ -1788,15 +1789,18 @@ export async function discoverFundedLeads(seenCompanies) {
               board: board.kind,
               url: board.url,
               totalRoles: board.jobs.length,
-              itRoles: it.map((job) => ({ title: job.title, location: job.location || null })),
+              itRoles: it.map((job) => ({ title: job.title, location: (job.locations || []).join('; ') || job.location || null })),
               skills: skills.map(({ name: skill, roles }) => ({ name: skill, roles })),
               services,
               checkedAt: new Date().toISOString(),
             },
             openItRoles: {
               itRoles: it.length,
+              itPostings,
+              itLocations: new Set(it.flatMap((job) => job.locations || []).map((place) => place.trim().toLowerCase())).size,
+              countRule: 'distinct-title',
               totalRoles: board.jobs.length,
-              roles: it.slice(0, 40).map((job) => ({ title: job.title.trim(), location: job.location || null })),
+              roles: it.slice(0, 40).map((job) => ({ title: job.title.trim(), location: (job.locations || []).join('; ') || job.location || null, postings: job.postings || 1 })),
               boardUrl: board.url,
               board: board.kind,
               checkedAt: new Date().toISOString(),

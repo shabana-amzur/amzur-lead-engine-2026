@@ -8,6 +8,7 @@
 // CommonJS so scripts and tests can use it.
 const { isItRole, hardwareRole } = require('./staffing');
 const { matchLob } = require('./lineOfBusiness');
+const { roleKey } = require('./distinctRoles');
 
 // A lead needs at least this many open IT roles on the careers board.
 const MIN_FUNDED_IT_ROLES = 2;
@@ -180,11 +181,26 @@ function servicesForRoles(jobs) {
 }
 
 /**
- * IT roles among a careers board's jobs (internships and non-IT roles dropped).
+ * IT roles among a careers board's jobs (internships and non-IT roles dropped),
+ * one per distinct title: the same role posted in several cities is one role
+ * (user, 2026-12-08). Each kept job carries `postings` and `locations`;
+ * `{ distinct: false }` gives every posting.
  * @param {{ title: string, text?: string, location?: string }[]} jobs
  */
-function itJobs(jobs) {
-  return (jobs || []).filter((job) => isItRole(job.title) && !hardwareRole(job.title, job.text));
+function itJobs(jobs, { distinct = true } = {}) {
+  const it = (jobs || []).filter((job) => isItRole(job.title) && !hardwareRole(job.title, job.text));
+  if (!distinct) return it;
+  const byRole = new Map();
+  for (const job of it) {
+    const key = roleKey(job.title, job.location);
+    const role = byRole.get(key);
+    if (!role) byRole.set(key, { ...job, postings: 1, locations: job.location ? [job.location] : [] });
+    else {
+      role.postings++;
+      if (job.location && !role.locations.includes(job.location)) role.locations.push(job.location);
+    }
+  }
+  return [...byRole.values()];
 }
 
 module.exports = {

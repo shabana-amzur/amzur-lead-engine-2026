@@ -7,6 +7,7 @@ const { isItRole, hardwareRole } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
 const { salesforceRole, sapRole } = require('./linkedinFilters');
 const { noAgencyNotice } = require('./agencyNotice');
+const { roleKey, distinctRoles } = require('./distinctRoles');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -180,67 +181,11 @@ function itBoardJobs(jobs, { includeSalesforceSap = false } = {}) {
   return includeSalesforceSap ? it : it.filter((job) => !salesforceRole(job.title) && !sapRole(job.title));
 }
 
-// Distinct roles (proposed 2026-12-08, not yet used for counting): the same
-// job advertised in several cities is one role. A title's trailing or
-// bracketed qualifier is dropped only when every word in it is a place (or a
-// word of the posting's own location) or an employment term: "(Oakland, CA
-// Office)", ", London", "(US Shift)", "(Czechia - b2b contract)". Seniority
-// ("II" / "III", Senior / Staff) and team qualifiers (", Payments") stay.
-const PLACE_WORDS = new Set(('remote hybrid onsite on site in office offices based anywhere worldwide global shift us usa u s united states america americas north south ' +
-  'uk united kingdom gb britain emea apac latam lat am europe eu european canada india germany france spain ireland israel poland czechia czech republic brazil mexico ' +
-  'portugal netherlands australia singapore japan argentina colombia romania ukraine sweden denmark norway finland switzerland austria italy belgium uae dubai ' +
-  'nyc ny sf bay area east west coast central mountain pacific eastern time zone timezone est pst cst cet gmt utc emea apj').split(' '));
-const EMPLOYMENT_WORDS = new Set('person contract contractor contractors b2b full part time fixed term fte temporary temp permanent month months year relocation assistance available visa sponsorship w2 only and or the of in to'.split(' '));
-
-function isPlaceOrTerm(segment, locationWords) {
-  const words = String(segment || '').toLowerCase().match(/[a-z0-9]+/g) || [];
-  return words.length > 0 && words.every((word) => /^\d+$/.test(word) || PLACE_WORDS.has(word) || EMPLOYMENT_WORDS.has(word) || locationWords.has(word));
-}
-
-/** A job title reduced to the role: location / employment qualifiers dropped, spelling evened out. */
-function roleKey(title, location = '') {
-  const locationWords = new Set(String(location || '').toLowerCase().match(/[a-z0-9]+/g) || []);
-  let value = String(title || '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-  // Bracketed qualifiers anywhere: "(Oakland, CA Office)", "[Remote]".
-  value = value.replace(/\s*[([]([^)\]]*)[)\]]/g, (whole, inside) => (isPlaceOrTerm(inside, locationWords) ? '' : whole));
-  // Trailing qualifiers after " - ", " – ", " — ", ", ", " | ", " @ ".
-  for (;;) {
-    const match = value.match(/^(.*\S)\s*(?:\s[-–—|@]\s|,\s)\s*([^,|@–—]+)$/);
-    if (!match || !isPlaceOrTerm(match[2], locationWords)) break;
-    value = match[1];
-  }
-  return value
-    .toLowerCase()
-    .replace(/\bsr\b\.?/g, 'senior')
-    .replace(/\bjr\b\.?/g, 'junior')
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9+#]+/g, ' ')
-    .trim();
-}
-
-/**
- * Postings grouped into distinct roles: one entry per role, with every
- * location it's advertised in and how many postings it has.
- * @param {{ title: string, location?: string, url?: string | null }[]} jobs
- */
-function distinctRoles(jobs) {
-  const byRole = new Map();
-  for (const job of jobs || []) {
-    const key = roleKey(job.title, job.location);
-    if (!byRole.has(key)) byRole.set(key, { key, title: String(job.title || '').trim(), postings: 0, locations: [], urls: [] });
-    const role = byRole.get(key);
-    role.postings++;
-    if (job.location && !role.locations.includes(job.location)) role.locations.push(job.location);
-    if (job.url) role.urls.push(job.url);
-  }
-  return [...byRole.values()];
-}
-
 /**
  * Open IT roles on the company's board, with the titles and the careers page
  * so the count can be checked.
  * @param {string} url A Greenhouse / Lever / Ashby job link.
- * @returns {Promise<{ itRoles: number, salesforceRoles: number, sapRoles: number, totalRoles: number, roles: { title: string, location: string | null, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
+ * @returns {Promise<{ itRoles: number, itPostings: number, itLocations: number, countRule: string, salesforceRoles: number, sapRoles: number, totalRoles: number, roles: { title: string, location: string | null, postings: number, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
  *   null when it isn't a job board link or the board can't be read.
  */
 async function openItRoles(url) {
@@ -268,10 +213,21 @@ async function openItRoles(url) {
   // The posting itself, when it's on the board: does it refuse outside staffing firms?
   const id = postingId(url);
   const posting = id ? jobs.find((job) => postingId(job.url) === id) : null;
+  // Counted once per distinct title (lib/distinctRoles.js): the same role
+  // advertised in five cities is one role (user, 2026-12-08). Postings and
+  // locations are kept alongside.
+  const distinct = distinctRoles(it);
+  const firstJob = new Map(it.map((job) => [roleKey(job.title, job.location), job]).reverse());
+  const distinctNetsuite = distinctRoles(netsuite);
+  const salesforceJobs = itAll.filter((job) => !it.includes(job) && !sap.includes(job));
+  const itLocations = new Set(it.map((job) => String(job.location || '').trim().toLowerCase()).filter(Boolean));
   return {
-    itRoles: it.length,
-    salesforceRoles: itAll.length - it.length - sap.length,
-    sapRoles: sap.length,
+    itRoles: distinct.length,
+    itPostings: it.length,
+    itLocations: itLocations.size,
+    countRule: 'distinct-title',
+    salesforceRoles: distinctRoles(salesforceJobs).length,
+    sapRoles: distinctRoles(sap).length,
     salesforceRule: 'title',
     sapRule: 'title',
     // Security, office network, hardware test and power engineers left out, then
@@ -279,10 +235,20 @@ async function openItRoles(url) {
     // Engineers (judged on the job text), then controls software, robotics,
     // security leadership, CRM marketing and Salesforce product roles, firmware QA (2026-12-08).
     engineeringRule: 'agency',
-    netsuiteRoles: netsuite.length,
-    netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
+    netsuiteRoles: distinctNetsuite.length,
+    netsuitePostings: netsuite.length,
+    netsuiteTitles: distinctNetsuite.slice(0, MAX_ROLES_KEPT).map((role) => role.title),
     totalRoles: jobs.length,
-    roles: it.slice(0, MAX_ROLES_KEPT).map((job) => ({ title: job.title.trim(), location: job.location || null, url: job.url || null, stack: stackOf(job) })),
+    roles: distinct.slice(0, MAX_ROLES_KEPT).map((role) => {
+      const job = firstJob.get(role.key);
+      return {
+        title: role.title,
+        location: role.locations.join('; ') || null,
+        postings: role.postings,
+        url: role.urls[0] || null,
+        stack: stackOf(job),
+      };
+    }),
     boardUrl: boardUrl(board.kind, board.slug),
     board: board.kind,
     // The posting's own refusal of outside staffing / recruiting firms (lib/agencyNotice.js), or null.
