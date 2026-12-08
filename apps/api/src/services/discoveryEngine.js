@@ -15,7 +15,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
-import { publicSectorReason, isEducationRfp, inUsa } from '../lib/publicSector';
+import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
@@ -2204,7 +2204,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // is decided once the lead's region is known (publicBody, below).
       const nameRegion = fromTender ? 'Europe' : classifyGeography({ text: `${result.title || ''} ${result.content || ''}` }).region;
       const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '', publisher: result.publisher || null, location: texasLocation, region: nameRegion, url: result.url });
-      if (publicByName && (nameRegion !== 'Unknown' || publicByName === 'church / non-profit')) {
+      if (publicByName && (nameRegion !== 'Unknown' || nonProfitReason(publicByName))) {
         console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector outside the USA)`);
         continue;
       }
@@ -2327,7 +2327,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const bodyRegion = fromTender ? 'Europe' : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` }).region;
         const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation, title: result.title || '', tender: fromTender, lob, region: bodyRegion, url: result.url });
         publicBody = publicBody || publicByProfile;
-        if (publicByProfile && (bodyRegion !== 'Unknown' || publicByProfile === 'church / non-profit')) {
+        if (publicByProfile && (bodyRegion !== 'Unknown' || nonProfitReason(publicByProfile))) {
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByProfile}: public sector outside the USA)`);
           return;
         }
@@ -2355,7 +2355,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // The AI's answer can name a public body ("Other industry: government").
         const publicByAi = publicSectorReason({ name: companyName, aiIndustry: companyInfo?.aiIndustry, location: texasLocation, title: result.title || '', tender: fromTender, lob, region: bodyRegion, url: result.url });
         publicBody = publicBody || publicByAi;
-        if (publicByAi && (bodyRegion !== 'Unknown' || publicByAi === 'church / non-profit')) {
+        if (publicByAi && (bodyRegion !== 'Unknown' || nonProfitReason(publicByAi))) {
           console.log(`   ⏭️  Skipped: ${companyName} (${publicByAi}: public sector outside the USA)`);
           return;
         }

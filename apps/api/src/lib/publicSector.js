@@ -35,6 +35,27 @@ const GOVERNMENT_SITE = /(\.(gov|gouv|gob|govt|gv|gc|edu|ac)(\.[a-z]{2})?|(^|\.)
 // News sites about government buying: their stories are about public buyers.
 const GOVERNMENT_PUBLISHER =
   /\b(govtech|government technology|statescoop|fedscoop|route fifty|nextgov|gcn|meritalk|federal news network|govconwire|executivegov|washington technology|fcw|american city (and|&) county|governing)\b/i;
+// A company, not a public body: the old keyword classifier (removed 2026-12-01)
+// tagged government contractors "Public Sector" (Noctua Technology, Freedom
+// Technology Solutions Group, 2026-12-08). A company name or a business LinkedIn
+// industry outweighs that tag; an official tender's buyer keeps it.
+const COMPANY_NAME = /\b(inc|llc|l\.l\.c|ltd|limited|corp|corporation|plc|gmbh|technology|technologies|solutions|consulting|consultants|group|software|labs|partners|holdings)\b/i;
+const BUSINESS_INDUSTRY = /\b(information technology|it services|software|computer|staffing|recruiting|consulting|defen[cs]e and space)\b/i;
+function publicSectorIndustry({ name = '', industry = null, linkedinIndustry = null, tender = false } = {}) {
+  if (industry !== 'Public Sector') return false;
+  return tender || !(COMPANY_NAME.test(name) || BUSINESS_INDUSTRY.test(String(linkedinIndustry || '')));
+}
+// A public college or school by name ("University of Texas", "Ohio State
+// University", "Texas A&M", "Austin Community College", "SUNY Albany", a school
+// district). "Higher education" or a .edu address alone doesn't make a body
+// public: private universities and education non-profits (ITHAKA, 2026-12-08)
+// are non-profits. They stay out, except for an education ERP RFP.
+const PUBLIC_EDUCATION = new RegExp(
+  `\\b(public (universit(y|ies)|schools?)|state universit(y|ies)|state colleges?|community colleges?|technical colleges?|suny|cuny|school districts?|unit school|unified school|independent school district|isd|board of education|university of (${US_STATES.join('|')})|(${US_STATES.join('|')}) (state |a&m |tech )?universit(y|ies)|(${US_STATES.join('|')}) (a&m|tech))\\b`,
+  'i'
+);
+const PRIVATE_COLLEGE = 'private college / university (non-profit)';
+
 const hostOf = (url) => String(url || '').replace(/^[a-z]+:\/\//i, '').split(/[/?#:]/)[0].toLowerCase();
 
 // Churches, religious bodies and non-profits (2026 MQL sheet: Parklands
@@ -87,27 +108,42 @@ function inUsa({ region = null, location = '', name = '', title = '', website = 
 
 function publicSectorReason(lead = {}) {
   const reason = publicSectorKind(lead);
-  // Churches and non-profits stay out everywhere.
+  // Churches and non-profits stay out everywhere; non-profit colleges unless it's an education ERP RFP.
   if (!reason || reason === 'church / non-profit') return reason;
+  if (reason === PRIVATE_COLLEGE) return isEducationRfp(lead) ? null : reason;
   if (isEducationRfp(lead) || inUsa(lead)) return null;
   return reason;
+}
+
+/** A reason that keeps a lead out wherever it is: a church / non-profit or a non-profit college. */
+function nonProfitReason(reason) {
+  return reason === 'church / non-profit' || reason === PRIVATE_COLLEGE;
 }
 
 /** A public body in the USA (a buyer since 2026-12-08), e.g. for the ICP size check. */
 function isUsPublicBody(lead = {}) {
   const kind = publicSectorKind(lead);
-  return !!kind && kind !== 'church / non-profit' && inUsa(lead);
+  return !!kind && kind !== 'church / non-profit' && kind !== PRIVATE_COLLEGE && inUsa(lead);
 }
 
 function publicSectorKind({ name = '', industry = null, linkedinIndustry = null, aiIndustry = null, website = null, publisher = null, tender = false, leadType, title = '' } = {}) {
   if (leadType === 'inbound_form') return null;
   if (tender) return 'official public tender';
-  if (industry === 'Public Sector') return 'public sector';
+  if (publicSectorIndustry({ name, industry, linkedinIndustry, tender })) return 'public sector';
+  // A university or college not named as a public one ("Harvard University") is a non-profit college.
+  if (/\b(universit(y|ies)|colleges?)\b/i.test(name) && !PUBLIC_EDUCATION.test(name) && !LARGE_PUBLIC_BODY.test(name)) return PRIVATE_COLLEGE;
+  if (PUBLIC_EDUCATION.test(name)) return 'public college / school';
   if (LARGE_PUBLIC_BODY.test(name) || PUBLIC_NAME.test(name) || PUBLIC_EXTRA.test(name)) return 'public body';
   if (STATE_GOVERNMENT.test(String(name).trim())) return 'state government';
+  if (/\.edu$/.test(hostOf(website)) && !PUBLIC_EDUCATION.test(name)) return PRIVATE_COLLEGE;
   if (GOVERNMENT_SITE.test(hostOf(website))) return `public body (${hostOf(website)})`;
   if (GOVERNMENT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'government';
-  if (/\b(government|public (sector|administration)|municipal|higher education|public university)\b/i.test(String(aiIndustry || '').replace(/^[^:]*:/, ''))) return 'government';
+  const aiKind = String(aiIndustry || '').replace(/^[^:]*:/, '');
+  if (/\b(government|public (sector|administration)|municipal|public university)\b/i.test(aiKind)) return 'government';
+  // Higher education is public only for a public university; otherwise a non-profit college.
+  if (/\bhigher education\b/i.test(`${aiKind} ${linkedinIndustry || ''}`) && !COMPANY_NAME.test(name)) {
+    return PUBLIC_EDUCATION.test(name) ? 'public university' : PRIVATE_COLLEGE;
+  }
   if (leadType !== 'linkedin_post' && publisher && GOVERNMENT_PUBLISHER.test(publisher)) return `government news (${publisher})`;
   if (NON_PROFIT_NAME.test(name) || NON_PROFIT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'church / non-profit';
   if (leadType !== 'linkedin_post' && PROCUREMENT.test(title) && GOVERNMENT_TEXT.test(title)) return 'government tender';
@@ -150,4 +186,4 @@ function leadIsEducationRfp(lead) {
   return isEducationRfp(leadFields(lead));
 }
 
-module.exports = { publicSectorReason, leadPublicSectorReason, inUsa, leadInUsa, isUsPublicBody, leadFields, isEducationRfp, leadIsEducationRfp, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };
+module.exports = { publicSectorIndustry, nonProfitReason, publicSectorReason, leadPublicSectorReason, inUsa, leadInUsa, isUsPublicBody, leadFields, isEducationRfp, leadIsEducationRfp, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };

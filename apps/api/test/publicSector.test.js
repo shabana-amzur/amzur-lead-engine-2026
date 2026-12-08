@@ -76,7 +76,7 @@ test('education ERP RFPs are leads anywhere in the target regions; other educati
   assert.notEqual(publicSectorReason({ name: 'University College Dublin', title: 'Cloud hosting services', tender: true }), null);
   assert.equal(isEducationRfp({ name: 'Springfield Public Schools', title: 'RFP for Student Information System' }), false);
   // Not RFPs: a university hiring, a city's RFP.
-  assert.equal(publicSectorReason({ name: 'State University', title: 'Senior Software Engineer' }), 'public body');
+  assert.equal(publicSectorReason({ name: 'State University', title: 'Senior Software Engineer' }), 'public college / school');
   assert.notEqual(publicSectorReason({ name: 'City of Eastvale', title: 'ERP System Procurement (Request for Proposal)' }), null);
 });
 
@@ -95,4 +95,32 @@ test('US public bodies are kept wherever in the USA; abroad and unplaced ones ar
   // Churches and non-profits stay out, in the USA too.
   assert.ok(publicSectorReason({ name: 'First Baptist Church Houston', location: 'Houston, TX' }));
   assert.equal(isUsPublicBody({ name: 'First Baptist Church Houston', location: 'Houston, TX' }), false);
+});
+
+test('a government contractor tagged "Public Sector" is a company, not a public body (Noctua, Freedom, 2026-12-08)', () => {
+  const { isUsPublicBody } = require('../src/lib/publicSector');
+  assert.equal(isUsPublicBody({ name: 'Noctua Technology', industry: 'Public Sector', region: 'USA' }), false);
+  assert.equal(isUsPublicBody({ name: 'Freedom Technology Solutions Group', industry: 'Public Sector', linkedinIndustry: 'Information Technology & Services', region: 'USA' }), false);
+  assert.equal(isUsPublicBody({ name: 'Acme Corp', industry: 'Public Sector', region: 'USA' }), false);
+  // Without a company name or business industry the tag still counts, and an official tender's buyer keeps it.
+  assert.equal(isUsPublicBody({ name: 'Municipal Managed IT Services', industry: 'Public Sector', url: 'https://www.spearfish.gov/rfp' }), true);
+  assert.ok(publicSectorReason({ name: 'Office of Public Works (OPW)', industry: 'Public Sector', tender: true, region: 'Europe' }));
+});
+
+test('only public universities and school districts are public bodies; other colleges are non-profits (ITHAKA, 2026-12-08)', () => {
+  const { isUsPublicBody, nonProfitReason } = require('../src/lib/publicSector');
+  const ithaka = { name: 'ITHAKA', aiIndustry: 'Other industry: Higher Education', linkedinIndustry: 'Higher Education', website: 'https://www.ithaka.org', region: 'USA' };
+  assert.ok(nonProfitReason(publicSectorReason(ithaka)));
+  assert.equal(isUsPublicBody(ithaka), false);
+  for (const name of ['Harvard University', 'Stanford University', 'Boston College']) {
+    assert.ok(nonProfitReason(publicSectorReason({ name, region: 'USA' })), name);
+  }
+  assert.ok(nonProfitReason(publicSectorReason({ name: 'Acme Institute', website: 'https://acme.edu', region: 'USA' })));
+  for (const name of ['Ohio State University', 'University of Texas at Dallas', 'Texas A&M University', 'Austin Community College', 'SUNY Albany', 'Dallas ISD']) {
+    assert.equal(publicSectorReason({ name, region: 'USA' }), null, name);
+    assert.equal(isUsPublicBody({ name, region: 'USA' }), true, name);
+  }
+  // A private university's ERP RFP is still a lead (education ERP RFPs, 2026-12-07); its other RFPs are not.
+  assert.equal(publicSectorReason({ name: 'Harvard University', region: 'USA', rfp: true, title: 'ERP Software - Request for Proposals' }), null);
+  assert.ok(publicSectorReason({ name: 'Harvard University', region: 'USA', rfp: true, title: 'Campus Wi-Fi - Request for Proposals' }));
 });

@@ -214,7 +214,12 @@ function checkIcp(lead) {
   const employees = lead.employees ?? profile.employees ?? null;
   const sourceText = `${signals.sourceTitle || ''} ${signals.searchContext || ''} ${signals.requirement?.summary || ''}`;
   const profileText = `${profile.description || ''} ${profile.linkedinIndustry || ''}`;
-  const publicSector = lead.industry === 'Public Sector' || PUBLIC_BODY.test(name) || LARGE_PUBLIC_BODY.test(name);
+  // Required here, not at the top: lib/publicSector.js requires this file.
+  const { isUsPublicBody, publicSectorIndustry } = require('./publicSector');
+  const publicSector =
+    publicSectorIndustry({ name, industry: lead.industry, linkedinIndustry: profile.linkedinIndustry, tender: !!signals.tender }) ||
+    PUBLIC_BODY.test(name) ||
+    LARGE_PUBLIC_BODY.test(name);
 
   // ---- size ----
   // The lead's service decides the band (NetSuite ERP: $10M–$100M, 50–1,000
@@ -225,9 +230,7 @@ function checkIcp(lead) {
   let size;
   const tooLarge = largeEnterpriseReason(name);
   // US public bodies are buyers whatever their size (user, 2026-12-08); Texas ones
-  // can also buy directly through Amzur's Texas DIR contracts. Required here, not
-  // at the top: lib/publicSector.js requires this file.
-  const { isUsPublicBody } = require('./publicSector');
+  // can also buy directly through Amzur's Texas DIR contracts.
   const bodyFields = {
     name,
     industry: lead.industry,
