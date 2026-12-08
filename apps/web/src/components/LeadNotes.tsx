@@ -9,8 +9,10 @@ import { leadsAPI } from '@/lib/api';
 
 const MAX = 2000;
 
+// Team notes only: written by a signed-in person (their email). Log entries
+// made by scripts ("Marketing team (changed on request in Claude)") are not notes.
 export function leadNotes(lead: any): any[] {
-  return (lead?.signals?.activity || []).filter((item: any) => item?.type === 'note').reverse();
+  return (lead?.signals?.activity || []).filter((item: any) => item?.type === 'note' && /@/.test(item.by || '')).reverse();
 }
 
 const author = (note: any) => note.name || note.by || 'Someone';
@@ -86,18 +88,63 @@ export default function LeadNotes({ lead, onChange }: { lead: any; onChange?: ()
   );
 }
 
-// Dashboard rows: the latest note only, with how many there are.
-export function LatestNote({ lead }: { lead: any }) {
+// Dashboard rows (Verified list): an empty box to write and save a note, with
+// the latest note under it. Clicking in it never opens the lead.
+export function QuickNote({ lead, onChange }: { lead: any; onChange?: () => void }) {
   const notes = leadNotes(lead);
-  if (!notes.length) return null;
   const latest = notes[0];
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const save = async () => {
+    const text = note.trim();
+    if (!text || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await leadsAPI.updateWorkflow(lead.id, { note: text });
+      setNote('');
+      onChange?.();
+    } catch (err: any) {
+      setError(err?.message || 'Could not save the note');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <div className="mt-1.5 max-w-[16rem] text-[11px] text-gray-600" title={latest.detail}>
-      <span className="line-clamp-2 whitespace-pre-wrap break-words">📝 {latest.detail}</span>
-      <span className="text-gray-400">
-        {author(latest)} · {new Date(latest.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-        {notes.length > 1 ? ` · ${notes.length} notes` : ''}
-      </span>
+    <div className="w-56" onClick={(event) => event.stopPropagation()}>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value.slice(0, MAX))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save();
+        }}
+        rows={2}
+        placeholder="Write the lead's status…"
+        className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+      />
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={save}
+          disabled={!note.trim() || saving}
+          className="rounded bg-blue-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+        {notes.length > 1 && <span className="text-[11px] text-gray-400">{notes.length} notes</span>}
+      </div>
+      {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
+      {latest && (
+        <div className="mt-1.5 border-t border-gray-100 pt-1.5 text-[11px] text-gray-700" title={latest.detail}>
+          <span className="line-clamp-3 whitespace-pre-wrap break-words">{latest.detail}</span>
+          <span className="text-gray-400">
+            {author(latest)} · {new Date(latest.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
