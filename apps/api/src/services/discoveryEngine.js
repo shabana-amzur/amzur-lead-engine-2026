@@ -2245,12 +2245,13 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       }
       console.log(`   ➡️  ${companyName} (${lob}, ${industry}): ${intentSignal}`);
 
+      // The company's own careers site ("careers.acme.com" -> acme.com) is evidence
+      // of its website; the company name is not: "Clean Power Alliance of Southern
+      // Califor" -> cleanpowerallianceofsoutherncalifor.com (2026-12-08), so no
+      // website is saved until a profile lookup or Apollo confirms one.
       const careerDomain =
         domain.startsWith('careers.') || domain.startsWith('jobs.') ? domain.replace(/^(careers|jobs)\./, '') : null;
-      const companyWebsite =
-        careerDomain && !isJobBoard(domain)
-          ? `https://${careerDomain}`
-          : `https://${companyName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+      const companyWebsite = careerDomain && !isJobBoard(domain) ? `https://${careerDomain}` : null;
 
       // Look up when the source was published and save the lead. Runs in
       // parallel with the rest of the scan; awaited after the loop.

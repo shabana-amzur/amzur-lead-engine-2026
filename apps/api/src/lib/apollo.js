@@ -417,4 +417,6 @@ module.exports = {
   addContactToSequence,
   ApolloError,
   icpRank,
+  resolveDomain,
+  domainsStatedIn,
 };
