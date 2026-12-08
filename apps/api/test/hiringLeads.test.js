@@ -144,3 +144,14 @@ test('manufacturing review: controls software, robotics, security leadership and
   assert.equal(salesforceRole('Team Lead, Service Cloud'), true);
   assert.equal(salesforceRole('Senior Data Scientist — Data Cloud Acceleration'), false);
 });
+
+test('healthcare review: a generic title needs real IT work in the text, not office tools (2026-12-08)', () => {
+  const legend = 'Lead project management for early development pipeline products (pre-IND, IND, Phase 1 and 2). Proficiency in MS Excel, Onepager Pro (or equivalent Gantt chart software), OneNote, and Smartsheet.';
+  const bioagilytix = 'Study administration and sample reconciliation in a GxP environment. Familiarity with NetSuite preferred. Proficient in project management software (smartsheet preferred).';
+  assert.equal(isItRole('Project Manager Contractor', legend), false);
+  assert.equal(isItRole('Project Manager I (Contract 6-12 months)', bioagilytix), false);
+  assert.equal(isItRole('Project Manager', 'Lead the cloud migration of our SaaS application to AWS, running agile sprints in Jira.'), true);
+  assert.equal(isItRole('Project Manager', 'Own the ERP implementation and data warehouse rollout.'), true);
+  assert.equal(isItRole('GovRAMP Project Manager (Contractor)', ''), true);
+  assert.equal(isItRole('Senior Firmware QA Engineer', ''), false);
+});

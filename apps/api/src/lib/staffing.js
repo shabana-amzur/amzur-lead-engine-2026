@@ -24,6 +24,9 @@ function isContractRole(title) {
 // Forward Deployed Engineers in software").
 const IT_TITLE =
   /\b(forward[- ]deployed|software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master|site reliability|sdet|mlops|(qa|quality assurance|test) automation|analytics engineer|full[- ]?stack|\.net|netsuite|suitescript|salesforce|servicenow|sap|dynamics 365)\b/i;
+// Office tools a job uses, not IT work it does.
+const TOOL_USE =
+  /\b((project management|gantt chart|scheduling|office|presentation|spreadsheet|accounting|crm|erp|ehr|emr|lims|ticketing)\s+(software|systems?|tools?|platforms?)|(familiarity|experience|proficiency|proficient|comfortable|knowledge) (with|in|of) [\w ,/&-]{0,60}?(netsuite|salesforce|sap|erp|crm|ehr|jira|smartsheet|software))\b/gi;
 const IT_CONTEXT =
   /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 
@@ -58,7 +61,7 @@ const CAD_CAM_TITLE =
 // automation stays IT), and security leadership (CISO, information /
 // application security, detection & response) is cybersecurity.
 const NOT_IT_ENGINEERING_TITLE =
-  /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage|control systems? (engineer|architect|lead)|plant control|controls? and integration|i&c|ic&e|instrumentation|scada|plc|embedded (engineer|systems engineer|software engineer|developer)|firmware( design)? (engineer|developer)|fpga|controls? software engineer|robotics(?! process)|ciso|information security|application security|detection (&|and) response)\b/i;
+  /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage|control systems? (engineer|architect|lead)|plant control|controls? and integration|i&c|ic&e|instrumentation|scada|plc|embedded (engineer|systems engineer|software engineer|developer)|firmware( design| qa| test)? (engineer|developer)|fpga|controls? software engineer|robotics(?! process)|ciso|information security|application security|detection (&|and) response)\b/i;
 const NOT_IT_TITLE =
   /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|user research|field cto|crm\s*(&|and|\+)?\s*lifecycle|crm (category|campaign|marketing)|lifecycle (marketing|manager)|(manager|director|head),? (of )?crm|electrical|mechanical|hardware|manufacturing(?! (systems|software|execution|it|data))|technician|controls engineer|field engineer)\b/i;
 
@@ -86,7 +89,14 @@ function isItRole(title, jobText = '') {
   if (NOT_STAFFABLE.test(String(title || ''))) return false;
   if (NOT_IT_TITLE.test(String(title || '')) || CAD_CAM_TITLE.test(String(title || '')) || NOT_IT_ENGINEERING_TITLE.test(String(title || ''))) return false;
   if (IT_TITLE.test(String(title || ''))) return true;
-  return IT_CONTEXT.test(`${title || ''} ${jobText || ''}`);
+  if (IT_CONTEXT.test(String(title || ''))) return true;
+  // A generic title ("Project Manager") is IT only when the job text shows it in
+  // two or more ways. Using office tools doesn't count: Legend Biotech's clinical
+  // project manager ("Gantt chart software") and BioAgilytix's lab project
+  // manager ("project management software", "familiarity with NetSuite") were
+  // counted as IT roles (2026-12-08).
+  const text = String(jobText || '').replace(TOOL_USE, ' ');
+  return new Set((text.match(new RegExp(IT_CONTEXT.source, 'gi')) || []).map((word) => word.toLowerCase())).size >= 2;
 }
 
 // IT services, consulting and staffing firms hire contractors for their own
