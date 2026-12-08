@@ -696,7 +696,7 @@ export default function DashboardPage() {
           value={value}
           onChange={(e) => e.target.value !== '__several' && setFilter(key, e.target.value)}
           title={`Show only leads in one ${label.toLowerCase()}`}
-          style={{ width }}
+          style={{ width, maxWidth: '100%' }}
           className={`-ml-1 cursor-pointer truncate rounded-md border py-0.5 pl-1 pr-6 text-xs font-medium uppercase ${
             value === 'all' ? 'border-transparent bg-transparent text-gray-500 hover:border-gray-200' : 'border-[#2f0a4d] bg-purple-50 text-[#2f0a4d]'
           }`}
@@ -1380,11 +1380,27 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className="w-full min-w-[1180px] table-fixed">
+                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : 'min-w-[1180px]'}`}>
+                  {verifiedView ? (
+                    // Verified list: one width per column, in column order (it has Follow-up stage,
+                    // Lead status and Notes, and no Delivery). Company takes the free width.
+                    <colgroup>
+                      <col style={{ width: '64px' }} />
+                      <col />
+                      <col style={{ width: '176px' }} />
+                      <col style={{ width: '116px' }} />
+                      <col style={{ width: '224px' }} />
+                      <col style={{ width: '128px' }} />
+                      <col style={{ width: '152px' }} />
+                      <col style={{ width: '176px' }} />
+                      <col style={{ width: '96px' }} />
+                      <col style={{ width: '120px' }} />
+                      <col style={{ width: '92px' }} />
+                    </colgroup>
+                  ) : (
                   <colgroup>
                     <col style={{ width: '80px' }} />
                     <col />
-                    {verifiedView && <col style={{ width: '200px' }} />}
                     <col style={{ width: '136px' }} />
                     <col style={{ width: '136px' }} />
                     <col style={{ width: '128px' }} />
@@ -1393,6 +1409,7 @@ export default function DashboardPage() {
                     <col style={{ width: '120px' }} />
                     <col style={{ width: '92px' }} />
                   </colgroup>
+                  )}
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50">
                       <th className="pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Verified by marketing">
@@ -1499,7 +1516,7 @@ export default function DashboardPage() {
                         )}
                         {verifiedView && (
                           <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                            <QuickNote lead={lead} onChange={() => refreshLeads()} />
+                            <QuickNote lead={lead} onChange={() => refreshLeads()} className="w-full" />
                           </td>
                         )}
                         <td className="px-3 py-3 align-middle">

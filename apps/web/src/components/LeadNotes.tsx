@@ -90,7 +90,7 @@ export default function LeadNotes({ lead, onChange }: { lead: any; onChange?: ()
 
 // Dashboard rows (Verified list): an empty box to write and save a note, with
 // the latest note under it. Clicking in it never opens the lead.
-export function QuickNote({ lead, onChange }: { lead: any; onChange?: () => void }) {
+export function QuickNote({ lead, onChange, className = 'w-56' }: { lead: any; onChange?: () => void; className?: string }) {
   const notes = leadNotes(lead);
   const latest = notes[0];
   const [note, setNote] = useState('');
@@ -114,7 +114,7 @@ export function QuickNote({ lead, onChange }: { lead: any; onChange?: () => void
   };
 
   return (
-    <div className="w-56" onClick={(event) => event.stopPropagation()}>
+    <div className={className} onClick={(event) => event.stopPropagation()}>
       <textarea
         value={note}
         onChange={(e) => setNote(e.target.value.slice(0, MAX))}
