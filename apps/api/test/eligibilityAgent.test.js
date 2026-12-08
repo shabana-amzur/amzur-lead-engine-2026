@@ -129,7 +129,7 @@ test('non-profits and public bodies outside the USA are never buyers (Wikimedia,
   assert.equal((await run({ ...lead, companyName: 'Port Authority' }, 'public_sector')).verdict, 'eligible');
   assert.equal((await run({ ...lead, companyName: 'Clean Power Alliance', signals: { postedAt: recent } }, 'public_sector')).verdict, 'not_eligible');
   const cpa = { companyName: 'Clean Power Alliance', lob: 'Extended', signals: { postedAt: recent, tavilyUrl: 'https://example.com/cpa' } };
-  const readCpa = async () => ({ url: 'https://example.com/cpa', text: 'Clean Power Alliance, Los Angeles, CA, US. Request for proposals: billing system.' });
+  const readCpa = async () => ({ url: 'https://example.com/cpa', text: 'Buyer Clean Power Alliance of Southern Califor SpecialDistrict · CA, US. Request for proposals: software development.' });
   assert.equal((await checkEligibility(cpa, { now: NOW, readPage: readCpa, ask: async () => answer('public_sector') })).verdict, 'eligible');
   assert.equal((await run({ ...lead, companyName: 'Dublin City Council', signals: { ...lead.signals, geography: 'Europe' } }, 'public_sector')).verdict, 'not_eligible');
   assert.equal((await run({ ...lead, companyName: 'Travis County', signals: { ...lead.signals, location: 'Austin, TX' } }, 'public_sector')).verdict, 'eligible');

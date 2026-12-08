@@ -30,6 +30,10 @@
 const axios = require('axios');
 const { LOB_SERVICES } = require('../config/lobServices');
 const { leadPublicSectorReason, leadIsEducationRfp, leadInUsa } = require('./publicSector');
+const { US_STATE_CODES } = require('./geography');
+// The source places the buyer in the USA: "United States", "USA", or a state code
+// before "US" ("SpecialDistrict · CA, US" on Starbridge, "Austin, TX, US").
+const USA_IN_SOURCE = new RegExp(`\\b(United States|USA)\\b|\\b(${US_STATE_CODES}),\\s*US\\b`);
 const { leadDefenseReason } = require('./defense');
 const { techCompanyReason } = require('./techCompany');
 const { leadProviderJobReason } = require('./providerHiring');
@@ -340,7 +344,7 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
   // school, district, college or university's ERP RFP (user, 2026-12-07). US public
   // bodies are buyers (user, 2026-12-08; only Texas ones before): placed in the USA by
   // the lead, or by the source ("SpecialDistrict · CA, US", "Washington, DC, United States").
-  const usa = leadInUsa(lead) || /\b(United States|USA)\b|,\s*[A-Z]{2},?\s*US\b/.test(source ? source.text : '');
+  const usa = leadInUsa(lead) || USA_IN_SOURCE.test(source ? source.text : '');
   if ((buyerKind === 'non_profit' || (buyerKind === 'public_sector' && !usa && !leadIsEducationRfp(lead))) && checks.buyer.status !== 'fail') {
     checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'non_profit' ? 'A non-profit' : 'A public body outside the USA'} is not an Amzur buyer.`.trim() };
   }
