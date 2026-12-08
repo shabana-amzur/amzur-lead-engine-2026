@@ -672,15 +672,17 @@ export default function DashboardPage() {
       .toLowerCase();
     return searchTerms.every((term) => text.includes(term));
   };
+  // The Verified list has no Delivery column, so a Delivery filter picked on another list doesn't apply.
+  const activeFilters: Filters = verifiedView ? { ...filters, delivery: 'all' } : filters;
   const filteredLeads = [...leads, ...(showingEnquiries ? internalTests : [])].filter(
-    (lead: any) => matchesFilters(lead, filters) && matchesSearch(lead)
+    (lead: any) => matchesFilters(lead, activeFilters) && matchesSearch(lead)
   );
   const industryCount = (industry: string) => leads.filter((l: any) => (l.industry || 'Other') === industry).length;
 
   // Option counts respect the other active filters, e.g. Industry counts
   // within the selected Source and Service.
   const countWith = (key: keyof Filters, value: string) =>
-    leads.filter((lead: any) => matchesFilters(lead, { ...filters, [key]: value })).length;
+    leads.filter((lead: any) => matchesFilters(lead, { ...activeFilters, [key]: value })).length;
 
   // Column-heading filters (Industry, LOB, Source): the same filters as the
   // filter bar above, one value at a time; options show how many leads each has.
@@ -1407,7 +1409,8 @@ export default function DashboardPage() {
                       )}
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
                       {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
-                      {headerFilter('delivery', 'Delivery', DELIVERY_OPTIONS, '108px')}
+                      {/* No Delivery column on the Verified list (user, 2026-12-08). */}
+                      {!verifiedView && headerFilter('delivery', 'Delivery', DELIVERY_OPTIONS, '108px')}
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Intent Signal</th>
                       {headerFilter('score', 'Score', SCORE_OPTIONS, '96px')}
                       {headerFilter('source', 'Source', SOURCE_TYPES.map((type) => ({ value: type, label: type })), '104px')}
@@ -1510,6 +1513,7 @@ export default function DashboardPage() {
                             </div>
                           )}
                         </td>
+                        {!verifiedView && (
                         <td className="px-3 py-3 align-middle">
                           {/* Onshore / Nearshore / Offshore for IT Staffing and dedicated-team leads (lib/workLocation.ts). */}
                           {(() => {
@@ -1527,6 +1531,7 @@ export default function DashboardPage() {
                             );
                           })()}
                         </td>
+                        )}
                         <td className="px-3 py-3 align-middle">
                           <span className="inline-flex max-w-full items-start gap-1.5 text-xs text-gray-700 bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200" title={lead.intentSignal || undefined}>
                             <SidebarIcon name="energy" className="w-3.5 h-3.5 mt-px shrink-0 text-amber-500" />
