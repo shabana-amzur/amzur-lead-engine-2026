@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID, loadGoogleSignIn, onSignInError, signOut, useMarketingUser } from '@/lib/marketingUser';
 
 // align 'center': for the sign-in screen (components/AuthGate.tsx).
-export default function GoogleSignIn({ size = 'medium', align = 'end' }: { size?: 'small' | 'medium' | 'large'; align?: 'end' | 'center' }) {
+// width: the button's width in px (Google allows 200-400), for the sign-in screen.
+export default function GoogleSignIn({ size = 'medium', align = 'end', width }: { size?: 'small' | 'medium' | 'large'; align?: 'end' | 'center'; width?: number }) {
   const user = useMarketingUser();
   const buttonRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
@@ -20,13 +21,13 @@ export default function GoogleSignIn({ size = 'medium', align = 'end' }: { size?
       .then((google) => {
         if (cancelled || !buttonRef.current) return;
         buttonRef.current.innerHTML = '';
-        google.accounts.id.renderButton(buttonRef.current, { theme: 'outline', size, text: 'signin_with', shape: 'pill' });
+        google.accounts.id.renderButton(buttonRef.current, { theme: 'outline', size, text: 'signin_with', shape: 'pill', ...(width ? { width, logo_alignment: 'center' } : {}) });
       })
       .catch((e) => setError(e.message));
     return () => {
       cancelled = true;
     };
-  }, [user, size]);
+  }, [user, size, width]);
 
   if (!GOOGLE_CLIENT_ID) {
     return <span className="text-xs text-gray-400" title="Set NEXT_PUBLIC_GOOGLE_CLIENT_ID">Google sign-in not set up</span>;
