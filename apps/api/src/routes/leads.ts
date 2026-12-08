@@ -18,6 +18,8 @@ const { assessEnquiry } = require('../lib/inbound');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const apollo = require('../lib/apollo');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { checkIndiaPresence } = require('../lib/indiaPresence');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { scoreLead } = require('../lib/leadScore');
 
 // ICP check + explainable score, attached to every lead the API returns.
@@ -729,6 +731,45 @@ router.post('/:id/company/enrich', async (req: AuthRequest, res: Response) => {
     if (company.revenue) data.revenue = company.revenue;
     if (company.employees) data.employees = company.employees;
     const updated = await prisma.lead.update({ where: { id: lead.id }, data });
+    res.json({ lead: withChecks(updated) });
+  } catch (error) {
+    apolloFailure(res, error);
+  }
+});
+
+// Free, on request ("Check India presence" on the lead page, 2026-12-08):
+// whether the company has its own engineers in India, from Apollo People Search
+// (no credits) and its job board. Confirms the website first when it can (free).
+router.post('/:id/india-presence', async (req: AuthRequest, res: Response) => {
+  try {
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead) return res.status(404).json({ error: 'Lead not found' });
+    let { signals } = apolloSignals(lead);
+    if (signals.leadType === 'linkedin_post' || signals.leadType === 'inbound_form') {
+      return res.status(400).json({ error: 'India presence is checked for company leads, not LinkedIn posts or website enquiries.' });
+    }
+    if (!apollo.isConfigured()) return res.status(503).json({ error: 'Apollo is not configured on the API.' });
+    let data: any = {};
+    let website = verifiedWebsite(signals);
+    if (!website) {
+      const statedText = [signals.company?.description, signals.requirement?.summary, signals.searchContext].filter(Boolean).join(' ');
+      const domain = await apollo.resolveDomain(lead.companyName, apollo.domainsStatedIn(statedText)).catch(() => null);
+      if (domain) {
+        const verified = withVerifiedDomain(lead, signals, domain, 'Confirmed through Apollo');
+        signals = verified.signals;
+        data = verified.data;
+        website = verifiedWebsite(signals);
+      }
+    }
+    const domain = website ? String(website).replace(/^https?:\/\/(www\.)?/, '').replace(/[/?#].*$/, '').toLowerCase() : null;
+    const indiaPresence = await checkIndiaPresence({ domain, sourceUrl: signals.tavilyUrl || null }, { indiaPeople: apollo.indiaPeople });
+    const updated = await prisma.lead.update({
+      where: { id: lead.id },
+      data: {
+        ...data,
+        signals: { ...signals, indiaPresence, activity: logActivity(signals, req, 'india_presence', `India presence checked: ${indiaPresence.label}`) },
+      },
+    });
     res.json({ lead: withChecks(updated) });
   } catch (error) {
     apolloFailure(res, error);

@@ -145,6 +145,8 @@ export const apolloAPI = {
   linkedinRefresh: async (leadId) => fetchAPI(`/api/leads/${leadId}/linkedin/refresh`, { method: 'POST' }),
   // Free: the company's own description from its website (About page), read once.
   companyAbout: async (leadId) => fetchAPI(`/api/leads/${leadId}/company/about`, { method: 'POST' }),
+  // Free: whether the company has its own engineers in India (Apollo people search + its job board).
+  checkIndiaPresence: async (leadId) => fetchAPI(`/api/leads/${leadId}/india-presence`, { method: 'POST' }),
   // Free: recent news about the company (cached for a day).
   companyNews: async (leadId) => fetchAPI(`/api/leads/${leadId}/company/news`),
   // The team's Apollo sequences and sending mailboxes (free).

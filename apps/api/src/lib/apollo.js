@@ -188,6 +188,32 @@ async function resolveDomain(companyName, statedDomains = []) {
   return null;
 }
 
+// India presence (user, 2026-12-08: a button to check it on request). Free:
+// People Search spends no credits. Counts people Apollo lists at the domain
+// with India as their location, in all, with engineering titles, engineering
+// leaders, and sales / support titles, plus a few example titles.
+const INDIA_TECH_TITLES = ['software engineer', 'software developer', 'developer', 'engineer', 'architect', 'devops', 'site reliability', 'data engineer', 'data scientist', 'machine learning', 'qa', 'test engineer', 'programmer', 'tech lead'];
+const INDIA_LEADER_TITLES = ['engineering manager', 'director of engineering', 'engineering director', 'head of engineering', 'vp engineering', 'vice president engineering', 'head of technology', 'site lead', 'cto'];
+const INDIA_SALES_TITLES = ['sales', 'account executive', 'account manager', 'business development', 'customer success', 'customer support', 'support', 'presales'];
+async function indiaPeople(domain) {
+  const count = async (titles) => {
+    const body = { q_organization_domains_list: [domain], person_locations: ['India'], per_page: 5 };
+    if (titles) body.person_titles = titles;
+    const data = await apollo('mixed_people/api_search', body);
+    return { total: Number(data?.total_entries) || 0, titles: (data?.people || []).map((p) => p.title).filter(Boolean) };
+  };
+  const [all, tech, leaders, sales] = await Promise.all([count(null), count(INDIA_TECH_TITLES), count(INDIA_LEADER_TITLES), count(INDIA_SALES_TITLES)]);
+  return {
+    total: all.total,
+    tech: tech.total,
+    leaders: leaders.total,
+    sales: sales.total,
+    exampleTitles: all.titles,
+    techTitles: tech.titles,
+    leaderTitles: leaders.titles,
+  };
+}
+
 const candidateFrom = (person, lob) => ({
   id: person.id,
   firstName: person.first_name || null,
@@ -419,4 +445,5 @@ module.exports = {
   icpRank,
   resolveDomain,
   domainsStatedIn,
+  indiaPeople,
 };

@@ -17,6 +17,7 @@ import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
 import ApolloContacts, { ApolloCompanyButton } from '@/components/ApolloContacts';
 import CompanyIntelligence from '@/components/CompanyIntelligence';
+import IndiaPresence from '@/components/IndiaPresence';
 import LinkedInAuthor from '@/components/LinkedInAuthor';
 import PostSnapshot from '@/components/PostSnapshot';
 import { InboundContact, InboundJourney, InboundSummary, cameFromLabel, deviceLabel } from '@/components/InboundPanels';
@@ -876,6 +877,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         {tab === 'company' && (
           <div className="space-y-4">
             {companyKnown && <CompanyIntelligence lead={lead} onChange={() => mutate()} showNews={!fromWebsite} />}
+            {companyKnown && !fromLinkedIn && !fromWebsite && <IndiaPresence lead={lead} onChange={() => mutate()} />}
             {fromLinkedIn && (
               <section className="bg-white border border-gray-200 rounded-lg p-5">
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Company</h2>
