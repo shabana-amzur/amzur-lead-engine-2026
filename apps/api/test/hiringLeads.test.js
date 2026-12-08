@@ -155,3 +155,14 @@ test('healthcare review: a generic title needs real IT work in the text, not off
   assert.equal(isItRole('GovRAMP Project Manager (Contractor)', ''), true);
   assert.equal(isItRole('Senior Firmware QA Engineer', ''), false);
 });
+
+test('finance review: product specialists, success managers and e-learning are not IT (2026-12-08)', () => {
+  for (const title of [
+    'Capital Markets Product Specialist – East (Vice President)',
+    'Partner Success Manager (CPM/EPM Software)',
+    'Senior Manager - Enterprise Customer Success (SaaS Customer Success)',
+    'AI eLearning Developer',
+    'Product Lead, Internal Tools',
+  ]) assert.equal(isItRole(title), false, title);
+  for (const title of ['AI Engineer, Customer Success', 'Product Engineer — Marketplace', 'Applied AI Engineer', 'Senior Product Analyst']) assert.equal(isItRole(title), true, title);
+});

@@ -40,6 +40,11 @@ const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|ap
 // and Platform Solutions", "Principal Product Manager, Payroll Platform",
 // "Electrical Systems Engineer"), nor CRM marketing managers who run email and
 // SMS campaigns (Quince's "Manager, CRM Category Expansion", 2026-12-08).
+// Finance review (2026-12-08): product specialists / consultants are product
+// experts in sales (CAIS's "Capital Markets Product Specialist"), partner and
+// customer success managers look after accounts even at a software company
+// (OneStream's "Partner Success Manager (CPM/EPM Software)"), and e-learning
+// developers write training courses ("AI eLearning Developer").
 // Nor are CAD / CAM roles: Amzur doesn't do CAD / CAM or CNC work and has no
 // experience in it (user, 2026-12-07). RE:BUILD's "CNC Programmer" and
 // "Systems Engineer - CAD" and Pacific Fusion's "Principal CAD Systems
@@ -63,7 +68,7 @@ const CAD_CAM_TITLE =
 const NOT_IT_ENGINEERING_TITLE =
   /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage|control systems? (engineer|architect|lead)|plant control|controls? and integration|i&c|ic&e|instrumentation|scada|plc|embedded (engineer|systems engineer|software engineer|developer)|firmware( design| qa| test)? (engineer|developer)|fpga|controls? software engineer|robotics(?! process)|ciso|information security|application security|detection (&|and) response)\b/i;
 const NOT_IT_TITLE =
-  /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|user research|field cto|crm\s*(&|and|\+)?\s*lifecycle|crm (category|campaign|marketing)|lifecycle (marketing|manager)|(manager|director|head),? (of )?crm|electrical|mechanical|hardware|manufacturing(?! (systems|software|execution|it|data))|technician|controls engineer|field engineer)\b/i;
+  /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|(?<!(engineer|developer),? )(customer|partner|client) success|customer support|product manager|product (specialist|consultant|lead)\b(?! engineer)|e-?learning|instructional design|learning (experience|content) (designer|developer)|product marketing|program manager|designer|design lead|ux researcher|user research|field cto|crm\s*(&|and|\+)?\s*lifecycle|crm (category|campaign|marketing)|lifecycle (marketing|manager)|(manager|director|head),? (of )?crm|electrical|mechanical|hardware|manufacturing(?! (systems|software|execution|it|data))|technician|controls engineer|field engineer)\b/i;
 
 // "Systems Engineer" and "Test Engineer" with nothing saying software, QA, IT or
 // cloud mean different jobs: at a fusion, nuclear, space or plant-automation

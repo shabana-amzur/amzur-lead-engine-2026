@@ -233,8 +233,9 @@ async function openItRoles(url) {
     // Security, office network, hardware test and power engineers left out, then
     // control systems, embedded / firmware, and hardware-context Systems / Test
     // Engineers (judged on the job text), then controls software, robotics,
-    // security leadership, CRM marketing and Salesforce product roles, firmware QA (2026-12-08).
-    engineeringRule: 'agency',
+    // security leadership, CRM marketing and Salesforce product roles, firmware QA,
+    // then product specialists, customer / partner success and e-learning (2026-12-08).
+    engineeringRule: 'product-specialist',
     netsuiteRoles: distinctNetsuite.length,
     netsuitePostings: netsuite.length,
     netsuiteTitles: distinctNetsuite.slice(0, MAX_ROLES_KEPT).map((role) => role.title),

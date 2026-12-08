@@ -67,3 +67,10 @@ test('Financial Services is a priority industry (user, 2026-12-08: "Add finance 
   assert.equal(classify('Life insurance carrier hiring claims and underwriting engineers'), 'Insurance');
   assert.equal(classify('Wholesale distributor of building materials'), 'Distribution & Wholesale');
 });
+
+test('a city RFP for an asset management platform is not Financial Services (2026-12-08)', () => {
+  const config = require('../src/config/industries.json');
+  const finance = config.industries.find((i) => i.name === 'Financial Services');
+  const text = ' asset management platform criteria and specification development, request for proposals ';
+  assert.equal(finance.keywords.some((k) => new RegExp(`[^a-z0-9]${k}[^a-z0-9]`).test(text)), false);
+});
