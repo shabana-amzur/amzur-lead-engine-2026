@@ -131,7 +131,9 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
       );
       offer = 'Amzur covers the NetSuite work while they recruit, or takes it on as a managed service.';
     } else if (teamView && roles !== null) {
-      const hiringIn = (s.openItRoles?.itLocations || []).slice(0, 3);
+      // openItRoles.itLocations is a count; the places come from the roles themselves.
+      const roleList: any[] = Array.isArray(s.openItRoles?.roles) ? s.openItRoles.roles : [];
+      const hiringIn = [...new Set(roleList.map((r) => String(r?.location || '').trim()).filter(Boolean))].slice(0, 3);
       why = (
         <>
           {company} is <B>hiring {roles} IT roles</B>
