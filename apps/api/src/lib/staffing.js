@@ -28,13 +28,15 @@ const IT_CONTEXT =
   /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 
 // Internships and student / new-grad roles aren't staffing opportunities, nor
-// "General Application" / talent-pool postings (no role at all).
-const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|apprentice(ship)?|co-op|general application|open application|general interest|talent (pool|community|network)|future opportunities)\b/i;
+// "General Application" / talent-pool postings (no role at all), such as Scale
+// AI's "NeurIPS 2026 - Job Application".
+const NOT_STAFFABLE = /\b(intern|internship|student|new grad|graduate program|apprentice(ship)?|co-op|general application|open application|general interest|talent (pool|community|network)|future opportunities|job application)\b/i;
 
 // Sales, marketing, product management, HR, finance, legal and hardware roles
 // aren't IT roles even when the title names a platform ("Head of Sales - Data
 // and Platform Solutions", "Principal Product Manager, Payroll Platform",
-// "Electrical Systems Engineer").
+// "Electrical Systems Engineer"), nor CRM marketing managers who run email and
+// SMS campaigns (Quince's "Manager, CRM Category Expansion", 2026-12-08).
 // Nor are CAD / CAM roles: Amzur doesn't do CAD / CAM or CNC work and has no
 // experience in it (user, 2026-12-07). RE:BUILD's "CNC Programmer" and
 // "Systems Engineer - CAD" and Pacific Fusion's "Principal CAD Systems
@@ -50,10 +52,15 @@ const CAD_CAM_TITLE =
 // (operational technology running a plant or machine) and embedded / firmware
 // engineers (circuit boards and device firmware; the lead page already gives
 // them no Amzur pitch): Thea Energy, Xcimer Energy, Kairos Power (2026-12-08).
+// Manufacturing review (2026-12-08): controls software engineers program
+// machines (Diamond Foundry's CNC lasers and CVD reactors), robotics software
+// is motion planning and robot control (Bright Machines; robotic process
+// automation stays IT), and security leadership (CISO, information /
+// application security, detection & response) is cybersecurity.
 const NOT_IT_ENGINEERING_TITLE =
-  /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage|control systems? (engineer|architect|lead)|plant control|controls? and integration|i&c|ic&e|instrumentation|scada|plc|embedded (engineer|systems engineer|software engineer|developer)|firmware( design)? (engineer|developer)|fpga)\b/i;
+  /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage|control systems? (engineer|architect|lead)|plant control|controls? and integration|i&c|ic&e|instrumentation|scada|plc|embedded (engineer|systems engineer|software engineer|developer)|firmware( design)? (engineer|developer)|fpga|controls? software engineer|robotics(?! process)|ciso|information security|application security|detection (&|and) response)\b/i;
 const NOT_IT_TITLE =
-  /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|electrical|mechanical|hardware|manufacturing|technician|controls engineer|field engineer)\b/i;
+  /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|customer success manager|customer support|product manager|product marketing|program manager|designer|design lead|ux researcher|user research|field cto|crm\s*(&|and|\+)?\s*lifecycle|crm (category|campaign|marketing)|lifecycle (marketing|manager)|(manager|director|head),? (of )?crm|electrical|mechanical|hardware|manufacturing(?! (systems|software|execution|it|data))|technician|controls engineer|field engineer)\b/i;
 
 // "Systems Engineer" and "Test Engineer" with nothing saying software, QA, IT or
 // cloud mean different jobs: at a fusion, nuclear, space or plant-automation

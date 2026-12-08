@@ -128,3 +128,19 @@ test('control systems, embedded and hardware Systems Engineers are not IT (energ
     assert.equal(isItRole(title), true, title);
   }
 });
+
+test('manufacturing review: controls software, robotics, security leadership and CRM marketing are not IT (2026-12-08)', () => {
+  const { salesforceRole } = require('../src/lib/linkedinFilters');
+  for (const title of ['Sr Controls Software Engineer', 'Staff Software Engineer, Robotics - Smart Robotics', 'Staff Robotics Software Engineer', 'Deputy CISO', 'Field CISO', 'Head of Information Security', 'Director, Application Security', 'Staff Cloud Detection & Response Engineer', 'Field CTO, AI Factory', 'Manager, CRM Category Expansion', 'Senior CRM Lifecycle + Journeys Manager', 'CRM & Lifecycle Specialist', 'NeurIPS 2026 - Job Application', 'Workers Comp, Lost Time Claims Subject Matter Expert (User Research) - AI SaaS']) {
+    assert.equal(isItRole(title), false, title);
+  }
+  for (const title of ['Senior Software Engineer – Python Backend & Manufacturing Systems', 'Robotics Process Automation Developer', 'RPA Developer', 'Senior Robot Perception Engineer - Visual Inspection/MLOps', 'CRM Support Applications Manager', 'Senior CRM Solutions Architect', 'Staff Engineer - CRM & Automation', 'CX Systems Administrator', 'Backend Developer', 'Manufacturing Software Engineer', 'Manufacturing Execution Systems Analyst']) {
+    assert.equal(isItRole(title), true, title);
+  }
+  for (const title of ['Manufacturing Engineer', 'Senior Manufacturing Engineer, Assembly']) {
+    assert.equal(isItRole(title), false, title);
+  }
+  assert.equal(salesforceRole('Manager, Service Cloud'), true);
+  assert.equal(salesforceRole('Team Lead, Service Cloud'), true);
+  assert.equal(salesforceRole('Senior Data Scientist — Data Cloud Acceleration'), false);
+});

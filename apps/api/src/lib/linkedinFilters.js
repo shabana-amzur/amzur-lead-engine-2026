@@ -250,8 +250,9 @@ const NETSUITE_WORK = /\b(netsuite|erp)\b/i;
 // A Salesforce role is one whose title names it (Salesforce Developer /
 // Admin / Consultant, SFDC Engineer). Other IT roles that integrate with
 // Salesforce among other systems are kept (user, 2026-12-07: "we can take
-// other IT roles, ignoring salesforce roles").
-const SALESFORCE_TITLE = /\b(salesforce|sfdc)\b(?!\s+(ventures|tower|park|arena|foundation)\b)/i;
+// other IT roles, ignoring salesforce roles"). Salesforce's own product names
+// count too (Adyen's "Manager, Service Cloud", 2026-12-08).
+const SALESFORCE_TITLE = /\b(salesforce|sfdc|(service|sales|marketing|commerce|experience) cloud|pardot)\b(?!\s+(ventures|tower|park|arena|foundation)\b)/i;
 
 /** A job title that is a Salesforce role. */
 function salesforceRole(title) {

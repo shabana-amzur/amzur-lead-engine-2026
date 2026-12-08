@@ -201,8 +201,9 @@ async function openItRoles(url) {
     sapRule: 'title',
     // Security, office network, hardware test and power engineers left out, then
     // control systems, embedded / firmware, and hardware-context Systems / Test
-    // Engineers (judged on the job text) (2026-12-08).
-    engineeringRule: 'jobtext',
+    // Engineers (judged on the job text), then controls software, robotics,
+    // security leadership, CRM marketing and Salesforce product roles (2026-12-08).
+    engineeringRule: 'manufacturing',
     netsuiteRoles: netsuite.length,
     netsuiteTitles: netsuite.slice(0, MAX_ROLES_KEPT).map((job) => job.title.trim()),
     totalRoles: jobs.length,

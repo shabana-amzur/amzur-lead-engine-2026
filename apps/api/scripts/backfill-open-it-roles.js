@@ -10,7 +10,8 @@
 // and SAP roles likewise (2026-12-07, sapRule 'title'), and once more to leave
 // out security, office network, hardware test and power engineering roles
 // (2026-12-08, engineeringRule 'title': Panthalassa's 9 "IT roles" were 2;
-// 'jobtext': controls, embedded and hardware Systems Engineers at Thea, Xcimer, Kairos).
+// 'jobtext': controls, embedded and hardware Systems Engineers at Thea, Xcimer, Kairos;
+// 'manufacturing': controls software, robotics, security leadership, CRM marketing).
 // Funded-company leads (signals.leadType 'funded_hiring') are recounted from
 // their careers board too, with their skills, services and summary.
 // DRY_RUN=1 prints the changes only.
@@ -73,7 +74,7 @@ async function main() {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
     if (!boardLink(s)) return false;
-    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'jobtext';
+    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'manufacturing';
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {
