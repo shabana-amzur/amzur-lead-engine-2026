@@ -61,7 +61,7 @@ async function aiCompanyIndustry({ name, website = null, description = null, con
     return answer;
   } catch (error) {
     // Bad key, no access or no credits: stop asking for this run.
-    if ([401, 403, 404].includes(error?.status) || error?.code === 'insufficient_quota') {
+    if ([401, 403, 404].includes(error?.status) || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) {
       disabled = true;
       console.warn(`Company-industry AI check unavailable (${error.status || error.code}); rules only.`);
     }

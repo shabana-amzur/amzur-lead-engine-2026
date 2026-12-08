@@ -125,4 +125,13 @@ test('non-profits and public bodies outside Texas are never buyers (Wikimedia, 2
   assert.equal((await run({ ...lead, companyName: 'Port Authority' }, 'public_sector')).verdict, 'not_eligible');
   assert.equal((await run({ ...lead, companyName: 'Travis County', signals: { ...lead.signals, location: 'Austin, TX' } }, 'public_sector')).verdict, 'eligible');
   assert.equal((await run({ ...lead, companyName: 'Acme Foods' }, 'other_business')).verdict, 'eligible');
+  // A school district's ERP RFP is a buyer outside Texas too (Harlem Unit School District 122, 2026-12-07); its other RFPs are not.
+  const school = {
+    companyName: 'Harlem Unit School District 122',
+    lob: 'ERP',
+    signals: { geography: 'USA', postedAt: recent, rfp: { detectedDeadline: '2027-01-15' }, sourceTitle: 'ERP Software & Implementation - Request for Proposals' },
+  };
+  assert.equal((await run(school, 'public_sector')).checks.buyer.status, 'pass');
+  const bus = { ...school, lob: 'Application Development', signals: { ...school.signals, sourceTitle: 'School Bus Routing App - Request for Proposals' } };
+  assert.equal((await run(bus, 'public_sector')).checks.buyer.status, 'fail');
 });

@@ -109,4 +109,16 @@ function leadPublicSectorReason(lead) {
   });
 }
 
-module.exports = { publicSectorReason, leadPublicSectorReason, isEducationRfp, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };
+/** isEducationRfp for a saved lead. */
+function leadIsEducationRfp(lead) {
+  const s = (lead && lead.signals) || {};
+  return isEducationRfp({
+    name: lead.companyName || '',
+    title: [s.sourceTitle, s.requirement && s.requirement.headline].filter(Boolean).join(' '),
+    tender: !!s.tender,
+    rfp: !!s.rfp,
+    lob: lead.lob,
+  });
+}
+
+module.exports = { publicSectorReason, leadPublicSectorReason, isEducationRfp, leadIsEducationRfp, NON_PROFIT_NAME, NON_PROFIT_INDUSTRY };

@@ -29,7 +29,7 @@
 // Stored as signals.eligibility. CommonJS so scripts and tests can use it.
 const axios = require('axios');
 const { LOB_SERVICES } = require('../config/lobServices');
-const { leadPublicSectorReason } = require('./publicSector');
+const { leadPublicSectorReason, leadIsEducationRfp } = require('./publicSector');
 const { leadDefenseReason } = require('./defense');
 const { techCompanyReason } = require('./techCompany');
 const { leadProviderJobReason } = require('./providerHiring');
@@ -256,15 +256,13 @@ function verdictOf(checks) {
 
 let openai = null;
 let modelDisabled = !process.env.OPENAI_API_KEY;
+// Why the model is off, for the lead page's "Run check" message.
+let modelProblem = modelDisabled ? 'OPENAI_API_KEY is not set' : null;
 
-async function askModel({ lead, source, rules, today }) {
-  if (modelDisabled) return null;
-  if (!openai) {
-    const OpenAI = require('openai');
-    openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY, timeout: 45000, maxRetries: 1 });
-  }
+/** What the model is given about one lead (also scripts/eligibility-in-chat.js). */
+function modelInput({ lead, source, rules, today }) {
   const s = lead.signals || {};
-  const user = [
+  return [
     `Today: ${today}`,
     `Lead type: ${s.leadType || (s.tender ? 'tender' : s.rfp ? 'rfp' : 'web')}`,
     `Organisation: ${lead.companyName}`,
@@ -281,6 +279,15 @@ async function askModel({ lead, source, rules, today }) {
   ]
     .filter((line) => line !== null)
     .join('\n');
+}
+
+async function askModel({ lead, source, rules, today }) {
+  if (modelDisabled) return null;
+  if (!openai) {
+    const OpenAI = require('openai');
+    openai = new (OpenAI.default || OpenAI)({ apiKey: process.env.OPENAI_API_KEY, timeout: 45000, maxRetries: 1 });
+  }
+  const user = modelInput({ lead, source, rules, today });
   try {
     const completion = await openai.chat.completions.create({
       model: MODEL,
@@ -293,8 +300,9 @@ async function askModel({ lead, source, rules, today }) {
     });
     return JSON.parse(completion.choices[0].message.content || '{}');
   } catch (error) {
-    if (error?.status === 401 || error?.status === 403 || error?.status === 404 || error?.code === 'insufficient_quota') {
+    if (error?.status === 401 || error?.status === 403 || error?.status === 404 || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) {
       modelDisabled = true;
+      modelProblem = error?.code === 'billing_not_active' ? "the OpenAI account's billing is inactive" : error?.code === 'insufficient_quota' ? 'the OpenAI account is out of credits' : `OpenAI refused the key (${error.status})`;
       console.warn(`Eligibility model unavailable (${error.status || error.code}).`);
     } else {
       console.warn('Eligibility check failed:', error.message);
@@ -328,9 +336,10 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
   if (TECH_BUYER_KINDS.has(buyerKind) && s.leadType !== 'linkedin_post' && checks.buyer.status !== 'fail') {
     checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'it_services' ? 'An IT services firm is a competitor' : 'A big-tech unit'}: not an Amzur buyer.`.trim() };
   }
-  // Non-profits, and public bodies outside Texas (Texas DIR contracts), are never buyers either.
+  // Non-profits, and public bodies outside Texas (Texas DIR contracts), are never buyers either,
+  // except a school, district, college or university's ERP RFP (user, 2026-12-07).
   const texas = /\btexas\b|,\s*tx\b/i.test([s.location, lead.hq, lead.companyName, s.sourceTitle].filter(Boolean).join(' '));
-  if ((buyerKind === 'non_profit' || (buyerKind === 'public_sector' && !texas)) && checks.buyer.status !== 'fail') {
+  if ((buyerKind === 'non_profit' || (buyerKind === 'public_sector' && !texas && !leadIsEducationRfp(lead))) && checks.buyer.status !== 'fail') {
     checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'non_profit' ? 'A non-profit' : 'A public body outside Texas'} is not an Amzur buyer.`.trim() };
   }
   const verdict = verdictOf(checks);
@@ -434,6 +443,10 @@ async function validatePendingLeads(prisma, { limit = 40, force = false, ids = n
 
 module.exports = {
   checkEligibility,
+  modelUnavailable: () => (modelDisabled ? modelProblem : null),
+  modelInput,
+  readSource,
+  PROMPT,
   currentEligibility,
   validatePendingLeads,
   needsCheck,

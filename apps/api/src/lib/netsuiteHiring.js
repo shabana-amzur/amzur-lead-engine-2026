@@ -142,7 +142,7 @@ async function analyseByAi({ company, title, text }) {
       summary: parsed.summary ? String(parsed.summary).slice(0, 400) : null,
     };
   } catch (error) {
-    if ([401, 403, 404].includes(error?.status) || error?.code === 'insufficient_quota') aiDisabled = true;
+    if ([401, 403, 404].includes(error?.status) || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) aiDisabled = true;
     return null;
   }
 }

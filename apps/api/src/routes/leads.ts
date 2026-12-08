@@ -32,7 +32,7 @@ const HIRING_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);
 // Can Amzur apply / reach out: the eligibility agent's verdict (lib/eligibilityAgent.js),
 // with a deadline passed since the check applied on every read.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { currentEligibility, checkEligibility } = require('../lib/eligibilityAgent');
+const { currentEligibility, checkEligibility, modelUnavailable } = require('../lib/eligibilityAgent');
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { techStack } = require('../lib/jobBoard');
@@ -747,7 +747,10 @@ router.post('/:id/eligibility', async (req: AuthRequest, res: Response) => {
     const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
     if (signals.leadType === 'inbound_form') return res.status(400).json({ error: 'Website enquiries are not checked: they contacted Amzur directly.' });
     const eligibility = await checkEligibility(lead);
-    if (!eligibility) return res.status(502).json({ error: 'The eligibility check could not run right now. Try again in a minute.' });
+    if (!eligibility) {
+      const problem = modelUnavailable();
+      return res.status(502).json({ error: problem ? `AI checks are paused: ${problem}.` : 'The eligibility check could not run right now. Try again in a minute.' });
+    }
     req.user = { userId: viewer.userId, email: viewer.email };
     const label = { eligible: 'Eligible', needs_review: 'Needs review', not_eligible: 'Not eligible' }[eligibility.verdict as string];
     const updated = await prisma.lead.update({

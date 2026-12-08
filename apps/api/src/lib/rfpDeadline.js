@@ -124,7 +124,7 @@ async function deadlineByAi(text, postedAt) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.deadline || '')) return null;
     return { deadline: parsed.deadline, quote: String(parsed.quote || '').slice(0, 160) };
   } catch (error) {
-    if ([401, 403, 404].includes(error?.status) || error?.code === 'insufficient_quota') aiDisabled = true;
+    if ([401, 403, 404].includes(error?.status) || ['insufficient_quota', 'billing_not_active'].includes(error?.code)) aiDisabled = true;
     return null;
   }
 }
