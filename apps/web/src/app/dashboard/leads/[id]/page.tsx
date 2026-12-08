@@ -37,11 +37,15 @@ const ERP_STATUS_TONE: Record<string, string> = {
   Unconfirmed: 'bg-gray-50 text-gray-600 border-gray-200',
 };
 
+// Tab order (user, 2026-12-08): what they need (with the ICP check and who to
+// contact beside it), can Amzur apply, company intelligence, India presence,
+// approach, source.
 const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'approach', label: 'Approach' },
+  { id: 'overview', label: 'What they need' },
+  { id: 'apply', label: 'Can Amzur apply?' },
+  { id: 'company', label: 'Company intelligence' },
   { id: 'india', label: 'India presence' },
-  { id: 'company', label: 'Company' },
+  { id: 'approach', label: 'Approach' },
   { id: 'source', label: 'Source' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -469,7 +473,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
           <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
-              {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia)).map((t) => (
+              {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia) && (t.id !== 'apply' || !fromWebsite)).map((t) => (
                 <button
                   key={t.id}
                   onClick={() => selectTab(t.id)}
@@ -479,6 +483,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   aria-current={tab === t.id ? 'page' : undefined}
                 >
                   {t.label}
+                  {t.id === 'apply' && lead.eligibility && (
+                    <span className="ml-1.5 align-middle">
+                      <EligibilityBadge eligibility={lead.eligibility} />
+                    </span>
+                  )}
                   {t.id === 'approach' && brief.risks.length > 0 && (
                     <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-800" title="Watch-outs">{brief.risks.length}</span>
                   )}
@@ -495,7 +504,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           </div>
         </div>
 
-        {/* Overview: can Amzur apply, what they need, who to contact. */}
+        {/* What they need, with the ICP check and who to contact beside it. */}
         {tab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 space-y-4">
@@ -506,8 +515,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 than a buyer.
               </div>
             )}
-              {/* Eligibility agent: can Amzur apply / reach out (not for website enquiries). */}
-              {!fromWebsite && <EligibilityPanel lead={lead} onChange={() => mutate()} />}
               <section className="bg-white border border-gray-200 rounded-lg p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">What they need</h2>
@@ -688,6 +695,48 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               {fromWebsite && <InboundJourney lead={lead} />}
             </div>
             <div className="space-y-4">
+              {lead.icp && (
+                <section className="bg-white border border-gray-200 rounded-lg p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">ICP check</h2>
+                    <span
+                      className={`text-xs font-medium px-2 py-0.5 rounded-md ${
+                        lead.icp.status === 'match'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : lead.icp.status === 'outside'
+                            ? 'bg-red-50 text-red-700 border border-red-200'
+                            : 'bg-gray-50 text-gray-600 border border-gray-200'
+                      }`}
+                    >
+                      {lead.icp.status === 'match' ? 'Matches ICP' : lead.icp.status === 'outside' ? 'Outside ICP' : 'Unverified'}
+                    </span>
+                  </div>
+                  <dl className="space-y-3 text-sm">
+                    {[
+                      ['Size', lead.icp.sizeBand || '$5M–$200M revenue', lead.icp.checks?.size],
+                      ['Maturity', 'Established, existing systems', lead.icp.checks?.maturity],
+                      ['Role', 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
+                    ].map(([label, target, check]: any) => (
+                      <div key={label} className="flex gap-2">
+                        <span
+                          className={`mt-0.5 shrink-0 w-4 text-center ${
+                            check?.status === 'match' ? 'text-emerald-600' : check?.status === 'outside' ? 'text-red-600' : 'text-gray-400'
+                          }`}
+                        >
+                          {check?.status === 'match' ? <Icon name="check" className="w-4 h-4" /> : check?.status === 'outside' ? <Icon name="x" className="w-4 h-4" /> : '?'}
+                        </span>
+                        <div>
+                          <dt className="text-gray-900 font-medium">
+                            {label} <span className="text-gray-400 font-normal text-xs">· {target}</span>
+                          </dt>
+                          <dd className="text-gray-600 text-xs mt-0.5">{check?.reason}</dd>
+                        </div>
+                      </div>
+                    ))}
+                  </dl>
+                  {companyKnown && <ApolloCompanyButton lead={lead} onChange={() => mutate()} />}
+                </section>
+              )}
                 <section className="bg-white border border-gray-200 rounded-lg p-5">
                   <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Who to contact</h2>
                   {fromWebsite && <InboundContact lead={lead} />}
@@ -739,49 +788,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                   )}
                 </section>
-              {lead.icp && (
-                <section className="bg-white border border-gray-200 rounded-lg p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">ICP check</h2>
-                    <span
-                      className={`text-xs font-medium px-2 py-0.5 rounded-md ${
-                        lead.icp.status === 'match'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : lead.icp.status === 'outside'
-                            ? 'bg-red-50 text-red-700 border border-red-200'
-                            : 'bg-gray-50 text-gray-600 border border-gray-200'
-                      }`}
-                    >
-                      {lead.icp.status === 'match' ? 'Matches ICP' : lead.icp.status === 'outside' ? 'Outside ICP' : 'Unverified'}
-                    </span>
-                  </div>
-                  <dl className="space-y-3 text-sm">
-                    {[
-                      ['Size', lead.icp.sizeBand || '$5M–$200M revenue', lead.icp.checks?.size],
-                      ['Maturity', 'Established, existing systems', lead.icp.checks?.maturity],
-                      ['Role', 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
-                    ].map(([label, target, check]: any) => (
-                      <div key={label} className="flex gap-2">
-                        <span
-                          className={`mt-0.5 shrink-0 w-4 text-center ${
-                            check?.status === 'match' ? 'text-emerald-600' : check?.status === 'outside' ? 'text-red-600' : 'text-gray-400'
-                          }`}
-                        >
-                          {check?.status === 'match' ? <Icon name="check" className="w-4 h-4" /> : check?.status === 'outside' ? <Icon name="x" className="w-4 h-4" /> : '?'}
-                        </span>
-                        <div>
-                          <dt className="text-gray-900 font-medium">
-                            {label} <span className="text-gray-400 font-normal text-xs">· {target}</span>
-                          </dt>
-                          <dd className="text-gray-600 text-xs mt-0.5">{check?.reason}</dd>
-                        </div>
-                      </div>
-                    ))}
-                  </dl>
-                  {companyKnown && <ApolloCompanyButton lead={lead} onChange={() => mutate()} />}
-                </section>
-              )}
             </div>
+          </div>
+        )}
+
+        {/* Can Amzur apply? Its own tab (user, 2026-12-08); not for website enquiries. */}
+        {tab === 'apply' && !fromWebsite && (
+          <div className="max-w-4xl">
+            <EligibilityPanel lead={lead} onChange={() => mutate()} />
           </div>
         )}
 
