@@ -4,21 +4,10 @@
 // instead of the news headline, a list of facts and overlapping service counts.
 // The company's open IT roles are listed under this (components/OpenItRoles.tsx).
 import { lobLabel } from '@/lib/lobs';
+import { HIRING_OFFER as OFFER, WhyLeadBox } from '@/components/WhyLead';
 
 type Fact = { label: string; value: string };
 type Section = { title: string; bullets: string[] };
-
-// What Amzur offers a company that has just raised money and is hiring, by service.
-const OFFER: Record<string, string> = {
-  Extended: 'a dedicated Amzur team working alongside theirs, to fill several of these roles at once instead of hiring one by one.',
-  Offshore: 'a dedicated Amzur team working from another country alongside theirs, to fill several of these roles at once.',
-  Staffing: 'Amzur engineers placed in individual open roles, so work starts before each hire is made.',
-  'Application Development': 'Amzur builds the product work these engineers are being hired for, as a project.',
-  Solution: 'Amzur designs and builds the platform work these roles are for, as a project.',
-  AI: 'Amzur delivers the AI work these roles are for, as a project.',
-  ERP: 'Amzur runs their NetSuite / ERP work while they hire.',
-  Cloud: 'Amzur takes on the cloud and infrastructure work these roles are for.',
-};
 
 const shortDate = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
@@ -78,21 +67,18 @@ export default function FundedNeed({
         </p>
       )}
 
-      <div className="mt-4 rounded-md border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm leading-relaxed text-gray-800">
-        <p className="font-medium text-gray-900">Why this is a lead</p>
-        <p className="mt-1">
-          {company} has just raised {raised ? <span className="font-medium">{raised}</span> : 'funding'}, and its careers page lists{' '}
-          <span className="font-medium">{rolesText}</span>
-          {hiringIn ? ` (hiring in ${hiringIn.split(/;\s*/).join(', ')})` : ''}. A company that has just raised money needs to build fast, and
-          outside engineers get it there sooner than hiring alone.
-        </p>
-        {service && (
-          <p className="mt-2">
-            <span className="font-medium text-gray-900">What to offer: {service}</span>
-            {offer ? `, ${offer}` : '.'}
-          </p>
-        )}
-      </div>
+      <WhyLeadBox
+        service={service}
+        offer={offer}
+        why={
+          <>
+            {company} has just raised {raised ? <span className="font-medium">{raised}</span> : 'funding'}, and its careers page lists{' '}
+            <span className="font-medium">{rolesText}</span>
+            {hiringIn ? ` (hiring in ${hiringIn.split(/;\s*/).join(', ')})` : ''}. A company that has just raised money needs to build fast, and
+            outside engineers get it there sooner than hiring alone.
+          </>
+        }
+      />
 
       {skills.length > 0 && (
         <div className="mt-4">

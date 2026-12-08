@@ -53,6 +53,8 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
   const user = useMarketingUser();
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState('');
+  // The AI model is switched off (no AI budget): explain, don't show an error.
+  const [paused, setPaused] = useState(false);
   // Passed checks fold into one line; failed and unclear ones are always shown.
   const [showPassed, setShowPassed] = useState(false);
   const eligibility = lead.eligibility;
@@ -70,7 +72,8 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
       await leadsAPI.checkEligibility(lead.id);
       onChange?.();
     } catch (error: any) {
-      setMessage(error?.message || 'The check failed. Try again.');
+      if (/switched off|AI checks are paused/i.test(error?.message || '')) setPaused(true);
+      else setMessage(error?.message || 'The check failed. Try again.');
     } finally {
       setRunning(false);
     }
@@ -94,7 +97,7 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
       </div>
 
       {!eligibility ? (
-        <p className="text-sm text-gray-500">Not checked yet. Leads are checked automatically after each scan.</p>
+        <p className="text-sm text-gray-500">Not checked yet.</p>
       ) : (
         <>
           {eligibility.summary && <p className="text-[15px] leading-relaxed text-gray-900">{eligibility.summary}</p>}
@@ -155,6 +158,12 @@ export default function EligibilityPanel({ lead, onChange }: { lead: any; onChan
             check, confirm before applying
           </p>
         </>
+      )}
+      {paused && (
+        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+          <span className="font-medium">The automatic check is switched off</span>: there is no AI budget at the moment. Ask Claude in
+          chat to check this lead (it costs nothing), or judge it from the source and the &ldquo;Why this is a lead&rdquo; box.
+        </p>
       )}
       {message && <p className="mt-2 text-xs text-red-600">{message}</p>}
     </section>

@@ -799,7 +799,9 @@ router.post('/:id/eligibility', async (req: AuthRequest, res: Response) => {
     const eligibility = await checkEligibility(lead);
     if (!eligibility) {
       const problem = modelUnavailable();
-      return res.status(502).json({ error: problem ? `AI checks are paused: ${problem}.` : 'The eligibility check could not run right now. Try again in a minute.' });
+      // No AI budget (2026-12-08): the check is run by Claude in chat on request instead (scripts/eligibility-in-chat.js).
+      if (problem) return res.status(503).json({ error: 'The automatic check is switched off: there is no AI budget at the moment.', aiPaused: true });
+      return res.status(502).json({ error: 'The eligibility check could not run right now. Try again in a minute.' });
     }
     req.user = { userId: viewer.userId, email: viewer.email };
     const label = { eligible: 'Eligible', needs_review: 'Needs review', not_eligible: 'Not eligible' }[eligibility.verdict as string];

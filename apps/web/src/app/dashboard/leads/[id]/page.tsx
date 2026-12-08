@@ -13,6 +13,7 @@ import LeadActionBar from '@/components/LeadActionBar';
 import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
+import WhyLead from '@/components/WhyLead';
 import { isFdeRole } from '@/lib/rolePitch';
 import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
@@ -611,6 +612,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     This was posted over a year ago: the need may already be met. Confirm it&apos;s still current.
                   </p>
                 )}
+
+                {/* Why this is a lead and what to offer, in plain words (components/WhyLead.tsx). */}
+                {!fundedView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
 
                 {teamView || fundedView ? null : needSummary ? (
                   <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
