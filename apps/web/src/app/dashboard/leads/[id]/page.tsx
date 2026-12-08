@@ -780,11 +780,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           </div>
         )}
 
-        {/* Can Amzur apply? Its own tab (user, 2026-12-08); not for website enquiries. */}
+        {/* Can Amzur apply? Its own tab, full width (user, 2026-12-08); not for website enquiries. */}
         {tab === 'apply' && !fromWebsite && (
-          <div className="max-w-4xl">
-            <EligibilityPanel lead={lead} onChange={() => mutate()} />
-          </div>
+          <EligibilityPanel lead={lead} onChange={() => mutate()} />
         )}
 
         {/* Approach: how Amzur fits, the plan and the messages. */}
