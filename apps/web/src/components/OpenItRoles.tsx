@@ -99,15 +99,22 @@ export default function OpenItRoles({
           </a>
         )}
       </div>
-      <p className="mt-0.5 text-xs text-gray-500">
+      <div className="mt-0.5 text-xs text-gray-500">
         {counted.itRoles} {counted.countRule === 'distinct-title' ? 'distinct ' : 'open '}IT role{counted.itRoles === 1 ? '' : 's'}
         {counted.countRule === 'distinct-title' && typeof counted.itPostings === 'number' &&
           ` (${counted.itPostings} posting${counted.itPostings === 1 ? '' : 's'}${counted.itLocations ? ` in ${counted.itLocations} location${counted.itLocations === 1 ? '' : 's'}` : ''})`}
         {typeof counted.totalRoles === 'number' && ` of ${counted.totalRoles} jobs`} on their public job board{checked ? `, counted on ${checked}` : ''}.
-        {counted.countRule === 'distinct-title' && ' The same job posted in several cities counts as one role.'} Sales,
-        marketing, product-manager, HR, finance and hardware roles, internships, Salesforce roles{counted.salesforceRoles ? ` (${counted.salesforceRoles})` : ''} and SAP roles{counted.sapRoles ? ` (${counted.sapRoles})` : ''} are not counted: Salesforce and SAP aren't Amzur services.
-        {pitching && ' Next to each role: the Amzur service to pitch for it.'} Under each role: the tech stack its posting asks for.
-      </p>
+        {pitching && ' Next to each role: the Amzur service to pitch for it.'}{' '}
+        <details className="inline">
+          <summary className="inline cursor-pointer text-blue-700 hover:text-blue-900">What counts as an IT role?</summary>
+          <span className="mt-1 block text-gray-500">
+            {counted.countRule === 'distinct-title' && 'The same job posted in several cities counts as one role. '}Sales, marketing,
+            product-manager, HR, finance and hardware roles, internships, Salesforce roles{counted.salesforceRoles ? ` (${counted.salesforceRoles})` : ''} and SAP
+            roles{counted.sapRoles ? ` (${counted.sapRoles})` : ''} are not counted: Salesforce and SAP aren&apos;t Amzur services. Under each role: the tech
+            stack its posting asks for.
+          </span>
+        </details>
+      </div>
       {typeof threshold === 'number' && counted.countRule === 'distinct-title' && (
         <p className={`mt-1.5 text-xs font-medium ${counted.itRoles >= threshold ? 'text-green-700' : 'text-amber-700'}`}>
           {counted.itRoles >= threshold

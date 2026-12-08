@@ -12,6 +12,7 @@ import { matchCaseStudies } from '@/lib/caseStudies';
 import LeadActionBar from '@/components/LeadActionBar';
 import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
+import FundedNeed from '@/components/FundedNeed';
 import { isFdeRole } from '@/lib/rolePitch';
 import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
@@ -267,6 +268,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     typeof signals.openItRoles?.itRoles === 'number' &&
     signals.openItRoles.itRoles >= 2 &&
     (signals.openItRoles.roles || []).length > 0;
+  // Funded companies: their own plain-language view (components/FundedNeed.tsx, 2026-12-08).
+  const fundedView = requirement?.kind === 'funded';
   const needSummary = withoutHeadline(requirement?.summary, needHeadline);
   const needContext = needSummary ? null : withoutHeadline(context, needHeadline);
 
@@ -528,11 +531,23 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 </div>
 
+                {fundedView ? (
+                  <FundedNeed
+                    company={lead.companyName}
+                    lob={lead.lob}
+                    funding={signals.funding}
+                    facts={requirement?.facts}
+                    sections={requirement?.sections}
+                    itRoles={signals.openItRoles?.itRoles}
+                    newsUrl={sourceUrl || signals.funding?.url}
+                  />
+                ) : (
                 <h3 className="text-xl font-semibold text-gray-900">
                   {teamView
                     ? `Hiring ${signals.openItRoles.itRoles} IT roles${teamFdeRoles >= 2 ? `, ${teamFdeRoles} of them Forward Deployed Engineers` : ''}`
                     : requirement?.headline || lead.intentSignal || 'Requirement not recorded'}
                 </h3>
+                )}
 
                 {fromLinkedIn && signals.linkedinPost?.removed && (workedOn ? (
                   <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -574,7 +589,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
-                {!teamView && requirement?.facts && requirement.facts.length > 0 && (
+                {!teamView && !fundedView && requirement?.facts && requirement.facts.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-2">
                     {requirement.facts.map((fact) => (
                       <span key={fact.label} className="text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700">
@@ -597,7 +612,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </p>
                 )}
 
-                {teamView ? null : needSummary ? (
+                {teamView || fundedView ? null : needSummary ? (
                   <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
                 ) : needContext ? (
                   <div className="mt-4">
@@ -606,7 +621,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 ) : null}
 
-                {(teamView ? [] : requirement?.sections || []).map((section) => (
+                {(teamView || fundedView ? [] : requirement?.sections || []).map((section) => (
                   <div key={section.title} className="mt-4">
                     <h4 className="text-sm font-medium text-gray-700 mb-1.5">{section.title}</h4>
                     <ul className="space-y-1.5 text-sm text-gray-700">
@@ -631,14 +646,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 ))}
 
                 {/* The source itself, right under what it asks for. */}
-                {!teamView && sourceUrl && (requirement?.sections || []).length > 0 && (
+                {!teamView && !fundedView && sourceUrl && (requirement?.sections || []).length > 0 && (
                   <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-blue-700 hover:text-blue-900">
                     View the full {source.type.toLowerCase()} ↗
                   </a>
                 )}
 
                 {/* After the job's own description: the company's other open IT roles. */}
-                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} team={teamView} leadStack={requirement?.stack} threshold={signals.leadType === 'funded_hiring' ? 2 : ['Extended', 'Offshore'].includes(lead.lob || '') ? 3 : null} />}
+                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} team={teamView || fundedView} leadStack={requirement?.stack} threshold={signals.leadType === 'funded_hiring' ? 2 : ['Extended', 'Offshore'].includes(lead.lob || '') ? 3 : null} />}
 
                 {fromLinkedIn && (requirement as any)?.hashtags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">

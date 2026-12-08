@@ -166,3 +166,12 @@ test('finance review: product specialists, success managers and e-learning are n
   ]) assert.equal(isItRole(title), false, title);
   for (const title of ['AI Engineer, Customer Success', 'Product Engineer — Marketplace', 'Applied AI Engineer', 'Senior Product Analyst']) assert.equal(isItRole(title), true, title);
 });
+
+test('funded review: developer relations, security leads, chip validation and auditors are not IT (2026-12-08)', () => {
+  for (const title of ['AI Developer Experience & Media Lead', 'Developer Advocate, Payload', 'Director, Developer Relations', 'Security Lead', 'CPU Software Validation Engineering Lead', 'Forward Deployed Auditor']) {
+    assert.equal(isItRole(title), false, title);
+  }
+  for (const title of ['Forward Deployed Engineer', 'Forward Deployed Engineering Lead', 'Frontier Agents Engineer (Forward Deployed Engineering)', 'Senior IT Infrastructure Engineer', 'Software Engineer, Cloud Infrastructure']) {
+    assert.equal(isItRole(title), true, title);
+  }
+});

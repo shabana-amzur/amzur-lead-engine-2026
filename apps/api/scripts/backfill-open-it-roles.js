@@ -81,7 +81,7 @@ async function main() {
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
     if (!boardLink(s)) return false;
     if (s.openItRoles && staffingInstead(lead, s.openItRoles.itRoles, s.openItRoles.roles)) return true;
-    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'product-specialist' || s.openItRoles.countRule !== 'distinct-title';
+    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'funded-review' || s.openItRoles.countRule !== 'distinct-title';
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {

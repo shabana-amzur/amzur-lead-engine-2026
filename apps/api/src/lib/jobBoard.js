@@ -234,8 +234,9 @@ async function openItRoles(url) {
     // control systems, embedded / firmware, and hardware-context Systems / Test
     // Engineers (judged on the job text), then controls software, robotics,
     // security leadership, CRM marketing and Salesforce product roles, firmware QA,
-    // then product specialists, customer / partner success and e-learning (2026-12-08).
-    engineeringRule: 'product-specialist',
+    // then product specialists, customer / partner success and e-learning, then
+    // developer relations, security leads, chip validation and auditors (2026-12-08).
+    engineeringRule: 'funded-review',
     netsuiteRoles: distinctNetsuite.length,
     netsuitePostings: netsuite.length,
     netsuiteTitles: distinctNetsuite.slice(0, MAX_ROLES_KEPT).map((role) => role.title),
