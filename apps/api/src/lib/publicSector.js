@@ -151,7 +151,9 @@ function publicSectorKind({ name = '', industry = null, linkedinIndustry = null,
     return PUBLIC_EDUCATION.test(name) ? 'public university' : PRIVATE_COLLEGE;
   }
   if (leadType !== 'linkedin_post' && publisher && GOVERNMENT_PUBLISHER.test(publisher)) return `government news (${publisher})`;
-  if (NON_PROFIT_NAME.test(name) || NON_PROFIT_INDUSTRY.test(String(linkedinIndustry || ''))) return 'church / non-profit';
+  // The profile's own industry counts too when LinkedIn's is missing (Wikimedia
+  // Foundation: "non-profit organization supporting Wikipedia", 2026-12-08).
+  if (NON_PROFIT_NAME.test(name) || NON_PROFIT_INDUSTRY.test(String(linkedinIndustry || '')) || NON_PROFIT_INDUSTRY.test(aiKind) || /\bnon-?profit (organi[sz]ation|foundation|institution)\b/i.test(aiKind)) return 'church / non-profit';
   if (leadType !== 'linkedin_post' && PROCUREMENT.test(title) && GOVERNMENT_TEXT.test(title)) return 'government tender';
   return null;
 }

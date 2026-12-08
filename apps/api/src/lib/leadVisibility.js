@@ -36,6 +36,9 @@ function inTargetRegion(lead) {
   // Read on the job page itself: a competitor named in the title, a firm hiring
   // for its client or calling itself a consultancy, or government-contract work (2026-12-05).
   if (leadProviderJobReason(lead)) return false;
+  // The job posting refuses outside staffing / recruiting firms (LeoLabs, 2026-12-08),
+  // read on the board by the role recount; same team override.
+  if (HIRING_LOBS.has(lead.lob) && s.openItRoles?.agencyNotice && !teamKept) return false;
   // IT and software companies are not leads (2026-12-03), with the same team override.
   if (techCompanyReason(lead) && !teamKept) return false;
   // A job posting is only an IT Staffing / Extended Team lead, not a requirement

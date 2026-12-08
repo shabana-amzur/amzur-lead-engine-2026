@@ -141,3 +141,11 @@ test('a public agency is recognised from its description (Clean Power Alliance)'
   assert.equal(isUsPublicBody({ name: 'Acme Software', description: 'We build software for public agencies and utilities.', region: 'USA' }), false);
   assert.equal(isUsPublicBody({ name: 'Grid Consulting LLC', description: 'Consultants to every joint powers authority in California.', region: 'USA' }), false);
 });
+
+test('a non-profit named only by its profile industry is out (Wikimedia Foundation, 2026-12-08)', () => {
+  const lead = { companyName: 'Wikimedia Foundation', industry: 'Other', lob: 'Staffing', signals: { leadType: 'job', geography: 'Unknown', company: { aiIndustry: 'Other industry: non-profit organization supporting Wikipedia', linkedinIndustry: null } } };
+  assert.equal(leadPublicSectorReason(lead), 'church / non-profit');
+  // A software company that serves non-profits is not one.
+  const vendor = { companyName: 'Bloomerang', industry: 'Other', lob: 'Staffing', signals: { leadType: 'job', geography: 'USA', company: { aiIndustry: 'Software / internet product company: donor management software for non-profits' } } };
+  assert.equal(leadPublicSectorReason(vendor), null);
+});

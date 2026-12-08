@@ -28,6 +28,7 @@ import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
+import { noAgencyNotice } from '../lib/agencyNotice';
 import { LOB_SERVICES } from '../config/lobServices';
 import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsuiteHiring';
 import { netsuiteRelationship, rememberNetSuiteProvider, netsuiteProviderKeys, removeNetSuiteProviders } from '../lib/netsuiteRelationship';
@@ -2283,6 +2284,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       if (isJobBoard(domain) && !HIRING_LOBS.has(lob) && !netsuiteHire) {
         console.log(`   ⏭️  Skipped: ${companyName} (job posting filed as ${lob}: hiring, not a requirement)`);
         continue;
+      }
+      // A posting that refuses outside staffing / recruiting firms (LeoLabs,
+      // 2026-12-08) is no IT Staffing / Extended Team lead.
+      if (HIRING_LOBS.has(lob) && !netsuiteHire) {
+        const refusal = itOpen?.agencyNotice || noAgencyNotice(result.content || '');
+        if (refusal) {
+          console.log(`   ⏭️  Skipped: ${companyName} (won't work with outside staffing firms: "${refusal.slice(0, 120)}")`);
+          continue;
+        }
       }
       console.log(`   ➡️  ${companyName} (${lob}, ${industry}): ${intentSignal}`);
 
