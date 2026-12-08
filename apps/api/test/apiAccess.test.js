@@ -67,3 +67,16 @@ test('the sign-in log names the browser and device, and saves activity at most o
   assert.equal(shouldTouch('session-a', now + TOUCH_EVERY_MS), true);
   assert.equal(shouldTouch(undefined, now), false);
 });
+
+test('a SaaS product company is kept whatever LinkedIn calls it; other "IT services" companies are not', () => {
+  const { techCompanyReason } = require('../src/lib/techCompany');
+  const company = { linkedinIndustry: 'Information Technology & Services' };
+  // Dropbox: the eligibility check read the source and found a software product company.
+  assert.equal(techCompanyReason({ signals: { company, eligibility: { buyerKind: 'software_company' } } }), null);
+  // Cologix: a data-centre company LinkedIn lists as IT services stays hidden.
+  assert.match(techCompanyReason({ signals: { company: { linkedinIndustry: 'IT Services and IT Consulting' }, eligibility: { buyerKind: 'other_business' } } }), /LinkedIn/);
+  // Not checked yet: the label still decides.
+  assert.match(techCompanyReason({ signals: { company } }), /LinkedIn/);
+  // The check found an IT services firm: hidden.
+  assert.match(techCompanyReason({ signals: { company, eligibility: { buyerKind: 'it_services' } } }), /competitor/);
+});

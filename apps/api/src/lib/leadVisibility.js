@@ -8,7 +8,7 @@ const { isWorkedOn } = require('./followUp');
 const { isServicesFirm } = require('./staffing');
 const { jobBoardOf } = require('./jobBoard');
 const { assessEnquiry } = require('./inbound');
-const { techCompanyReason } = require('./techCompany');
+const { techCompanyReason, isSaasProduct } = require('./techCompany');
 const { leadDefenseReason } = require('./defense');
 const { leadProviderJobReason } = require('./providerHiring');
 const { HIRING_LOBS } = require('./searchValidation');
@@ -32,7 +32,8 @@ function inTargetRegion(lead) {
   // automatic NetSuite exclusion (Cologix, a data-centre company LinkedIn lists as
   // "IT Services and IT Consulting", 2026-12-07).
   const teamKept = !!s.workflow?.verified || (!!s.netsuiteExclusion && s.workflow?.status !== 'not_relevant');
-  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry) && !teamKept) return false;
+  // A SaaS product company LinkedIn labels "IT services" is kept (lib/techCompany.js, 2026-12-08).
+  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry) && !teamKept && !isSaasProduct(lead)) return false;
   // Read on the job page itself: a competitor named in the title, a firm hiring
   // for its client or calling itself a consultancy, or government-contract work (2026-12-05).
   if (leadProviderJobReason(lead)) return false;

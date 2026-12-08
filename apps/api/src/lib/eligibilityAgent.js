@@ -221,7 +221,8 @@ const BUYER_KINDS = new Set(['software_company', 'it_services', 'big_tech', 'pub
 const CLOSED_VENDOR_STATUSES = new Set(['selected', 'awarded', 'partnership', 'done', 'caseStudy', 'closed', 'notTech', 'notRequirement', 'inPlace', 'notSolicitation']);
 
 /** Findings from the existing rules: a failed check each, keyed by check. */
-function ruleFindings(lead, now = Date.now()) {
+// saas: the model found a SaaS product company, so LinkedIn's "IT services" label alone doesn't fail the buyer.
+function ruleFindings(lead, now = Date.now(), { saas = false } = {}) {
   const s = lead.signals || {};
   const found = {};
   const fail = (check, finding) => {
@@ -237,7 +238,7 @@ function ruleFindings(lead, now = Date.now()) {
   const defense = leadDefenseReason(lead);
   if (defense) fail('buyer', `Defence / military (${defense})`);
   // Without the agent's earlier verdict, which techCompanyReason also reads.
-  const tech = techCompanyReason({ ...lead, signals: { ...s, eligibility: undefined } });
+  const tech = techCompanyReason({ ...lead, signals: { ...s, eligibility: saas ? { buyerKind: 'software_company' } : undefined } });
   if (tech) fail('buyer', `${tech}: not a buyer`);
   const providerJob = leadProviderJobReason(lead);
   if (providerJob) fail('buyer', providerJob);
@@ -333,9 +334,11 @@ async function checkEligibility(lead, { now = Date.now(), readPage = readSource,
   const source = await readPage(s.tavilyUrl);
   const answer = await ask({ lead, source, rules, today });
   if (!answer || !answer.checks) return null;
-  const checks = {};
-  for (const key of CHECKS) checks[key] = rules[key] || cleanCheck(answer.checks[key]) || { status: 'unknown', finding: 'Not assessed', quote: null, by: 'agent' };
   const buyerKind = BUYER_KINDS.has(answer.buyerKind) ? answer.buyerKind : 'unknown';
+  // A SaaS product company: LinkedIn's "IT services" label alone is not a reason to fail it.
+  const finalRules = buyerKind === 'software_company' ? ruleFindings(lead, now, { saas: true }) : rules;
+  const checks = {};
+  for (const key of CHECKS) checks[key] = finalRules[key] || cleanCheck(answer.checks[key]) || { status: 'unknown', finding: 'Not assessed', quote: null, by: 'agent' };
   // An IT services firm or big-tech unit is never a buyer (LinkedIn asks excepted), whatever status the model gave.
   if (TECH_BUYER_KINDS.has(buyerKind) && s.leadType !== 'linkedin_post' && checks.buyer.status !== 'fail') {
     checks.buyer = { ...checks.buyer, status: 'fail', finding: `${checks.buyer.finding} ${buyerKind === 'it_services' ? 'An IT services firm is a competitor' : 'A big-tech unit'}: not an Amzur buyer.`.trim() };

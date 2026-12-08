@@ -27,6 +27,11 @@ const IT_SERVICES_DESCRIPTION =
  * competitor, not a buyer), or null. Software / SaaS product companies return null.
  * @param {{ industry?: string|null, signals?: any }} lead
  */
+/** The eligibility check read the source and found a software / SaaS product company. */
+function isSaasProduct(lead) {
+  return ((lead && lead.signals) || {}).eligibility?.buyerKind === 'software_company';
+}
+
 function techCompanyReason(lead) {
   const s = (lead && lead.signals) || {};
   if (s.leadType === 'inbound_form' || s.leadType === 'linkedin_post' || s.addedManually) return null;
@@ -36,10 +41,15 @@ function techCompanyReason(lead) {
   if (kind === 'it_services') return 'IT services / consulting firm (eligibility agent): a competitor';
   if (kind === 'big_tech') return 'part of a big technology group (eligibility agent)';
   const linkedinIndustry = company.linkedinIndustry || '';
-  if (IT_SERVICES_LINKEDIN_INDUSTRY.test(linkedinIndustry)) return `IT services / consulting firm (LinkedIn: ${linkedinIndustry})`;
+  // LinkedIn files many SaaS product companies (Dropbox, Twilio, Samsara) under
+  // "IT services": a SaaS product company, as the eligibility check read it from
+  // the source, is kept whatever LinkedIn's label (user, 2026-12-08: "We want only
+  // SaaS companies, which developed products ... keep those"). Other companies
+  // with that label (Cologix, a data-centre company) stay hidden.
+  if (IT_SERVICES_LINKEDIN_INDUSTRY.test(linkedinIndustry) && !isSaasProduct(lead)) return `IT services / consulting firm (LinkedIn: ${linkedinIndustry})`;
   if (company.aiIndustry && /^it services/i.test(company.aiIndustry)) return `IT services / consulting firm (${company.aiIndustry})`;
   const match = [company.description, company.linkedinDescription].filter(Boolean).join(' ').match(IT_SERVICES_DESCRIPTION);
   return match ? `IT services / consulting firm ("${match[0]}")` : null;
 }
 
-module.exports = { techCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY };
+module.exports = { techCompanyReason, isSaasProduct, IT_SERVICES_LINKEDIN_INDUSTRY };
