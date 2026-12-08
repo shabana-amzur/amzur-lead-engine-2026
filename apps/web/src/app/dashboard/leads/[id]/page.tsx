@@ -38,6 +38,7 @@ const ERP_STATUS_TONE: Record<string, string> = {
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'approach', label: 'Approach' },
+  { id: 'india', label: 'India presence' },
   { id: 'company', label: 'Company' },
   { id: 'source', label: 'Source' },
 ] as const;
@@ -220,6 +221,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const fromWebsite = isInboundLead(lead);
   // The company is known (not a LinkedIn author, nor a website enquiry from a personal email address).
   const companyKnown = !fromLinkedIn && !(fromWebsite && !signals.inbound?.businessEmail && !signals.inbound?.company);
+  // India presence is checked for companies found by the scan, not LinkedIn authors or website enquiries.
+  const showIndia = companyKnown && !fromLinkedIn && !fromWebsite;
   // Company profile looked up by the API (description, official website, LinkedIn page).
   const profile: {
     description?: string | null;
@@ -462,7 +465,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
           <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
-              {TABS.filter((t) => t.id !== 'company' || companyKnown || fromLinkedIn).map((t) => (
+              {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia)).map((t) => (
                 <button
                   key={t.id}
                   onClick={() => selectTab(t.id)}
@@ -873,11 +876,13 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           </div>
         )}
 
+        {/* India presence: its own tab beside Approach (user, 2026-12-08), checked on request. */}
+        {tab === 'india' && showIndia && <IndiaPresence lead={lead} onChange={() => mutate()} />}
+
         {/* Company: what we know about the organisation. */}
         {tab === 'company' && (
           <div className="space-y-4">
             {companyKnown && <CompanyIntelligence lead={lead} onChange={() => mutate()} showNews={!fromWebsite} />}
-            {companyKnown && !fromLinkedIn && !fromWebsite && <IndiaPresence lead={lead} onChange={() => mutate()} />}
             {fromLinkedIn && (
               <section className="bg-white border border-gray-200 rounded-lg p-5">
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Company</h2>
