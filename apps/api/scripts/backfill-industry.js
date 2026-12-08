@@ -42,7 +42,8 @@ const SPLIT_FROM = {
   // Distribution & Wholesale added as a priority industry (2026-12-02).
   'Retail & Consumer': ['Manufacturing', 'Distribution & Wholesale'],
   Manufacturing: ['Distribution & Wholesale'],
-  Other: ['Manufacturing', 'Distribution & Wholesale', 'Insurance', ...HEALTH_SPLITS],
+  // Financial Services became a priority industry (2026-12-08).
+  Other: ['Manufacturing', 'Distribution & Wholesale', 'Insurance', 'Financial Services', ...HEALTH_SPLITS],
   Healthcare: HEALTH_SPLITS,
   // Insurance became its own priority industry (2026-12-01).
   'Financial Services': ['Insurance'],

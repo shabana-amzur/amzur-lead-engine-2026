@@ -9,7 +9,8 @@ export const INDUSTRY_OPTIONS = [
   { value: 'Retail & Consumer', label: 'Retail', icon: '🛍️', priority: true, badge: 'bg-sky-100 text-sky-800' },
   { value: 'Manufacturing', label: 'Manufacturing', icon: '🏭', priority: true, badge: 'bg-lime-100 text-lime-800' },
   { value: 'Distribution & Wholesale', label: 'Distribution & Wholesale', icon: '🚚', priority: true, badge: 'bg-orange-100 text-orange-800' },
-  { value: 'Financial Services', label: 'Financial Services', icon: '🏦', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  // Priority since 2026-12-08 (user: "Add finance industry as well").
+  { value: 'Financial Services', label: 'Financial Services', icon: '🏦', priority: true, badge: 'bg-emerald-100 text-emerald-800' },
   { value: 'Technology', label: 'Technology', icon: '💻', priority: false, badge: 'bg-gray-100 text-gray-700' },
   // Set from the buyer, not keywords: education RFPs (schools, districts, colleges, universities), since 2026-12-07.
   { value: 'Education', label: 'Education', icon: '🎓', priority: false, badge: 'bg-gray-100 text-gray-700' },

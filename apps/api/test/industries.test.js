@@ -58,3 +58,12 @@ test('Distribution & Wholesale is a priority industry for distributors and whole
   // Makers stay Manufacturing.
   assert.equal(classify('Steel roofing manufacturer with a factory and production line'), 'Manufacturing');
 });
+
+test('Financial Services is a priority industry (user, 2026-12-08: "Add finance industry as well")', () => {
+  assert.equal(industries.industries.find((i) => i.name === 'Financial Services').priority, true);
+  assert.equal(classify('Neobank raises Series B to expand payment processing'), 'Financial Services');
+  assert.equal(classify('Regional credit unions modernise core banking'), 'Financial Services');
+  // Insurers stay Insurance; distributors stay Distribution & Wholesale.
+  assert.equal(classify('Life insurance carrier hiring claims and underwriting engineers'), 'Insurance');
+  assert.equal(classify('Wholesale distributor of building materials'), 'Distribution & Wholesale');
+});

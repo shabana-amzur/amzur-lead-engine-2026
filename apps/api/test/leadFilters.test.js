@@ -28,6 +28,10 @@ const BUYERS = {
     'Can anyone recommend a web development company to build our website and customer portal?',
   'owner of several businesses asking for a partner':
     'I run three distribution companies and our businesses need a NetSuite partner. Can anyone recommend a NetSuite implementation partner?',
+  'only ask is "looking to connect with" a development company (Factor4, 2026-12-08)':
+    'Factor4 is looking to connect with a software development company to help build our platform.',
+  'only ask is "looking to partner with" (credit union, 2026-12-08)':
+    'Our credit union is looking to partner with a software development company to modernize our loan origination system.',
   'buyer looking to connect with a specific kind of partner':
     'We are looking to connect with a NetSuite implementation partner for our distribution business. Can anyone recommend a NetSuite partner?',
   'company that already has a fractional CTO':
@@ -36,6 +40,8 @@ const BUYERS = {
 
 // Not buyers or not Amzur work: must be skipped, for this reason.
 const NOT_LEADS = {
+  'networking, not asking for a provider (2026-12-08)':
+    ['We are looking to connect with CFOs and finance leaders in the distribution space.', /not asking for a provider/],
   // Amzur doesn't do SAP (user, 2026-12-07); was a kept buyer before then.
   'SAP implementation partner (Namrata Kumari, Kenya)': [
     'Looking for an SAP Implementation Partner in Kenya! We are actively seeking a reliable and experienced SAP Implementation Partner based in Kenya for an upcoming SAP S/4HANA Public Cloud Implementation Project.',

@@ -216,7 +216,7 @@ const INDUSTRY_NOTES: Record<string, { angle: string; watch: string }> = {
     watch: 'Expect vendor-risk and security reviews (SOC 2, data residency); regulatory change and renewal seasons drive timing.',
   },
   'Financial Services': {
-    angle: 'Financial-services buyers prioritise risk, auditability and data security. Show controlled delivery, access management and audit trails.',
+    angle: 'Financial-services buyers (banks, credit unions, lenders, payments and wealth / fintech companies) prioritise risk, auditability and data security. Lead with core-system integration, legacy modernization, data platforms and automation of manual back-office work, delivered with access management and audit trails.',
     watch: 'Vendor risk assessments (SOC 2, data residency) are usually required.',
   },
   Manufacturing: {

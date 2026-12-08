@@ -439,6 +439,26 @@ const SEARCHES = [
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite user asking on LinkedIn for NetSuite help',
   },
+  // Priority industries without LinkedIn asks of their own (user, 2026-12-08:
+  // "Do Linkedin search also for these industries as well"): distributors and
+  // wholesalers (ERP / warehouse / inventory), and banks, credit unions, lenders
+  // and fintechs (core systems, software, data, automation). Once a day.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    dailyOnly: true,
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations" OR "looking to connect with" OR "looking to partner with") (distributor OR wholesaler OR "wholesale distribution" OR "distribution business") (ERP OR NetSuite OR WMS OR "warehouse management" OR "inventory management" OR EDI OR "order management")' + LINKEDIN_EXCLUDE,
+    lob: 'auto',
+    intent: 'Distributor / wholesaler asked on LinkedIn for ERP, warehouse or inventory help',
+  },
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    dailyOnly: true,
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "looking to connect with" OR "looking to partner with") (bank OR "credit union" OR fintech OR lender OR "wealth management") ("core banking" OR "loan origination" OR "digital banking" OR "software development" OR "development partner" OR automation OR "data platform" OR "legacy modernization")' + LINKEDIN_EXCLUDE,
+    lob: 'auto',
+    intent: 'Bank / credit union / fintech asked on LinkedIn for software, data or automation help',
+  },
   // Africa (NetSuite ERP only; tier 1 countries). Few such posts are indexed,
   // so these run once a day with the full scan, not every 2 hours (dailyOnly).
   {

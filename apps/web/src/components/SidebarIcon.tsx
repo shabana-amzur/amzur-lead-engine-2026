@@ -187,6 +187,12 @@ const PATHS: Record<string, ReactNode> = {
       <circle cx="17.5" cy="18.5" r="2" />
     </>
   ),
+  bank: (
+    <>
+      <path d="M3 21h18M3 10h18M12 3l9 5H3l9-5z" />
+      <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" />
+    </>
+  ),
   factory: (
     <>
       <path d="M2 20h20M4 20V9l5 3V9l5 3V9l5 3v8" />
@@ -218,6 +224,7 @@ export const INDUSTRY_ICONS: Record<string, string> = {
   'Retail & Consumer': 'retail',
   Manufacturing: 'factory',
   'Distribution & Wholesale': 'truck',
+  'Financial Services': 'bank',
 };
 
 export default function SidebarIcon({ name, className = 'w-4 h-4' }: { name: string; className?: string }) {

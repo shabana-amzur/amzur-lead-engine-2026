@@ -357,6 +357,7 @@ const SIDEBAR_SHORT: Record<string, string> = {
   'Pharma & Life Sciences': 'Pharma & Life Sci.',
   'MedTech & Diagnostics': 'MedTech',
   'Distribution & Wholesale': 'Distribution',
+  'Financial Services': 'Finance',
 };
 
 // Signal-type colours for the opportunities bar: fixed slot per type, in

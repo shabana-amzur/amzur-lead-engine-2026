@@ -10,7 +10,8 @@
 //   Fit with Amzur       up to 15  5 per Amzur service area named in the need
 //   Recency              up to 15  15 when posted today, 0 at 20 days
 //   Priority industry        5     priority industries in config/industries.json
-//                                  (Healthcare, Pharma, MedTech, Insurance, Energy, Retail, Manufacturing)
+//                                  (Healthcare, Pharma, MedTech, Insurance, Energy, Retail, Manufacturing,
+//                                  Distribution, Financial Services)
 //   Target region        up to 10  USA 10 (first priority); UAE, Europe or Africa tier 1 5; Africa tier 2 3
 //   Contact found            5     a decision maker's email revealed
 // CommonJS so scripts can require it too.
