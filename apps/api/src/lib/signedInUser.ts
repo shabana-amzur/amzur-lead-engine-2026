@@ -8,7 +8,8 @@ import jwt from 'jsonwebtoken';
 import { Request } from 'express';
 
 // sid: the sign-in this session came from (SignIn table; sessions since 2026-12-08).
-export type SignedInUser = { userId: string; email: string; name?: string; picture?: string; sid?: string };
+// iat: when the token was issued (seconds), used for sessions from before the sign-in log.
+export type SignedInUser = { userId: string; email: string; name?: string; picture?: string; sid?: string; iat?: number };
 
 // In production a real secret is required: the fallback is public (it is in
 // this repository), so tokens signed with it could be forged.
@@ -24,7 +25,7 @@ export function signedInUser(req: Request): SignedInUser | null {
   if (!token || !secret) return null;
   try {
     const decoded = jwt.verify(token, secret) as any;
-    return decoded && decoded.email ? { userId: decoded.userId, email: decoded.email, name: decoded.name, picture: decoded.picture, sid: decoded.sid } : null;
+    return decoded && decoded.email ? { userId: decoded.userId, email: decoded.email, name: decoded.name, picture: decoded.picture, sid: decoded.sid, iat: decoded.iat } : null;
   } catch {
     return null;
   }

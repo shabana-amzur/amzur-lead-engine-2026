@@ -171,7 +171,25 @@ model SignIn {
   lastSeenAt DateTime @default(now())
   browser    String?
   device     String?
+  // Sessions that started before the sign-in log (2026-12-08): recorded when first seen.
+  beforeLog  Boolean  @default(false)
 
   @@index([email])
   @@index([signedInAt])
+}
+
+// What each signed-in person opened (admin journey, user 2026-12-08): dashboard
+// lists and lead pages. Written by POST /api/activity/view.
+model PageView {
+  id        String   @id @default(cuid())
+  email     String
+  name      String?
+  sessionId String?
+  path      String
+  label     String?
+  leadId    String?
+  at        DateTime @default(now())
+
+  @@index([email, at])
+  @@index([at])
 }

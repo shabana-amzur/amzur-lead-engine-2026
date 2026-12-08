@@ -1,9 +1,21 @@
 // The sign-in log (user, 2026-12-08): each Google sign-in is saved with the
 // browser and device it came from, and its last activity is moved on while the
-// session is used, at most every 5 minutes per session (a serverless instance
+// session is used, at most once a minute per session (a serverless instance
 // remembers only its own touches, so a few extra writes can happen).
+// Sessions from before the log (no sid in the token) get a row of their own,
+// with a stable id from the email and the token's issue time, when first seen.
+const crypto = require('node:crypto');
 
-const TOUCH_EVERY_MS = 5 * 60 * 1000;
+const TOUCH_EVERY_MS = 60 * 1000;
+// "Online now": used the dashboard in the last 5 minutes.
+const ONLINE_MS = 5 * 60 * 1000;
+
+/** The SignIn row id for this session: its sid, or a stable id for a session from before the log. */
+function sessionKey(user) {
+  if (!user || !user.email) return null;
+  if (user.sid) return user.sid;
+  return `pre_${crypto.createHash('sha1').update(`${user.email}|${user.iat || ''}`).digest('hex').slice(0, 24)}`;
+}
 const touched = new Map();
 
 /** True when this session's last activity should be saved now. */
@@ -35,4 +47,4 @@ function describeDevice(userAgent) {
   return { browser, device };
 }
 
-module.exports = { shouldTouch, describeDevice, TOUCH_EVERY_MS };
+module.exports = { shouldTouch, describeDevice, sessionKey, TOUCH_EVERY_MS, ONLINE_MS };

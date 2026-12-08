@@ -47,7 +47,7 @@ test('only the admin sees the sign-in log (2026-12-08)', () => {
   }
 });
 
-test('the sign-in log names the browser and device, and saves activity at most every 5 minutes', () => {
+test('the sign-in log names the browser and device, and saves activity at most once a minute', () => {
   const { describeDevice, shouldTouch, TOUCH_EVERY_MS } = require('../src/lib/signIns');
   assert.deepEqual(
     describeDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
@@ -63,7 +63,7 @@ test('the sign-in log names the browser and device, and saves activity at most e
   );
   const now = 1_000_000_000;
   assert.equal(shouldTouch('session-a', now), true);
-  assert.equal(shouldTouch('session-a', now + 60_000), false);
+  assert.equal(shouldTouch('session-a', now + 30_000), false);
   assert.equal(shouldTouch('session-a', now + TOUCH_EVERY_MS), true);
   assert.equal(shouldTouch(undefined, now), false);
 });

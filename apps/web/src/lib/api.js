@@ -93,6 +93,14 @@ export const authAPI = {
 // Admin only (ADMIN_EMAILS on the API): who signed in to the dashboard and when.
 export const adminAPI = {
   signIns: async (days = 30) => fetchAPI(`/api/admin/sign-ins?days=${days}`),
+  journey: async (email, days = 30) => fetchAPI(`/api/admin/journey?email=${encodeURIComponent(email)}&days=${days}`),
+};
+
+// What the signed-in person opens, for the admin's journey view (api routes/activity.ts).
+// Fire and forget: a failure never affects the page.
+export const activityAPI = {
+  view: (path, view) =>
+    fetchAPI('/api/activity/view', { method: 'POST', body: JSON.stringify({ path, view }) }).catch(() => null),
 };
 
 // Leads API

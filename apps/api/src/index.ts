@@ -8,12 +8,13 @@ import leadsRoutes from './routes/leads';
 import discoveryRoutes from './routes/discovery';
 import inboundRoutes from './routes/inbound';
 import adminRoutes from './routes/admin';
+import activityRoutes from './routes/activity';
 import prisma from './lib/prisma';
 import { signedInUser } from './lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { isOpen, emailAllowed, allowedDomains } = require('./lib/apiAccess');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { shouldTouch } = require('./lib/signIns');
+const { shouldTouch, sessionKey, describeDevice } = require('./lib/signIns');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -45,8 +46,22 @@ app.use('/api', async (req, res, next) => {
     return res.status(403).json({ error: `Only ${allowedDomains().map((d: string) => `@${d}`).join(', ')} accounts can use the dashboard.`, signIn: true });
   }
   // The sign-in log's "last active" (lib/signIns.js).
-  if (shouldTouch(user.sid)) {
-    await prisma.signIn.update({ where: { id: user.sid }, data: { lastSeenAt: new Date() } }).catch(() => null);
+  const key = sessionKey(user);
+  if (shouldTouch(key)) {
+    const now = new Date();
+    if (user.sid) {
+      await prisma.signIn.update({ where: { id: user.sid }, data: { lastSeenAt: now } }).catch(() => null);
+    } else {
+      // Signed in before the log started: record the session when first seen.
+      const { browser, device } = describeDevice(req.headers['user-agent']);
+      await prisma.signIn
+        .upsert({
+          where: { id: key },
+          create: { id: key, email: user.email, name: user.name || null, signedInAt: user.iat ? new Date(user.iat * 1000) : now, lastSeenAt: now, browser, device, beforeLog: true },
+          update: { lastSeenAt: now },
+        })
+        .catch(() => null);
+    }
   }
   next();
 });
@@ -56,6 +71,7 @@ app.use('/api/leads', leadsRoutes);
 app.use('/api/scan', discoveryRoutes);
 app.use('/api/inbound', inboundRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/activity', activityRoutes);
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

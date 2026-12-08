@@ -1,7 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
-import { authAPI, leadsAPI, scanAPI } from '@/lib/api';
+import { activityAPI, authAPI, leadsAPI, scanAPI } from '@/lib/api';
 import { LOB_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '@/lib/lobs';
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isLinkedInLead, leadSource } from '@/lib/sources';
@@ -468,6 +468,8 @@ export default function DashboardPage() {
 
   const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant' | 'verified' | 'netsuite-unverified') => {
     setActiveView(view);
+    // The list opened, for the admin's journey view (the page itself is recorded by AuthGate).
+    if (view !== activeView) activityAPI.view('/dashboard', view);
     setFilters(NO_FILTERS);
     if (view === 'dashboard' || view === 'older' || view === 'not-relevant' || view === 'verified' || view === 'netsuite-unverified') {
       document.getElementById('dashboard-main')?.scrollTo({ top: 0, behavior: 'smooth' });

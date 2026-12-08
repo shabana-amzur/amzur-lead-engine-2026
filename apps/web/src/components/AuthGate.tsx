@@ -11,9 +11,10 @@
 // on a soft background; on the left an auto-playing carousel of what the tool
 // does, on the right the sign-in form.
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import SidebarIcon from '@/components/SidebarIcon';
-import { authAPI } from '@/lib/api';
+import { activityAPI, authAPI } from '@/lib/api';
 import { signOut, useMarketingUser } from '@/lib/marketingUser';
 
 const BRAND = '#2f0a4d';
@@ -251,6 +252,12 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       if (!(error instanceof TypeError)) signOut();
     });
   }, [user?.email]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Each page opened, for the admin's journey view (lead pages carry the lead's id).
+  const pathname = usePathname();
+  useEffect(() => {
+    if (user && pathname) activityAPI.view(pathname);
+  }, [user?.email, pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return null;
   if (user) return <>{children}</>;
