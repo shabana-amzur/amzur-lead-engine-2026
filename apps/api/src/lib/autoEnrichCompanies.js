@@ -92,7 +92,8 @@ function enrichedUpdate(lead, company, at) {
   if (company.revenue) data.revenue = company.revenue;
   if (company.employees) data.employees = company.employees;
   // "Other" on the dashboard: Apollo's industry often names it.
-  if (!lead.industry || lead.industry === industryConfig.fallback) {
+  // Not when the industry was checked company by company (signals.industryChecked).
+  if ((!lead.industry || lead.industry === industryConfig.fallback) && !s.industryChecked) {
     const industry = industryFrom([company.industry, ...(company.keywords || []), company.description].filter(Boolean).join(' · '));
     if (industry !== industryConfig.fallback) data.industry = industry;
   }

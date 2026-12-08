@@ -68,6 +68,8 @@ async function main() {
 
   const changes = [];
   for (const lead of leads) {
+    // Industries checked company by company (signals.industryChecked, 2026-12-08) stay as set.
+    if (lead.signals?.industryChecked) continue;
     const context = lead.signals && typeof lead.signals === 'object' ? lead.signals.searchContext || '' : '';
     const title = lead.signals && typeof lead.signals === 'object' ? lead.signals.sourceTitle || '' : '';
     const industry = classifyIndustry(`${lead.companyName} ${title} ${context}`, lead.companyName);
