@@ -146,6 +146,10 @@ export const leadsAPI = {
   updateWorkflow: async (id, changes) =>
     fetchAPI(`/api/leads/${id}/workflow`, { method: 'PATCH', body: JSON.stringify(changes) }),
 
+  // A team note, found by its time: edit its text, or delete it (author or admin only).
+  editNote: async (id, at, text) => fetchAPI(`/api/leads/${id}/notes`, { method: 'PATCH', body: JSON.stringify({ at, text }) }),
+  deleteNote: async (id, at) => fetchAPI(`/api/leads/${id}/notes`, { method: 'PATCH', body: JSON.stringify({ at, remove: true }) }),
+
   teamMembers: async () => fetchAPI('/api/leads/team/members'),
 
   // Run the eligibility agent again on one lead (needs Google sign-in; uses the AI model).

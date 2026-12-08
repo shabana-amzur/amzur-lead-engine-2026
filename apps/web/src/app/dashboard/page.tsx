@@ -1419,7 +1419,7 @@ export default function DashboardPage() {
                       </th>
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Company</th>
                       {verifiedView && (
-                        <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Email sent, and who the call is scheduled with">
+                        <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Primary email sent, and who the call is scheduled with">
                           Follow-up stage
                         </th>
                       )}

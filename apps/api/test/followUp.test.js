@@ -20,7 +20,7 @@ test('email sent records who and when, and is logged', () => {
   assert.strictEqual(workflow.emailSent, true);
   assert.strictEqual(workflow.emailSentBy, 'Shabana');
   assert.ok(workflow.emailSentAt);
-  assert.deepStrictEqual(entries, [['email_sent', 'Email sent (Shabana)']]);
+  assert.deepStrictEqual(entries, [['email_sent', 'Primary email sent (Shabana)']]);
   applyFollowUp(workflow, { emailSent: false }, 'Shabana');
   assert.strictEqual(workflow.emailSent, false);
   assert.strictEqual(workflow.emailSentBy, null);

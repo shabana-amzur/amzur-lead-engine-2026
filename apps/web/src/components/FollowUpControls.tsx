@@ -1,6 +1,6 @@
 'use client';
 
-// Follow-up on a verified lead: an "Email sent" checkbox, "Call scheduled
+// Follow-up on a verified lead: a "Primary email sent" checkbox, "Call scheduled
 // with" (a person picked = call scheduled; "Not scheduled" clears it), and the lead status (Cold / Negative / Positive /
 // Closure). Shown only once a lead is ticked "Verified"; the API refuses these
 // on other leads. Needs Google sign-in, like Verified, so the activity log
@@ -100,7 +100,7 @@ export default function FollowUpControls({ lead, onChange, compact = false, part
   return (
     <div className={`flex ${compact ? 'flex-col gap-1.5' : 'flex-wrap items-center gap-x-4 gap-y-2'}`} onClick={(event) => event.stopPropagation()}>
       {showStage && (
-      <Box checked={state.emailSent} label="Email sent" disabled={disabled} title={hint || (state.emailSent ? 'Untick if no email was sent' : 'Tick once an email is sent')} onClick={toggleEmail} />
+      <Box checked={state.emailSent} label="Primary email sent" disabled={disabled} title={hint || (state.emailSent ? 'Untick if the primary email was not sent' : 'Tick once the primary email is sent')} onClick={toggleEmail} />
       )}
 
       {showStage && (

@@ -3,9 +3,12 @@
 // Team notes on a verified lead: what happened with it (call summary, status
 // update, next step). Each note is an entry of type 'note' in the lead's
 // activity log (PATCH /api/leads/:id/workflow with { note }), saved with the
-// signed-in person's name and email and the time.
+// signed-in person's name and email and the time. Its author (or the admin)
+// can edit or delete it (PATCH /api/leads/:id/notes, 2026-12-08).
 import { useState } from 'react';
-import { leadsAPI } from '@/lib/api';
+import useSWR from 'swr';
+import { authAPI, leadsAPI } from '@/lib/api';
+import { useMarketingUser } from '@/lib/marketingUser';
 
 const MAX = 2000;
 
@@ -16,6 +19,98 @@ export function leadNotes(lead: any): any[] {
 }
 
 const author = (note: any) => note.name || note.by || 'Someone';
+
+// Can the signed-in person change this note: its author, or the admin.
+function useCanChange() {
+  const user = useMarketingUser();
+  const { data: session } = useSWR(user ? '/api/auth/verify' : null, () => authAPI.verify());
+  return (note: any) => !!user && (String(note.by || '').toLowerCase() === String(user.email || '').toLowerCase() || !!session?.admin);
+}
+
+// One saved note, with Edit and Delete for its author (or the admin).
+// small: the dashboard's Verified list (short text, smaller type).
+function NoteItem({ lead, note, onChange, small = false }: { lead: any; note: any; onChange?: () => void; small?: boolean }) {
+  const canChange = useCanChange()(note);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(note.detail || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const run = async (action: () => Promise<any>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await action();
+      setEditing(false);
+      onChange?.();
+    } catch (err: any) {
+      setError(err?.message || 'Could not change the note');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveEdit = () => {
+    const value = text.trim();
+    if (!value || value === note.detail) return setEditing(false);
+    run(() => leadsAPI.editNote(lead.id, note.at, value));
+  };
+  const remove = () => {
+    if (window.confirm('Delete this note?')) run(() => leadsAPI.deleteNote(lead.id, note.at));
+  };
+  const size = small ? 'text-[11px]' : 'text-sm';
+
+  if (editing) {
+    return (
+      <div>
+        <textarea
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value.slice(0, MAX))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveEdit();
+            if (e.key === 'Escape') setEditing(false);
+          }}
+          rows={small ? 3 : 2}
+          className={`w-full rounded-md border border-blue-400 bg-white px-2 py-1 ${small ? 'text-xs' : 'text-sm'} focus:outline-none focus:ring-1 focus:ring-blue-500`}
+        />
+        <div className="mt-1 flex items-center gap-2">
+          <button type="button" onClick={saveEdit} disabled={busy || !text.trim()} className="rounded bg-blue-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40">
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          <button type="button" onClick={() => { setText(note.detail || ''); setEditing(false); }} className="text-xs text-gray-500 hover:text-gray-800">
+            Cancel
+          </button>
+        </div>
+        {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className={`${small ? 'line-clamp-3 ' : ''}whitespace-pre-wrap break-words ${size} text-gray-800`} title={small ? note.detail : undefined}>
+        {note.detail}
+      </div>
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-gray-500" title={note.by}>
+        <span>
+          {author(note)} · {small ? new Date(note.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : when(note.at)}
+          {note.editedAt ? ' · edited' : ''}
+        </span>
+        {canChange && (
+          <>
+            <button type="button" onClick={() => { setText(note.detail || ''); setEditing(true); }} disabled={busy} className="font-medium text-blue-700 hover:text-blue-900">
+              Edit
+            </button>
+            <button type="button" onClick={remove} disabled={busy} className="font-medium text-red-600 hover:text-red-800">
+              {busy ? 'Deleting…' : 'Delete'}
+            </button>
+          </>
+        )}
+      </div>
+      {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
+    </div>
+  );
+}
 const when = (at: string) =>
   new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -74,10 +169,7 @@ export default function LeadNotes({ lead, onChange }: { lead: any; onChange?: ()
         <ul className="mt-3 space-y-2">
           {notes.map((item, i) => (
             <li key={`${item.at}-${i}`} className="rounded-md border border-gray-100 bg-gray-50 px-3 py-2">
-              <div className="whitespace-pre-wrap break-words text-sm text-gray-800">{item.detail}</div>
-              <div className="mt-1 text-[11px] text-gray-500" title={item.by}>
-                {author(item)} · {when(item.at)}
-              </div>
+              <NoteItem lead={lead} note={item} onChange={onChange} />
             </li>
           ))}
         </ul>
@@ -138,11 +230,8 @@ export function QuickNote({ lead, onChange, className = 'w-56' }: { lead: any; o
       </div>
       {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
       {latest && (
-        <div className="mt-1.5 border-t border-gray-100 pt-1.5 text-[11px] text-gray-700" title={latest.detail}>
-          <span className="line-clamp-3 whitespace-pre-wrap break-words">{latest.detail}</span>
-          <span className="text-gray-400">
-            {author(latest)} · {new Date(latest.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-          </span>
+        <div className="mt-1.5 border-t border-gray-100 pt-1.5">
+          <NoteItem key={latest.at} lead={lead} note={latest} onChange={onChange} small />
         </div>
       )}
     </div>

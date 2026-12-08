@@ -26,7 +26,7 @@ function applyFollowUp(workflow, body, who) {
 
   if (body.emailSent !== undefined) {
     const sent = body.emailSent === true;
-    if (sent !== !!workflow.emailSent) entries.push(['email_sent', sent ? `Email sent (${who})` : `Email sent unticked (${who})`]);
+    if (sent !== !!workflow.emailSent) entries.push(['email_sent', sent ? `Primary email sent (${who})` : `Primary email sent unticked (${who})`]);
     workflow.emailSent = sent;
     workflow.emailSentAt = sent ? workflow.emailSentAt || now : null;
     workflow.emailSentBy = sent ? workflow.emailSentBy || who : null;

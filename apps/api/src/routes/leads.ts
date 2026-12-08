@@ -3,6 +3,8 @@ import prisma from '../lib/prisma';
 import { AuthRequest, authenticateToken } from '../middleware/auth';
 import { signedInUser } from '../lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { isAdmin } = require('../lib/apiAccess');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, HIRING_MAX_AGE_DAYS, HIRING_ARCHIVE_DAYS, maxAgeFor, archiveFor, isHiringLead, isRecent, ageInDays } = require('../config/recency');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { checkIcp } = require('../lib/icp');
@@ -1055,6 +1057,44 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Workflow update failed:', error);
     res.status(500).json({ error: 'Failed to update the lead' });
+  }
+});
+
+// Edit or delete a team note (user, 2026-12-08). A note is found by its time
+// (signals.activity entry of type 'note'); only its author, or the admin, may
+// change it. An edit keeps the note's place and marks it edited; a delete
+// removes it and logs that a note was deleted.
+router.patch('/:id/notes', async (req: AuthRequest, res: Response) => {
+  try {
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google to change notes.' });
+    const { at, text, remove } = req.body || {};
+    if (!at) return res.status(400).json({ error: 'Which note? (at is required)' });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead) return res.status(404).json({ error: 'Lead not found' });
+    const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
+    const activity: any[] = Array.isArray(signals.activity) ? signals.activity : [];
+    const index = activity.findIndex((entry) => entry?.type === 'note' && entry.at === at);
+    if (index < 0) return res.status(404).json({ error: 'That note no longer exists.' });
+    const note = activity[index];
+    if (String(note.by || '').toLowerCase() !== user.email.toLowerCase() && !isAdmin(user.email)) {
+      return res.status(403).json({ error: 'Only the person who wrote a note can change it.' });
+    }
+    let next: any[];
+    if (remove === true) {
+      next = activity.filter((_, i) => i !== index);
+      req.user = { userId: user.userId, email: user.email };
+      next = logActivity({ activity: next }, req, 'note_deleted', `Deleted a note by ${note.name || note.by}`);
+    } else {
+      const detail = String(text || '').trim().slice(0, 2000);
+      if (!detail) return res.status(400).json({ error: 'The note is empty: delete it instead.' });
+      next = activity.map((entry, i) => (i === index ? { ...entry, detail, editedAt: new Date().toISOString(), editedBy: user.name || user.email } : entry));
+    }
+    const updated = await prisma.lead.update({ where: { id: lead.id }, data: { signals: { ...signals, activity: next } } });
+    res.json({ lead: withChecks(updated) });
+  } catch (error) {
+    console.error('Note change failed:', error);
+    res.status(500).json({ error: 'Could not change the note' });
   }
 });
 
