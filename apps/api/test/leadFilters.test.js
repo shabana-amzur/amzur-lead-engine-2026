@@ -334,3 +334,22 @@ test("Company websites: a data vendor's page about the company is not its websit
   assert.equal(notOfficial('https://www.elementbiosciences.com'), false);
   assert.equal(notOfficial('https://www.ui.com'), false);
 });
+
+test('Company profiles: a longer name that only starts with the lead\'s is another company unless something confirms it (flagged 2026-12-09)', () => {
+  const { matchScore, companyKey } = require('../src/lib/companyProfile');
+  const fits = (lead, profile, hints = {}) => matchScore(profile, companyKey(lead), { ...hints, sourceKey: companyKey(hints.text) }) >= 3;
+  const li = (slug) => `https://www.linkedin.com/company/${slug}`;
+  // Minuteman (security integrator buying First Signal) got Minuteman International, a floor-cleaner maker.
+  const minuteman = { name: 'Minuteman International', linkedinUrl: li('minutemaninternational'), description: 'Minuteman International is a manufacturer of maintenance products for commercial and industrial use.' };
+  assert.equal(fits('Minuteman', minuteman, { text: 'Minuteman acquires First Signal to expand healthcare technology expertise' }), false);
+  // Ethos (insurance tech) got a 4-person "Ethos Life Agency".
+  assert.equal(fits('Ethos Life', { name: 'Ethos Life Agency', linkedinUrl: li('ethos-life-agency') }, { text: 'Job Application for Staff Site Reliability Engineer at Ethos Life' }), false);
+  // The source uses the full name: still a match.
+  assert.equal(fits('Minuteman', minuteman, { text: 'Minuteman International names new CFO' }), true);
+  // Real matches keep working: neutral extra words, own website, industry, exact name.
+  assert.equal(fits('Stavtar', { name: 'Stavtar Solutions', linkedinUrl: li('stavtar-solutions') }), true);
+  assert.equal(fits('OneStream', { name: 'OneStream Software', linkedinUrl: li('onestream-software') }), true);
+  assert.equal(fits('Caseware', { name: 'Caseware International Inc', linkedinUrl: li('caseware-international-inc'), website: 'https://www.caseware.com' }), true);
+  assert.equal(fits('Axle', { name: 'Axle Health', linkedinUrl: li('axle-health'), description: 'Scheduling software for home healthcare' }, { industry: 'Healthcare' }), true);
+  assert.equal(fits('Neo4j', { name: 'Neo4j', linkedinUrl: li('neo4j') }), true);
+});

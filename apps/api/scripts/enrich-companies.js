@@ -42,7 +42,7 @@ async function main() {
       const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
       let profile = null;
       try {
-        profile = await findCompanyProfile(lead.companyName, { industry: lead.industry, sourceUrl: signals.tavilyUrl });
+        profile = await findCompanyProfile(lead.companyName, { industry: lead.industry, sourceUrl: signals.tavilyUrl, text: `${signals.sourceTitle || ''} ${signals.searchContext || ''}` });
       } catch (error) {
         console.log(`- ${lead.companyName}: lookup failed (${error.message}); will retry next deploy`);
         continue;

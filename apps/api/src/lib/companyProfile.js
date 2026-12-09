@@ -214,6 +214,11 @@ function siteResemblesName(url, names) {
   );
 }
 
+// Words a full company name (or its LinkedIn address) can add to the short name
+// a source uses that don't make it a different company: "Stavtar" -> Stavtar
+// Solutions, "Whirlpool" -> whirlpool-corporation, "Checkr" -> checkr-com.
+const NEUTRAL_EXTRA = /^(solutions|software|group|holdings|labs|global|limited|plc|gmbh|ag|sa|bv|pty|io|hq|app|ai|the|inc|llc|ltd|corp|corporation|co|company|technologies|technology|tech|com|us|usa)+$/;
+
 // How likely a parsed profile is the lead's company.
 function matchScore(profile, key, hints) {
   let score = 0;
@@ -221,8 +226,13 @@ function matchScore(profile, key, hints) {
   else if (profile.name && companyKey(profile.name).startsWith(key)) score += 1;
   const slug = (profile.linkedinUrl || '').split('/company/')[1]?.replace(/[^a-z0-9]/gi, '').toLowerCase() || '';
   const site = host(profile.website || '').split('.')[0].replace(/[^a-z0-9]/g, '');
+  // A LinkedIn page that only starts with the name can be another company: "Minuteman" (a security integrator in the news) matched
+  // minutemaninternational, a floor-cleaner maker (user, 2026-12-09). Its extra
+  // words count only when they say nothing about the company or the source
+  // uses the full name too.
+  const longerFits = (longer, candidate) => NEUTRAL_EXTRA.test(longer.slice(candidate.length)) || (hints.sourceKey || '').includes(longer);
   for (const candidate of [key, hints.boardSlug].filter(Boolean)) {
-    if (slug && (slug === candidate || slug.startsWith(candidate))) score += 2;
+    if (slug && (slug === candidate || (slug.startsWith(candidate) && longerFits(slug, candidate)))) score += 2;
     if (site && (site === candidate || candidate.startsWith(site))) score += 2;
   }
   const industryHint = INDUSTRY_HINTS[hints.industry];
@@ -232,7 +242,8 @@ function matchScore(profile, key, hints) {
 
 /**
  * @param {string} companyName
- * @param {{ industry?: string, sourceUrl?: string }} [hints]
+ * @param {{ industry?: string, sourceUrl?: string, text?: string }} [hints] text: the source's title and text,
+ *   where a longer name ("Minuteman International") may appear
  * @returns {Promise<object|null>} profile or null when nothing reliable was found.
  */
 async function findCompanyProfile(companyName, hints = {}) {
@@ -265,7 +276,7 @@ async function findCompanyProfile(companyName, hints = {}) {
       .filter(Boolean),
   ];
   const ranked = profiles
-    .map((profile) => ({ profile, score: matchScore(profile, key, { boardSlug, industry: hints.industry }) }))
+    .map((profile) => ({ profile, score: matchScore(profile, key, { boardSlug, industry: hints.industry, sourceKey: companyKey(hints.text) }) }))
     .filter((entry) => entry.score >= 3)
     .sort((a, b) => b.score - a.score);
   if (ranked.length === 0) return null;
@@ -343,4 +354,4 @@ async function findLinkedInIndustry(companyName) {
   return null;
 }
 
-module.exports = { findCompanyProfile, findLinkedInIndustry, parseRevenue, parseCompanySize, siteResemblesName, notOfficial, DATA_VENDOR_SITE };
+module.exports = { findCompanyProfile, matchScore, companyKey, findLinkedInIndustry, parseRevenue, parseCompanySize, siteResemblesName, notOfficial, DATA_VENDOR_SITE };

@@ -1454,7 +1454,7 @@ export async function enrichExistingLeads(limit = 15) {
           ? attempt(() => findRequirementDetails(url, { companyName: lead.companyName, title: signals.sourceTitle, text: signals.searchContext }))
           : null,
         todo.profile
-          ? attempt(() => findCompanyProfile(lead.companyName, { industry: lead.industry, sourceUrl: url }))
+          ? attempt(() => findCompanyProfile(lead.companyName, { industry: lead.industry, sourceUrl: url, text: `${signals.sourceTitle || ''} ${signals.searchContext || ''}` }))
           : null,
       ]);
 
@@ -1687,7 +1687,7 @@ export async function discoverFundedLeads(seenCompanies) {
       const hiringIn = [...new Set(it.flatMap((job) => job.locations || [job.location]).filter(Boolean))].slice(0, 6);
       const itPostings = it.reduce((sum, job) => sum + (job.postings || 1), 0);
 
-      const profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch(() => null);
+      const profile = await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch(() => null);
       const industry = classifyIndustry(`${name} ${item.title} ${profile?.linkedinIndustry || ''} ${profile?.description || ''}`, name);
       const tooLarge = largeEnterpriseReason(name, profile?.employees);
       if (tooLarge) {
@@ -2000,7 +2000,7 @@ export async function discoverTriggerLeads(seenCompanies) {
     const name = event.company;
     const lob = event.lob || 'ERP';
     try {
-      const profile = await findCompanyProfile(name, { sourceUrl: item.url }).catch((error) => {
+      const profile = await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch((error) => {
         noteError(`Company profile for ${name}`, error);
         return null;
       });
@@ -2372,7 +2372,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const [profile, requirement] = fromTender
           ? [null, result.requirement]
           : await Promise.all([
-              findCompanyProfile(companyName, { industry, sourceUrl: result.url }).catch(() => null),
+              findCompanyProfile(companyName, { industry, sourceUrl: result.url, text: `${result.title || ''} ${result.content || ''}` }).catch(() => null),
               fromFeed ? feedRequirement(result) : findRequirementDetails(result.url, { companyName, title: result.title, text: result.content }).catch(() => undefined),
             ]);
         const tooLargeByProfile = largeEnterpriseReason(companyName, profile?.employees);
