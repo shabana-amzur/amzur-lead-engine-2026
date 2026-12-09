@@ -864,7 +864,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   ))}
                 </ol>
               </section>
-              <OutreachSequence brief={brief} />
+              <OutreachSequence brief={brief} draft={lead.signals?.outreachDraft} />
             </div>
             <div className="space-y-4">
               {brief.risks.length > 0 && (

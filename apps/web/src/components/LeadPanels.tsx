@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { leadsAPI } from '@/lib/api';
 import Icon from '@/components/SidebarIcon';
-import type { Brief, TimelineEvent } from '@/lib/leadBrief';
+import type { Brief, SequenceStep, TimelineEvent } from '@/lib/leadBrief';
 import type { CaseStudy } from '@/lib/caseStudies';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -70,17 +70,36 @@ const CHANNEL_STYLE: Record<string, string> = {
   Call: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
-export function OutreachSequence({ brief }: { brief: Brief }) {
+// Messages Claude wrote for this lead in chat (signals.outreachDraft,
+// scripts/outreach-in-chat.js, 2026-12-09): shown in place of the automatic sequence.
+export type OutreachDraft = { by: string; at: string; sequence: SequenceStep[] };
+
+export function OutreachSequence({ brief, draft }: { brief: Brief; draft?: OutreachDraft | null }) {
   const [open, setOpen] = useState(0);
+  const [showAutomatic, setShowAutomatic] = useState(false);
+  const written = !!draft?.sequence?.length && !showAutomatic;
+  const steps = written ? draft!.sequence : brief.sequence;
   return (
     <section className="bg-white border border-gray-200 rounded-lg p-6">
       <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-1">Outreach sequence</h2>
       <p className="text-xs text-gray-400 mb-4">
-        {brief.context.kind === 'rfp' ? 'For a tender: contact through the official channel only.' : 'A two-week sequence written from this lead’s facts. Personalise before sending.'}
+        {written
+          ? `Written for this opportunity by ${draft!.by} on ${new Date(draft!.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Read it before sending.`
+          : brief.context.kind === 'rfp'
+            ? 'For a tender: contact through the official channel only.'
+            : 'A two-week sequence written from this opportunity’s facts. Personalise before sending.'}
         {' '}Contacts in Who to contact each get a version for their role.
+        {!!draft?.sequence?.length && (
+          <>
+            {' '}
+            <button type="button" onClick={() => setShowAutomatic(!showAutomatic)} className="text-blue-600 hover:text-blue-800">
+              {showAutomatic ? 'Show the written messages' : 'Show the automatic version'}
+            </button>
+          </>
+        )}
       </p>
       <ol className="space-y-2">
-        {brief.sequence.map((step, index) => (
+        {steps.map((step, index) => (
           <li key={`${step.day}-${step.title}`} className="border border-gray-200 rounded-md">
             <button
               type="button"
