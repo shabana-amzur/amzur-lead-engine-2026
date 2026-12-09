@@ -5,7 +5,7 @@
 // activity log (PATCH /api/leads/:id/workflow with { note }), saved with the
 // signed-in person's name and email and the time. Its author (or the admin)
 // can edit or delete it (PATCH /api/leads/:id/notes, 2026-12-08).
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { authAPI, leadsAPI } from '@/lib/api';
 import { useMarketingUser } from '@/lib/marketingUser';
@@ -35,6 +35,14 @@ function NoteItem({ lead, note, onChange, small = false }: { lead: any; note: an
   const [text, setText] = useState(note.detail || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Dashboard list: long notes are cut to 3 lines, with Show more / Show less.
+  const [expanded, setExpanded] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const textRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (small && el && !expanded) setClipped(el.scrollHeight > el.clientHeight + 1);
+  }, [small, expanded, note.detail, editing]);
 
   const run = async (action: () => Promise<any>) => {
     setBusy(true);
@@ -88,9 +96,14 @@ function NoteItem({ lead, note, onChange, small = false }: { lead: any; note: an
 
   return (
     <div>
-      <div className={`${small ? 'line-clamp-3 ' : ''}whitespace-pre-wrap break-words ${size} text-gray-800`} title={small ? note.detail : undefined}>
+      <div ref={textRef} className={`${small && !expanded ? 'line-clamp-3 ' : ''}whitespace-pre-wrap break-words ${size} text-gray-800`}>
         {note.detail}
       </div>
+      {small && (clipped || expanded) && (
+        <button type="button" onClick={() => setExpanded((v) => !v)} className="text-[11px] font-medium text-blue-700 hover:text-blue-900">
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      )}
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-gray-500" title={note.by}>
         <span>
           {author(note)} · {small ? new Date(note.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : when(note.at)}
