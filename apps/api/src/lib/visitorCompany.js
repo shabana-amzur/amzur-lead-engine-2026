@@ -77,7 +77,7 @@ const PROVIDER_NAME = /\bfib(er|re)\b|broadband|telecom|commun\w*ications|\bcabl
 // Websites of internet providers whose blocks the lookup has filed under a
 // business name (e.g. "SRIDEVI DIGITAL MEDIA" is sdvcomm.in, a Visakhapatnam
 // cable and broadband operator, checked 2026-12-09).
-const PROVIDER_DOMAINS = new Set(['sdvcomm.in', 'zayo.com', 'cogentco.com', 'excitel.com', 'i-on.in', 'kpn.com', 'jtl.co.ke', 'tataplayfiber.com', 'actcorp.in', 'verizon.com', 'vbctv.in', 'airtel.in', 'jio.com']);
+const PROVIDER_DOMAINS = new Set(['sdvcomm.in', 'acolmetech.com', 'zayo.com', 'cogentco.com', 'excitel.com', 'i-on.in', 'kpn.com', 'jtl.co.ke', 'tataplayfiber.com', 'actcorp.in', 'verizon.com', 'vbctv.in', 'airtel.in', 'jio.com']);
 
 /** The network type, corrected for networks the lookup misfiles as a business. */
 function correctedType(orgName, orgType, orgDomain = null) {
