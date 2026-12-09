@@ -16,7 +16,8 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   { pattern: /\b(sap|s\/?4 ?hana|abap|successfactors|ariba)\b/i, pitch: { service: null, note: 'SAP: not an Amzur service' } },
   { pattern: /\b(netsuite|suitescript|suitecloud|erp|dynamics 365|workday)\b/i, pitch: { service: null } },
   // Amzur doesn't do Salesforce (2026-12-07); new counts leave these roles out.
-  { pattern: /\bsalesforce\b/i, pitch: { service: null, note: 'Salesforce: not an Amzur service' } },
+  // Contract Salesforce roles are IT Staffing (2026-12-09, in rolePitch below).
+  { pattern: /\bsalesforce\b/i, pitch: { service: null, note: 'Salesforce: contract roles only (IT Staffing)' } },
   // Executives aren't staffed ("Global Field CTO").
   { pattern: /\b(cto|cio|ciso|cdo|chief|vp|vice president|head of)\b/i, pitch: { service: null, note: 'Leadership role: not staffed' } },
   // Forward Deployed Engineers are one person each: IT Staffing.
@@ -44,6 +45,10 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   },
 ];
 
+const CONTRACT_PLATFORM = /\b(salesforce|sfdc|servicenow)\b/i;
+const CONTRACT_TITLE = /\b(contract|contractor|contract[- ]to[- ]hire|c2h|temporary|fixed[- ]term|freelance)\b/i;
+const NOT_CONTRACT = /\b(contract (manager|management|administrator|specialist|analyst)|contracts? (officer|lead))\b/i;
+
 /**
  * The service to pitch for one open IT role. Any other engineering role: IT
  * Staffing in the USA; elsewhere an Extended Team (IT Staffing is USA only;
@@ -51,6 +56,11 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
  */
 export function rolePitch(title: string, region = 'USA'): RolePitch {
   const value = String(title || '');
+  // Contract Salesforce and ServiceNow roles are IT Staffing (user, 2026-12-09:
+  // "In Contract we want ServiceNow, Salesforce roles").
+  if (CONTRACT_PLATFORM.test(value) && CONTRACT_TITLE.test(value) && !NOT_CONTRACT.test(value)) {
+    return region === 'USA' || region === 'Unknown' ? { service: 'IT Staffing' } : { service: null, note: 'Contract role: IT Staffing is USA only' };
+  }
   const pitch = RULES.find((rule) => rule.pattern.test(value))?.pitch || { service: 'IT Staffing' };
   return pitch.service === 'IT Staffing' && region !== 'USA' && region !== 'Unknown' ? { service: 'Extended Team' } : pitch;
 }

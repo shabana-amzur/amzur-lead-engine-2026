@@ -450,3 +450,16 @@ test('Enquiries: cybersecurity requests are out of scope', () => {
   const verdict = assessEnquiry({ inbound: { name: 'Jane Doe', email: 'jane@acme-corp.com', company: 'Acme', message: 'We need a vendor to run a penetration test and vulnerability assessment of our network this quarter.' } });
   assert.equal(verdict.status, 'out_of_scope');
 });
+
+test('Contract Salesforce and ServiceNow roles are wanted (user, 2026-12-09: "In Contract we want ServiceNow, Salesforce roles")', () => {
+  const { salesforceNeed } = require('../src/lib/linkedinFilters');
+  for (const title of ['Salesforce Developer (Contract)', 'Salesforce Administrator - Contract', 'Salesforce Developer - Contract-to-Hire', 'Salesforce Consultant (Contractor)', 'Need 2 contract Salesforce developers for 6 months']) {
+    assert.equal(salesforceNeed(title), false, title);
+    assert.equal(outOfScopeNeed(title), null, title);
+  }
+  // Salesforce projects and full-time Salesforce roles are still out.
+  assert.match(outOfScopeNeed('RFP: Salesforce implementation partner'), /Salesforce/);
+  assert.match(outOfScopeNeed('Senior Salesforce Developer'), /Salesforce/);
+  assert.match(outOfScopeNeed('Salesforce Developer, Government Contractor Programs'), /Salesforce/);
+  assert.equal(outOfScopeNeed('ServiceNow Developer (Contract)'), null);
+});

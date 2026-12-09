@@ -265,10 +265,15 @@ function salesforceRole(title) {
   return SALESFORCE_TITLE.test(String(title || ''));
 }
 
-/** A need (LinkedIn ask, enquiry, RFP) for Salesforce work that isn't NetSuite work. */
+// Contract Salesforce people are wanted, though (user, 2026-12-09: "In
+// Contract we want ServiceNow, Salesforce roles"): IT Staffing supplies them.
+const CONTRACT_STAFFING =
+  /\b(contract[- ]to[- ]hire|c2h|contractors?|contract ([\w.-]+ ){0,2}?(roles?|positions?|developers?|admins?|administrators?|consultants?|engineers?|resources?|staff(ing)?)|staff augmentation)\b|\(contract\)|[-–,]\s*contract(or)?\b/i;
+
+/** A need (LinkedIn ask, enquiry, RFP) for Salesforce work that isn't NetSuite work or contract staffing. */
 function salesforceNeed(text) {
   const value = String(text || '');
-  return SALESFORCE.test(value) && !NETSUITE_WORK.test(value);
+  return SALESFORCE.test(value) && !NETSUITE_WORK.test(value) && !CONTRACT_STAFFING.test(value.replace(/\bgovernment contractors?\b/gi, ''));
 }
 
 // SAP: Amzur doesn't offer SAP work (user, 2026-12-07: "we dont do SAP related

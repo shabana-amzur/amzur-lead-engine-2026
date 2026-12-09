@@ -191,10 +191,10 @@ const SEARCHES = [
     prefer: 'serper', // Tavily treats the quotes / ORs loosely and misses contract roles
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "Project Manager" OR "ServiceNow" OR "NetSuite")',
+    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "Project Manager" OR "ServiceNow" OR "Salesforce" OR "NetSuite")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring IT contractors (cloud, ERP, BA / PM)',
+    intent: 'Hiring IT contractors (cloud, ServiceNow, Salesforce, ERP, BA / PM)',
     requireContractRole: true,
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
@@ -2474,7 +2474,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           }
           // A Salesforce role (Salesforce Developer / Admin ...): Amzur doesn't
           // do Salesforce. Other IT roles that integrate with it are kept (user, 2026-12-07).
-          if (salesforceRole(result.title || '')) {
+          // Contract Salesforce roles are IT Staffing leads (user, 2026-12-09:
+          // "In Contract we want ServiceNow, Salesforce roles").
+          if (salesforceRole(result.title || '') && !(lob === 'Staffing' && contractPosting({ title: result.title || '', text: jobText }))) {
             console.log(`   ⏭️  Skipped: ${companyName} (Salesforce role: not an Amzur service)`);
             return;
           }
