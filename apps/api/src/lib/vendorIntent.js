@@ -186,7 +186,7 @@ const MODEL_STATUSES = {
   unclear: ['review', 'unclear'],
 };
 
-const PROMPT = `You qualify sales leads for Amzur Technologies, a technology services firm (software and application development, cloud, ERP/NetSuite, AI/ML, data engineering, process automation, legacy modernization, cybersecurity, IT services, offshore teams).
+const PROMPT = `You qualify sales leads for Amzur Technologies, a technology services firm (software and application development, cloud, ERP/NetSuite, AI/ML, data engineering, process automation, legacy modernization, IT services, offshore teams; not cybersecurity).
 
 Read the news item / press release / procurement notice and decide the buyer's actual intent, not keywords.
 

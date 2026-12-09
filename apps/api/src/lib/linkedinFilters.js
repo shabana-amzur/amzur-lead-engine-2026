@@ -201,6 +201,7 @@ function classifyLinkedInPost(url, text) {
   if (cadCamNeed(ask.askOnly)) return { ok: false, reason: 'CAD / CAM software (not an Amzur service)' };
   if (salesforceNeed(ask.askOnly)) return { ok: false, reason: 'Salesforce work (not an Amzur service)' };
   if (sapNeed(ask.askOnly)) return { ok: false, reason: 'SAP work (not an Amzur service)' };
+  if (cybersecurityNeed(ask.askOnly)) return { ok: false, reason: 'cybersecurity (not an Amzur service)' };
   if (!AMZUR_SERVICE.test(ask.askOnly)) return { ok: false, reason: 'not asking for an Amzur service' };
   return { ok: true, ask: ask.text };
 }
@@ -208,7 +209,8 @@ function classifyLinkedInPost(url, text) {
 /**
  * Needs Amzur doesn't take on, for any kind of lead (job post, RFP, tender,
  * news), judged on its title / headline: website-only work, fractional /
- * interim executive roles, Shopify store work, CAD / CAM software, Salesforce and SAP.
+ * interim executive roles, Shopify store work, CAD / CAM software, Salesforce,
+ * SAP, telecoms and cybersecurity.
  * LinkedIn posts get these and more checks in classifyLinkedInPost.
  * @returns {string|null} the reason, or null when the need is in scope
  */
@@ -313,6 +315,20 @@ function telecomsNeed(text) {
   return TELECOMS_WORK.test(value) && !MAIN_NEED_SOFTWARE.test(value);
 }
 
+// Cybersecurity: Amzur doesn't offer it (user, 2026-12-03, and 2026-12-09:
+// "remove cybersecurity from completely everywhere, we dont offer it"), e.g.
+// Pension Fund CMR's "Tender for Cybersecurity Platform". SOC 2 / HIPAA
+// compliance named in a software need isn't security work, and a need that is
+// mainly software or ERP work that also mentions security stays.
+const CYBERSECURITY_WORK =
+  /\b(cyber ?security|cyber (defen[cs]e|resilience|risk|threats?|attacks?|insurance|operations)|information security|infosec|penetration test\w*|pen ?test\w*|vulnerability (assessments?|scan\w*|management)|security operations cent(er|re)|soc (services|analysts?|monitoring|as a service)|siem|managed (detection|security)|endpoint (protection|security|detection)|firewalls?|zero trust|ransomware|security (audits?|assessments?|awareness training))\b/i;
+
+/** A need for cybersecurity work that isn't a software need. */
+function cybersecurityNeed(text) {
+  const value = String(text || '');
+  return CYBERSECURITY_WORK.test(value) && !MAIN_NEED_SOFTWARE.test(value);
+}
+
 function outOfScopeNeed(text) {
   const value = String(text || '');
   if (salesforceNeed(value)) return 'Salesforce work (not an Amzur service)';
@@ -320,9 +336,10 @@ function outOfScopeNeed(text) {
   if (SHOPIFY_STORE_WORK.test(value)) return 'Shopify store work (Amzur no longer offers Shopify)';
   if (cadCamNeed(value)) return 'CAD / CAM software (not an Amzur service)';
   if (telecomsNeed(value)) return 'telecoms / phone system work (not an Amzur service)';
+  if (cybersecurityNeed(value)) return 'cybersecurity (not an Amzur service)';
   if (WEBSITE_WORK.test(value) && !APPLICATION_WORK.test(value)) return 'website development (not an Amzur service)';
   if (EXECUTIVE_TITLE.test(value) || EXECUTIVE_ROLE.test(value)) return 'a fractional / interim executive role, not a delivery partner';
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, telecomsNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap };
+module.exports = { classifyLinkedInPost, outOfScopeNeed, telecomsNeed, cybersecurityNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap };

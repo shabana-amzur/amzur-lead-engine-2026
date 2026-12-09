@@ -32,7 +32,7 @@ const SERVICE_AREAS = [
   ['Data', /\b(data (platform|engineering|warehouse|analytics|pipeline|quality)|analytics|business intelligence|snowflake|databricks|power bi|tableau|etl|esg reporting|sustainability reporting)\b/i],
   ['DevOps / platform', /\b(devops|sre|kubernetes|terraform|ci\/cd|platform engineer\w*)\b/i],
   ['IT staffing / extended team', /\b(contract[- ]to[- ]hire|\(contract\)|contract (role|position|developers?|engineers?)|it staffing|staff augmentation|team augmentation|extended team|dedicated (team|developers)|temp[- ]to[- ]perm|permanent placement|direct[- ]hire|build[- ]operate[- ]transfer|nearshore|offshore (team|development))\b/i],
-  ['Integration / IT services', /\b(integrat\w+|managed services|service desk|it services|cyber ?security|application (support|maintenance)|managed application|load testing|performance testing|accessibility (testing|audit)|wcag|test automation|qa (outsourcing|partner)|noc)\b/i],
+  ['Integration / IT services', /\b(integrat\w+|managed services|service desk|it services|application (support|maintenance)|managed application|load testing|performance testing|accessibility (testing|audit)|wcag|test automation|qa (outsourcing|partner)|noc)\b/i],
 ];
 
 // Job posts: a plain full-time hire is weak intent (they want an employee).

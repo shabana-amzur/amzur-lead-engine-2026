@@ -427,3 +427,26 @@ test('Deploy cleanup deletes only leads in no dashboard list (2026-12-09)', () =
   assert.equal(listedOnDashboard(lead('Cloud', 200, { leadType: 'inbound_form' }), { status: 'outside' }), true);
   assert.equal(listedOnDashboard(lead('Cloud', 200, { addedManually: true }), inside), true);
 });
+
+test('All leads: cybersecurity is out of scope (user, 2026-12-09: "we dont offer it")', () => {
+  for (const title of [
+    'Pension Fund CMR Launches MAD 2 Million Tender for Cybersecurity Platform',
+    'RFP: Penetration Testing and Vulnerability Assessment Services',
+    'County seeks Managed Security / Security Operations Center (SOC) services',
+    'Request for Proposals: Next-generation firewalls and endpoint protection',
+  ]) {
+    assert.match(outOfScopeNeed(title), /cybersecurity/, title);
+  }
+  // Software work that names security or compliance stays.
+  assert.equal(outOfScopeNeed('RFP: Custom software development including information security requirements'), null);
+  assert.equal(outOfScopeNeed('Senior Software Engineer (SOC 2, HIPAA)'), null);
+  assert.equal(outOfScopeNeed('Security Bank: NetSuite implementation partner'), null);
+  const ask = classifyLinkedInPost(POST_URL, 'Looking for a cybersecurity partner to run penetration testing for our company. Any recommendations?');
+  assert.equal(ask.ok, false);
+});
+
+test('Enquiries: cybersecurity requests are out of scope', () => {
+  const { assessEnquiry } = require('../src/lib/inbound');
+  const verdict = assessEnquiry({ inbound: { name: 'Jane Doe', email: 'jane@acme-corp.com', company: 'Acme', message: 'We need a vendor to run a penetration test and vulnerability assessment of our network this quarter.' } });
+  assert.equal(verdict.status, 'out_of_scope');
+});

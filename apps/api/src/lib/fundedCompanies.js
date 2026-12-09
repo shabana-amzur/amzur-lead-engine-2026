@@ -132,7 +132,6 @@ const SKILLS = [
   ['iOS', /\b(ios|swift)\b/i, null],
   ['Android', /\b(android|kotlin)\b/i, null],
   ['QA / Test automation', /\b(qa|quality assurance|test automation|sdet|selenium|cypress|playwright)\b/i, null],
-  ['Security', /\b(security engineer|appsec|cyber ?security|infosec)\b/i, null],
 ];
 
 /**

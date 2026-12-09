@@ -665,7 +665,7 @@ const SEARCHES = [
   },
   {
     kind: 'news',
-    query: `${OPEN_CALL_TERMS} (cybersecurity OR "data analytics" OR "data platform" OR "IT services" OR "systems integrator" OR DevOps)`,
+    query: `${OPEN_CALL_TERMS} ("data analytics" OR "data platform" OR "IT services" OR "systems integrator" OR DevOps)`,
     lob: 'auto',
     intent: 'Open RFP / tender for IT services',
   },

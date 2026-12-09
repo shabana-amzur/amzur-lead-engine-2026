@@ -2,7 +2,7 @@
 // visitor came from) and how a contact-form fill becomes a lead.
 // Used by routes/inbound.ts. CommonJS so scripts can require it too.
 const { NON_PROFIT_NAME, NON_PROFIT_INDUSTRY } = require('./publicSector');
-const { SHOPIFY_STORE_WORK } = require('./linkedinFilters');
+const { SHOPIFY_STORE_WORK, cybersecurityNeed } = require('./linkedinFilters');
 
 // Sites the tracker accepts events from. INBOUND_ALLOWED_HOSTS (comma-separated)
 // overrides it, e.g. to add a staging site or localhost for testing.
@@ -239,6 +239,7 @@ function assessEnquiry(signals = {}) {
     return { status: 'not_buyer', reason: 'Church / religious body or non-profit: not an Amzur buyer' };
   }
   if (SHOPIFY_STORE_WORK.test(message)) return { status: 'out_of_scope', reason: 'Shopify store work: Amzur no longer offers Shopify' };
+  if (cybersecurityNeed(message)) return { status: 'out_of_scope', reason: 'Cybersecurity: not an Amzur service' };
   return { status: 'genuine', reason: 'Genuine enquiry' };
 }
 

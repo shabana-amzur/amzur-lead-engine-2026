@@ -28,7 +28,7 @@ const IT_TITLE =
 const TOOL_USE =
   /\b((project management|gantt chart|scheduling|office|presentation|spreadsheet|accounting|crm|erp|ehr|emr|lims|ticketing)\s+(software|systems?|tools?|platforms?)|(familiarity|experience|proficiency|proficient|comfortable|knowledge) (with|in|of) [\w ,/&-]{0,60}?(netsuite|salesforce|sap|erp|crm|ehr|jira|smartsheet|software))\b/gi;
 const IT_CONTEXT =
-  /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cyber ?security|information security|ciso|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
+  /\b(software|saas|application|platform|cloud|aws|azure|gcp|devops|data (platform|warehouse|pipeline|engineering)|salesforce|servicenow|netsuite|sap|erp|crm|ehr|api|cio|cto|it (project|systems|infrastructure|department|team)|govramp|fedramp|soc ?2|hipaa|agile|sprint|jira)\b/i;
 
 // Internships and student / new-grad roles aren't staffing opportunities, nor
 // "General Application" / talent-pool postings (no role at all), such as Scale
