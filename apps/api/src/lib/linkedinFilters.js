@@ -298,15 +298,31 @@ function sapRole(title) {
   return SAP_TITLE.test(String(title || '').replace(/\bsap center\b/i, ''));
 }
 
+// Telecoms infrastructure: phone systems, unified communications, VoIP, PBX,
+// handsets, cabling, radio and broadband networks. Amzur doesn't do it (user,
+// 2026-12-09, after the City of Durham's "RFP for Phone System Modernization",
+// filed under Legacy Modernization for its "Modernization"). A software need
+// that integrates telephony (a CRM with click-to-call) stays.
+const TELECOMS_WORK =
+  /\b((tele)?phone systems?|telephone (equipment|services|lines)|telephony|unified communications?|ucaas|voip|voice over ip|pbx|ip phones?|handsets?|desk phones?|structured cabling|(network|data|voice) cabling|fib(er|re)[- ]optic|fib(er|re) (network|installation|build|expansion)|two[- ]way radios?|land mobile radio|radio (system|network|communications?) (upgrade|replacement|system)?|p25 radio|cell(ular)? towers?|distributed antenna|broadband (expansion|deployment|infrastructure|network)|telecom(munication)?s? (infrastructure|services|equipment|system|systems|network))\b/i;
+const MAIN_NEED_SOFTWARE = /\b(erp|netsuite|crm|software development|application development|custom software|web application|mobile app)\b/i;
+
+/** A need for telecoms infrastructure that isn't a software need. */
+function telecomsNeed(text) {
+  const value = String(text || '');
+  return TELECOMS_WORK.test(value) && !MAIN_NEED_SOFTWARE.test(value);
+}
+
 function outOfScopeNeed(text) {
   const value = String(text || '');
   if (salesforceNeed(value)) return 'Salesforce work (not an Amzur service)';
   if (sapNeed(value)) return 'SAP work (not an Amzur service)';
   if (SHOPIFY_STORE_WORK.test(value)) return 'Shopify store work (Amzur no longer offers Shopify)';
   if (cadCamNeed(value)) return 'CAD / CAM software (not an Amzur service)';
+  if (telecomsNeed(value)) return 'telecoms / phone system work (not an Amzur service)';
   if (WEBSITE_WORK.test(value) && !APPLICATION_WORK.test(value)) return 'website development (not an Amzur service)';
   if (EXECUTIVE_TITLE.test(value) || EXECUTIVE_ROLE.test(value)) return 'a fractional / interim executive role, not a delivery partner';
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap };
+module.exports = { classifyLinkedInPost, outOfScopeNeed, telecomsNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap };

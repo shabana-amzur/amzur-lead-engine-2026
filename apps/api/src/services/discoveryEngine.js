@@ -29,6 +29,9 @@ import { findRfpDeadline } from '../lib/rfpDeadline';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
 import { noAgencyNotice } from '../lib/agencyNotice';
+import { clearanceRequirement } from '../lib/clearance';
+import { policyRequestReason } from '../lib/policyRequest';
+import { indianNewsReason } from '../lib/indianNews';
 import { LOB_SERVICES } from '../config/lobServices';
 import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsuiteHiring';
 import { netsuiteRelationship, rememberNetSuiteProvider, netsuiteProviderKeys, removeNetSuiteProviders } from '../lib/netsuiteRelationship';
@@ -1653,6 +1656,8 @@ export async function discoverFundedLeads(seenCompanies) {
     const key = companyKey(funding.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
     if (largeEnterpriseReason(funding.company) || publicSectorReason({ name: funding.company, title: item.title, publisher: item.publisher }) || defenseReason({ name: funding.company, title: item.title, publisher: item.publisher })) continue;
+    // An Indian paper's story is about an Indian company (Navi, 2026-12-09).
+    if (indianNewsReason({ publisher: item.publisher })) continue;
     if (!item.published_date || !isRecent(item.published_date, LEAD_MAX_AGE_DAYS)) continue;
     byCompany.set(key, { key, item, funding });
   }
@@ -1989,6 +1994,7 @@ export async function discoverTriggerLeads(seenCompanies) {
     const key = companyKey(event.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || checkedBefore.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
     if (largeEnterpriseReason(event.company) || publicSectorReason({ name: event.company, title: item.title, publisher: item.publisher }) || defenseReason({ name: event.company, title: item.title, publisher: item.publisher })) continue;
+    if (indianNewsReason({ publisher: item.publisher })) continue;
     byCompany.set(key, { key, item, event });
   }
   // USA first (first-priority region), newest first within each edition.
@@ -2261,6 +2267,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         console.log(`   ⏭️  Skipped: ${companyName} (${defenseByName})`);
         continue;
       }
+      // A regulator asking for comment or policy input is not a purchase (NY DFS, 2026-12-09).
+      const policyRequest = policyRequestReason({ title: result.title || '', text: result.content || '', publisher: result.publisher || null });
+      if (policyRequest) {
+        console.log(`   ⏭️  Skipped: ${companyName} (${policyRequest})`);
+        continue;
+      }
       const required = search.requireIndustry ? [].concat(search.requireIndustry) : null;
       if (required && !required.includes(industry)) {
         console.log(`   ⏭️  Skipped: ${companyName} (${industry}, not ${required.join(' / ')})`);
@@ -2295,6 +2307,14 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const refusal = itOpen?.agencyNotice || noAgencyNotice(result.content || '');
         if (refusal) {
           console.log(`   ⏭️  Skipped: ${companyName} (won't work with outside staffing firms: "${refusal.slice(0, 120)}")`);
+          continue;
+        }
+      }
+      // A job that needs a US security clearance is not a lead (P-1 AI, 2026-12-09).
+      if (isJobBoard(domain)) {
+        const clearance = itOpen?.clearance || clearanceRequirement(result.content || '');
+        if (clearance) {
+          console.log(`   ⏭️  Skipped: ${companyName} (needs a security clearance: "${clearance.slice(0, 120)}")`);
           continue;
         }
       }
@@ -2435,6 +2455,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           const jobText = [requirement?.summary, ...((requirement?.sections || []).flatMap((s) => s.bullets || [])), result.content].filter(Boolean).join(' ');
           if (!isItRole(result.title, jobText) || hardwareRole(result.title, jobText)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
+            return;
+          }
+          const clearance = clearanceRequirement(`${result.title || ''} ${jobText}`);
+          if (clearance) {
+            console.log(`   ⏭️  Skipped: ${companyName} (needs a security clearance: "${clearance.slice(0, 120)}")`);
             return;
           }
           // A role asking for CAD / CAM experience is one Amzur can't staff (2026-12-07).

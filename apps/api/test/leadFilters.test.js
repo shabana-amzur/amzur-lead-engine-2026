@@ -353,3 +353,50 @@ test('Company profiles: a longer name that only starts with the lead\'s is anoth
   assert.equal(fits('Axle', { name: 'Axle Health', linkedinUrl: li('axle-health'), description: 'Scheduling software for home healthcare' }, { industry: 'Healthcare' }), true);
   assert.equal(fits('Neo4j', { name: 'Neo4j', linkedinUrl: li('neo4j') }), true);
 });
+
+test('Not fetched again (user, 2026-12-09): telecoms RFPs, regulators asking for comment, clearance jobs, Indian funding news', () => {
+  const { outOfScopeNeed } = require('../src/lib/linkedinFilters');
+  const { clearanceRequirement } = require('../src/lib/clearance');
+  const { policyRequestReason } = require('../src/lib/policyRequest');
+  const { indianNewsReason } = require('../src/lib/indianNews');
+
+  // City of Durham: a phone system, filed under Legacy Modernization.
+  assert.match(outOfScopeNeed('Request for Proposal (RFP) for Phone System Modernization - City of Durham'), /telecoms/);
+  for (const need of ['VoIP Phone System (Request For Proposals)', 'Unified Communications as a Service RFP', 'Structured cabling and fiber optic installation', 'P25 radio system upgrade']) {
+    assert.match(String(outOfScopeNeed(need)), /telecoms/, need);
+  }
+  for (const need of ['Legacy application modernization RFP', 'ERP replacement RFP', 'CRM implementation with telephony integration', 'Oracle Forms modernization']) {
+    assert.equal(outOfScopeNeed(need), null, need);
+  }
+
+  // NY DFS: a regulator's policy RFI, reported by a law-firm blog.
+  assert.ok(policyRequestReason({ title: 'New York Department of Financial Services Issues Request for Information on Consumer-Facing Agentic AI', publisher: 'Inside Privacy' }));
+  assert.ok(policyRequestReason({ title: 'CFPB issues request for comment on open banking rule' }));
+  assert.ok(policyRequestReason({ title: 'Request for Information on AI in underwriting', publisher: 'JD Supra' }));
+  for (const item of [
+    { title: 'SEC RFI: cloud hosting services', text: 'The SEC seeks capability statements from vendors.' },
+    { title: 'Request for Information (RFI) - Case Management System', text: 'Harris County seeks information on case management software.' },
+    { title: 'RFP for ERP software implementation', text: 'Proposals are due January 15.' },
+  ]) {
+    assert.equal(policyRequestReason(item), null, item.title);
+  }
+
+  // P-1 AI: "Hold an active US security clearance or be eligible to obtain one."
+  assert.match(clearanceRequirement('About you: Hold an active US security clearance or be eligible to obtain one. Benefits: ...'), /security clearance/);
+  for (const text of ['TS/SCI with Full Scope Polygraph required', 'Must have an active Secret clearance', 'Top Secret/SCI eligibility', 'Ability to obtain a clearance']) {
+    assert.ok(clearanceRequirement(text), text);
+  }
+  for (const text of ['Build our customs clearance platform in Python', 'Medical clearance tooling for clinics', 'Our top-secret recipe for great teams', 'Background check required']) {
+    assert.equal(clearanceRequirement(text), null, text);
+  }
+  // The quoted sentence starts at a word.
+  assert.match(clearanceRequirement(`${'x'.repeat(170)} production; hold an active US security clearance.`), /^production;/);
+
+  // Navi: Sachin Bansal's fintech, in the Deccan Herald.
+  for (const publisher of ['Deccan Herald', 'The Economic Times', 'Mint', 'Inc42', 'Moneycontrol']) {
+    assert.ok(indianNewsReason({ publisher }), publisher);
+  }
+  for (const publisher of ['TechCrunch', 'Unite.AI', 'Business Insider', 'Mint Magazine', null]) {
+    assert.equal(indianNewsReason({ publisher }), null, String(publisher));
+  }
+});

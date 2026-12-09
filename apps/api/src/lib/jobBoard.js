@@ -7,6 +7,7 @@ const { isItRole, hardwareRole } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
 const { salesforceRole, sapRole } = require('./linkedinFilters');
 const { noAgencyNotice } = require('./agencyNotice');
+const { clearanceRequirement } = require('./clearance');
 const { roleKey, distinctRoles } = require('./distinctRoles');
 
 const TIMEOUT_MS = 10000;
@@ -255,6 +256,8 @@ async function openItRoles(url) {
     board: board.kind,
     // The posting's own refusal of outside staffing / recruiting firms (lib/agencyNotice.js), or null.
     agencyNotice: posting ? noAgencyNotice(posting.text) : null,
+    // The posting's own security-clearance requirement (lib/clearance.js), or null.
+    clearance: posting ? clearanceRequirement(posting.text) : null,
   };
 }
 

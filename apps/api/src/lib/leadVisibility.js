@@ -40,6 +40,8 @@ function inTargetRegion(lead) {
   // The job posting refuses outside staffing / recruiting firms (LeoLabs, 2026-12-08),
   // read on the board by the role recount; same team override.
   if (HIRING_LOBS.has(lead.lob) && s.openItRoles?.agencyNotice && !teamKept) return false;
+  // The posting needs a US security clearance (P-1 AI, 2026-12-09), same team override.
+  if (s.openItRoles?.clearance && !teamKept) return false;
   // IT and software companies are not leads (2026-12-03), with the same team override.
   if (techCompanyReason(lead) && !teamKept) return false;
   // A job posting is only an IT Staffing / Extended Team lead, not a requirement
