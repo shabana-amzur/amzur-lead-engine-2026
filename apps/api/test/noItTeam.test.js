@@ -39,13 +39,11 @@ test('no IT team: a small company counts, a larger one needs the text', () => {
   assert.match(noItTeamReason({ signals: { company: { employees: 20 } } }), /20 employees/);
 });
 
-test('IT Staffing with no IT team: the role-based service and Extended Team', () => {
+test('IT Staffing never gets a secondary service (user, 2026-12-09), even with no IT team', () => {
   const lead = { lob: 'Staffing', intentSignal: 'Hiring a contract Full Stack Developer', employees: 30, signals: {} };
-  assert.deepStrictEqual(names(lead), ['Custom Software Development', 'Extended Team']);
-  assert.deepStrictEqual(names({ ...lead, intentSignal: 'Hiring an IT Support Technician (contract)' }), ['Managed Infrastructure Services', 'Extended Team']);
-  assert.deepStrictEqual(names({ ...lead, intentSignal: 'Contract NetSuite Administrator' }), ['NetSuite Support Services', 'Extended Team']);
-  // Nothing role-specific: managed IT.
-  assert.deepStrictEqual(names({ ...lead, intentSignal: 'Staff augmentation partner wanted' }), ['Managed Infrastructure Services', 'Extended Team']);
+  assert.deepStrictEqual(names(lead), []);
+  assert.deepStrictEqual(names({ ...lead, intentSignal: 'Salesforce Developer' }), []);
+  assert.deepStrictEqual(names({ ...lead, intentSignal: 'Contract NetSuite Administrator' }), []);
 });
 
 test('Extended Team with no IT team: the role-based service only', () => {

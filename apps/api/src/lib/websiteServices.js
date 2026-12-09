@@ -103,10 +103,9 @@ const HIRING_LINES = new Set(['Staffing', 'Extended', 'Offshore']);
 const MAX_SECONDARY = 2;
 
 // Hiring leads at a company with no IT team of its own (decided 2026-12-04):
-// besides IT Staffing / Extended Team, the service the role points to (most
-// specific first; managed IT when nothing else fits), and for IT Staffing an
-// Extended Team too: with no one in-house to manage contractors, a managed
-// team fits.
+// besides Extended Team, the service the role points to (most
+// specific first; managed IT when nothing else fits). Not for IT Staffing
+// (2026-12-09): it is pitched on its own.
 const ROLE_SERVICES = [
   ['NetSuite Support Services', /\b(netsuite|erp)\b/i],
   ['Managed Testing Services', /\b(qa|quality assurance|test(ers?|ing)?|sdet)\b/i],
@@ -121,9 +120,7 @@ function noItTeamServices(lead) {
   const text = needText(lead);
   const name = (ROLE_SERVICES.find(([, pattern]) => pattern.test(text)) || [FALLBACK_ROLE_SERVICE])[0];
   const service = WEBSITE_SERVICES.find((candidate) => candidate.name === name);
-  const found = [{ name: service.name, group: service.group }];
-  if (lead.lob === 'Staffing') found.push({ name: 'Extended Team', group: 'Extended Team' });
-  return found;
+  return [{ name: service.name, group: service.group }];
 }
 
 /**
@@ -133,6 +130,9 @@ function noItTeamServices(lead) {
 function secondaryServicesOf(lead) {
   const s = (lead && lead.signals) || {};
   const req = s.requirement || {};
+  // IT Staffing pitches contract developers only: no secondary service (user,
+  // 2026-12-09: "For IT staffing roles dont suggest secondary service").
+  if (lead && lead.lob === 'Staffing') return [];
   if (lead && HIRING_LINES.has(lead.lob)) return noItTeamReason(lead) ? noItTeamServices(lead) : [];
   if (!lead || !lead.lob) return [];
   if (req.kind === 'job' || /greenhouse\.io|lever\.co|ashbyhq\.com|\/\/jobs\./i.test(s.tavilyUrl || '') || s.netsuiteHiring) return [];
