@@ -4,11 +4,14 @@
 // open role, rather than hiding a company with real IT hiring (user,
 // 2026-12-08: Sureify, Halcyon and CAIS had 2 roles each). Outside the USA it
 // stays Extended Team, flagged below the threshold on the lead page.
+// Only a contract posting becomes IT Staffing, which is contract roles only
+// (2026-12-09); a full-time one stays Extended Team, flagged below the threshold.
 // Leads added by hand keep the service they were given, and so do leads whose
 // own posting isn't one of the counted IT roles (Proconex's hardware "Sr.
 // Systems Engineer II"): there is no IT role to staff.
 const { roleKey } = require('./distinctRoles');
 const { hiringIntent } = require('./jobIntent');
+const { contractPosting, leadPosting } = require('./staffing');
 
 const MIN_TEAM_ROLES = 3;
 
@@ -38,7 +41,8 @@ function staffingInstead(lead, itRoles, roles) {
     s.geography === 'USA' &&
     typeof itRoles === 'number' &&
     itRoles < MIN_TEAM_ROLES &&
-    ownRoleCounted(lead, roles)
+    ownRoleCounted(lead, roles) &&
+    contractPosting(leadPosting(lead))
   );
 }
 

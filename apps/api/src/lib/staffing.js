@@ -117,4 +117,37 @@ function isServicesFirm(industry) {
   return SERVICES_FIRM_INDUSTRY.test(String(industry || ''));
 }
 
-module.exports = { isContractRole, isItRole, hardwareRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };
+// IT Staffing is contract roles only (head of IT staffing, via the user,
+// 2026-12-09: "focus only contract staffing, not on full time roles"). Before
+// this, US full-time IT roles were IT Staffing leads too. A posting is a
+// contract role when its title says so, its job-board type says so
+// ("Contractor", "Temporary", "Fixed-term"), or its text names a contract
+// term ("contract-to-hire", "6-month contract", "W2 contract"). "Contract
+// role" alone isn't enough: "a full-time role, not a contract role".
+const CONTRACT_TYPE = /\b(contract|contractor|contract[- ]to[- ]hire|temporary|temp|fixed[- ]term|freelance)\b/i;
+const CONTRACT_TERMS =
+  /\b(contract[- ]to[- ]hire|c2h|\d+\s*(-|to)?\s*(\d+\s*)?[- ]?months?\s+(contract|assignment|engagement)|contract (assignment|engagement)|(w-?2|1099|corp[- ]to[- ]corp|c2c) contract|temporary (assignment|role|position))\b/i;
+
+/**
+ * True when a job posting is a contract role.
+ * @param {{ title?: string, facts?: { label: string, value: string }[], text?: string }} posting
+ */
+function contractPosting({ title, facts, text } = {}) {
+  if (isContractRole(title)) return true;
+  const type = (Array.isArray(facts) ? facts : []).find((fact) => fact && /^(type|employment( type)?|commitment)$/i.test(fact.label || ''));
+  if (type && CONTRACT_TYPE.test(String(type.value || ''))) return true;
+  return CONTRACT_TERMS.test(String(text || ''));
+}
+
+/** The title, facts and text of a saved job lead, for contractPosting. */
+function leadPosting(lead) {
+  const s = (lead && lead.signals) || {};
+  const req = s.requirement || {};
+  return {
+    title: req.headline || s.sourceTitle || '',
+    facts: req.facts,
+    text: [req.summary, ...(req.sections || []).flatMap((section) => [section.title, ...(section.bullets || [])]), s.searchContext].filter(Boolean).join('\n'),
+  };
+}
+
+module.exports = { isContractRole, contractPosting, leadPosting, isItRole, hardwareRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };

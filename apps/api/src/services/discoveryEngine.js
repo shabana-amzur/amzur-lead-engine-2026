@@ -14,7 +14,7 @@ import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
-import { hardwareRole, isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
+import { contractPosting, hardwareRole, isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
@@ -154,28 +154,9 @@ const SEARCHES = [
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
   // contractor" or "permanent contract" elsewhere in the ad doesn't count.
-  // USA IT Staffing (ICP): live IT hiring at US end-client companies, permanent
-  // or contract ("we can offer IT Staffing for permanent roles too").
-  {
-    query: 'site:greenhouse.io OR site:lever.co ("United States" OR "Remote US" OR "New York" OR Austin OR Chicago) ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "QA Engineer" OR "Data Engineer")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring IT roles in the USA',
-    requireRegion: 'USA',
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co ("United States" OR "Remote US" OR "New York" OR Austin OR Chicago) ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "IT Project Manager")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring IT roles in the USA (cloud, CRM, BA / PM)',
-    requireRegion: 'USA',
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
+  // IT Staffing is contract roles only (head of IT staffing, 2026-12-09): the
+  // two full-time "Hiring IT roles in the USA" searches were removed, and any
+  // job posting filed as IT Staffing must be a contract role (contractPosting).
   // Forward Deployed Engineers (user, 2026-12-07: "fetch the opportunities
   // where people are hiring Forward Deployed Engineers in software"): software /
   // AI companies hiring engineers to build and deploy their product at
@@ -218,6 +199,30 @@ const SEARCHES = [
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
+  },
+  // In place of the two full-time searches (same search volume, 2026-12-09):
+  // contract roles on Ashby boards, and postings whose text names a contract
+  // term though the title doesn't (checked by contractPosting).
+  {
+    query: 'site:jobs.ashbyhq.com ("contract" OR "contract-to-hire" OR "contractor") ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer" OR "Cloud Engineer")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring IT contractors (Ashby boards)',
+    requireContractRole: true,
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("contract-to-hire" OR "6 month contract" OR "12 month contract" OR "W2 contract") ("Developer" OR "Engineer" OR "Analyst" OR "Architect")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring IT contractors (contract terms in the posting)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
   },
   // Retail and manufacturing companies hiring several IT roles at once.
   {
@@ -2510,6 +2515,20 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             lob = regional;
             if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [] });
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
+          }
+        }
+        // IT Staffing is contract roles only (head of IT staffing, 2026-12-09):
+        // a full-time posting is no IT Staffing lead, however it was filed
+        // (US Forward Deployed Engineers are IT Staffing, and mostly full-time).
+        if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
+          const posting = {
+            title: requirement?.headline || result.title || '',
+            facts: requirement?.facts,
+            text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])]))].filter(Boolean).join('\n'),
+          };
+          if (!contractPosting(posting)) {
+            console.log(`   ⏭️  Skipped: ${companyName} (full-time role: IT Staffing is contract roles only)`);
+            return;
           }
         }
         // Ideal customer profile for the lead's service (lib/icp.js), established business.

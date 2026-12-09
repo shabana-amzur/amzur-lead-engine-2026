@@ -175,3 +175,20 @@ test('funded review: developer relations, security leads, chip validation and au
     assert.equal(isItRole(title), true, title);
   }
 });
+
+test('IT Staffing is contract roles only (head of IT staffing, 2026-12-09)', () => {
+  const { contractPosting } = require('../src/lib/staffing');
+  // Contract: the title, the job-board type, or a contract term in the text.
+  assert.equal(contractPosting({ title: 'Project Manager, Transformation & Operations - Contract (12 months)' }), true);
+  assert.equal(contractPosting({ title: 'GovRAMP Project Manager (Contractor)' }), true);
+  assert.equal(contractPosting({ title: 'Data Engineer', facts: [{ label: 'Type', value: 'Contractor' }] }), true);
+  assert.equal(contractPosting({ title: 'QA Engineer', facts: [{ label: 'Type', value: 'Temporary' }] }), true);
+  assert.equal(contractPosting({ title: 'Java Developer', text: 'This is a 6-month contract with a possible extension.' }), true);
+  assert.equal(contractPosting({ title: 'Java Developer', text: 'Contract-to-hire, hybrid in Austin.' }), true);
+  assert.equal(contractPosting({ title: '.NET Developer', text: 'W2 contract, 40 hours a week.' }), true);
+  // Full-time: no contract term, or a type that says full-time.
+  assert.equal(contractPosting({ title: 'Senior DevOps Engineer', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+  assert.equal(contractPosting({ title: 'Forward Deployed Engineer', text: 'Competitive salary, equity and benefits.' }), false);
+  assert.equal(contractPosting({ title: 'Senior Software Engineer', text: 'This is a full-time role, not a contract role.' }), false);
+  assert.equal(contractPosting({ title: 'Contract Manager' }), false);
+});

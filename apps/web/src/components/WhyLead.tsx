@@ -31,7 +31,7 @@ const PROJECT_OFFER: Record<string, string> = {
   'Process Automation': 'Amzur automates the manual processes behind it.',
   Extended: 'a dedicated Amzur team working alongside theirs.',
   Offshore: 'a dedicated Amzur team working from another country alongside theirs.',
-  Staffing: 'vetted Amzur engineers placed in the roles they need, on contract or permanent.',
+  Staffing: 'vetted Amzur engineers placed in the roles they need, on contract or contract-to-hire.',
 };
 
 const B = ({ children }: { children: ReactNode }) => <span className="font-medium">{children}</span>;

@@ -172,9 +172,9 @@ const AMZUR_CAPABILITIES: Theme[] = [
     short: 'IT staffing',
     label: 'IT staffing (contract / contract-to-hire)',
     pattern: /\b(contract(-to-hire)? (role|position|developers?|engineers?|resources)|\(contract\)|contractors?|c2h|it staffing|staff augmentation|staffing (partner|vendor|agency)|temporary (it )?staff)\b/i,
-    capability: 'IT Staffing (USA): vetted IT professionals for permanent, contract or contract-to-hire roles (developers, QA, data, cloud, ERP, BA / PM), submitted quickly against the open requirement. Say which of their open roles Amzur can fill, why Amzur (speed, pre-vetted candidates, one accountable partner) and why now (the role is open today).',
+    capability: 'IT Staffing (USA): vetted IT professionals for contract or contract-to-hire roles (developers, QA, data, cloud, ERP, BA / PM), submitted quickly against the open requirement. Say which of their open roles Amzur can fill, why Amzur (speed, pre-vetted candidates, one accountable partner) and why now (the role is open today).',
     service: 'IT Staffing',
-    question: 'Which open roles can Amzur fill first, how many people, and is it permanent, contract or contract-to-hire?',
+    question: 'Which open roles can Amzur fill first, how many people, and is it contract or contract-to-hire?',
   },
 ];
 
@@ -187,7 +187,7 @@ const HIRING_LOBS = new Set(['Staffing', 'Extended', 'Offshore']);
 const ERP_THEMES = new Set(['netsuite', 'erp']);
 const ERP_JOB_THEMES = new Set(['netsuite', 'erp', 'integration']);
 const HIRING_CAPABILITY: Record<string, (skill: string) => string> = {
-  Staffing: (skill) => `IT Staffing: vetted professionals with ${skill} experience, submitted against this role (permanent, contract or contract-to-hire).`,
+  Staffing: (skill) => `IT Staffing: vetted professionals with ${skill} experience, submitted against this role (contract or contract-to-hire).`,
   Extended: (skill) => `Extended Team: a dedicated pod with ${skill} skills that works as part of their team, scaling up or down as needed.`,
   Offshore: (skill) => `Offshore Extended Team: a dedicated ${skill} team in Amzur's offshore delivery centre with time-zone overlap.`,
 };
@@ -547,7 +547,7 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
       ? netsuiteHiring
         ? `A NetSuite hire is a potential need, not a confirmed buyer. Amzur can cover the work through its ${netsuiteHiring.service || service} service while they recruit, or take it on as a managed service.`
         : lead.lob === 'Staffing'
-          ? `Amzur’s IT Staffing can submit vetted candidates for this role quickly, on a permanent, contract or contract-to-hire basis.`
+          ? `Amzur’s IT Staffing can submit vetted candidates for this role quickly, on a contract or contract-to-hire basis.`
           : hiringLob
             ? `${openItRoles >= 2 ? `With ${openItRoles} IT roles open, ` : ''}Amzur can provide ${article(service)} ${service} that works as part of their team and covers several of these roles at once.`
             : `A hire means capacity they don’t have yet. Amzur can supply that capacity faster than recruiting, as ${article(service)} ${service} team rather than one person.`
@@ -689,7 +689,7 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
       lead.lob === 'Staffing'
         ? {
             title: 'Submit candidates',
-            detail: `Share 2–3 vetted candidates with ${topThemes} experience within days, for permanent, contract or contract-to-hire.`,
+            detail: `Share 2–3 vetted candidates with ${topThemes} experience within days, on contract or contract-to-hire.`,
             when: 'First call',
           }
         : {
