@@ -2,7 +2,7 @@
 // and iCIMS (user, 2026-12-09: more sources for IT Staffing leads).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isAtsUrl, atsJobApiUrl, jobPostingFromHtml, ATS_HOST, countryName, usualSiteNames } = require('../src/lib/atsPostings');
+const { isAtsUrl, atsJobApiUrl, jobPostingFromHtml, ATS_HOST, countryName, usualSiteNames, workdayCompany } = require('../src/lib/atsPostings');
 
 test('job links on the other applicant-tracking sites are recognised', () => {
   for (const url of [
@@ -60,4 +60,14 @@ test('a Workday link to the apply page still reads the posting', () => {
     atsJobApiUrl('https://sonos.wd1.myworkdayjobs.com/en-US/sonos/job/Boston-MA/Salesforce-Developer_R2919/apply/useMyLastApplication'),
     'https://sonos.wd1.myworkdayjobs.com/wday/cxs/sonos/sonos/job/Boston-MA/Salesforce-Developer_R2919'
   );
+});
+
+test('Workday entity codes are dropped from the employer name', () => {
+  assert.equal(workdayCompany('UM01 University of Maryland College Park (UMCP)'), 'University of Maryland College Park (UMCP)');
+  assert.equal(workdayCompany('611 salesforce.com India Private Limited'), 'salesforce.com India Private Limited');
+  assert.equal(workdayCompany('MX01 Illumina Mexico Productos de Biotecnologia'), 'Illumina Mexico Productos de Biotecnologia');
+  assert.equal(workdayCompany('HEI Huron Eurasia India Private Limited'), 'HEI Huron Eurasia India Private Limited');
+  assert.equal(workdayCompany('Sonos, Inc.'), 'Sonos, Inc.');
+  assert.equal(workdayCompany('3M Company'), '3M Company');
+  assert.equal(workdayCompany(null), null);
 });

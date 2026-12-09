@@ -43,10 +43,12 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   },
 ];
 
-const STAFFING_PLATFORM = /\b(salesforce|sfdc|servicenow|service now)\b/i;
+// Microsoft Fabric roles too (user, 2026-12-09: "add fabric technology role as well
+// under IT staffing"); not textile "Fabric Technologist" jobs.
+const STAFFING_PLATFORM = /\b(salesforce|sfdc|servicenow|service now|microsoft fabric|ms fabric|fabric (data )?(engineer|developer|architect|consultant|analyst|administrator|admin|specialist))\b/i;
 
 /**
- * The service to pitch for one open IT role. Salesforce / ServiceNow roles:
+ * The service to pitch for one open IT role. Salesforce / ServiceNow / Microsoft Fabric roles:
  * IT Staffing (USA only). Any other engineering role: an Extended Team
  * (user, 2026-12-09: IT Staffing is "salesforce, servicenow specifically").
  */
@@ -55,7 +57,7 @@ export function rolePitch(title: string, region = 'USA'): RolePitch {
   // Salesforce and ServiceNow roles are IT Staffing, contract or full-time
   // (user, 2026-12-09: companies hiring Salesforce / ServiceNow developers).
   if (STAFFING_PLATFORM.test(value) && !/\b(cto|cio|chief|vp|vice president|head of)\b/i.test(value)) {
-    return region === 'USA' || region === 'Unknown' ? { service: 'IT Staffing' } : { service: null, note: 'Salesforce / ServiceNow: IT Staffing is USA only' };
+    return region === 'USA' || region === 'Unknown' ? { service: 'IT Staffing' } : { service: null, note: 'Salesforce / ServiceNow / Fabric: IT Staffing is USA only' };
   }
   return RULES.find((rule) => rule.pattern.test(value))?.pitch || { service: 'Extended Team' };
 }

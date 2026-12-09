@@ -211,3 +211,17 @@ test('IT Staffing is companies hiring Salesforce or ServiceNow people, contract 
   assert.equal(isItRole(cleanJobTitle('Salesforce Developer - BHG Financial', 'BHG Financial')), true);
   assert.equal(isItRole(cleanJobTitle('Job Application for Salesforce Administrator at Dataiku', 'Dataiku')), true);
 });
+
+test('Microsoft Fabric roles are IT Staffing too (user, 2026-12-09), not textile fabric jobs', () => {
+  const { staffingPosting } = require('../src/lib/staffing');
+  assert.equal(staffingPosting({ title: 'Data Engineer (Microsoft Fabric)' }), true);
+  assert.equal(staffingPosting({ title: 'Senior Fabric Developer' }), true);
+  assert.equal(staffingPosting({ title: 'Fabric Data Engineer - Contract' }), true);
+  assert.equal(staffingPosting({ title: 'Data Engineer', text: 'You will build our lakehouse on Microsoft Fabric. Experience with Microsoft Fabric pipelines required.' }), true);
+  // Fabric named once among other tools: an ordinary data engineer job.
+  assert.equal(staffingPosting({ title: 'Data Engineer', text: 'Snowflake, dbt, Databricks or Microsoft Fabric.' }), false);
+  // One Salesforce and one Fabric mention don't add up to either platform.
+  assert.equal(staffingPosting({ title: 'Data Engineer', text: 'Sync Salesforce data into Microsoft Fabric.' }), false);
+  assert.equal(staffingPosting({ title: 'Fabric Technologist' }), false);
+  assert.equal(staffingPosting({ title: 'Director, Data Platform (Microsoft Fabric)' }), false);
+});

@@ -4,7 +4,7 @@
 // open role, rather than hiding a company with real IT hiring (user,
 // 2026-12-08: Sureify, Halcyon and CAIS had 2 roles each). Outside the USA it
 // stays Extended Team, flagged below the threshold on the lead page.
-// Only a Salesforce / ServiceNow posting becomes IT Staffing, which is only
+// Only a Salesforce / ServiceNow / Microsoft Fabric posting becomes IT Staffing, which is only
 // those (2026-12-09); any other stays Extended Team, flagged below the threshold.
 // Leads added by hand keep the service they were given, and so do leads whose
 // own posting isn't one of the counted IT roles (Proconex's hardware "Sr.

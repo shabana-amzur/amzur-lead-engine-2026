@@ -142,24 +142,30 @@ function contractPosting({ title, facts, text } = {}) {
 // IT Staffing leads are companies hiring Salesforce and ServiceNow people for
 // themselves, contract or full-time (user, 2026-12-09: "We should focus
 // companies who are trying to find or hire servicenow, salesforce developers,
-// and pitch them"; end clients only, consultancies stay competitors). Amzur
-// pitches contract / contract-to-hire developers. A posting counts when the title names the
-// platform, or the posting names it at least twice (a "Business Analyst
-// (Contract)" for a Salesforce team). Other contract roles (Java, DevOps, PM,
-// QA) are no longer IT Staffing leads.
+// and pitch them"; end clients only, consultancies stay competitors), and
+// Microsoft Fabric people (user, 2026-12-09: "add fabric technology role as
+// well under IT staffing"). Amzur pitches contract / contract-to-hire
+// developers. A posting counts when the title names the platform, or the
+// posting names one platform at least twice (a "Business Analyst (Contract)"
+// for a Salesforce team; a "Data Engineer" building on Microsoft Fabric).
+// Other contract roles (Java, DevOps, PM, QA) are not IT Staffing leads.
+// Textile "Fabric Technologist" jobs don't match: only Microsoft Fabric and
+// Fabric engineering titles do.
+const FABRIC_TITLE = /\b(microsoft fabric|ms fabric|fabric (data )?(engineer|developer|architect|consultant|analyst|administrator|admin|specialist))\b/i;
 const STAFFING_PLATFORM_TITLE = /\b(salesforce|sfdc|servicenow|service now|(service|sales|marketing|commerce|experience) cloud|pardot|apex developer|itsm developer)\b/i;
-const STAFFING_PLATFORM = /\b(salesforce|servicenow|service now)\b/gi;
+const STAFFING_PLATFORMS = [/\b(salesforce|servicenow|service now)\b/gi, /\b(microsoft fabric|ms fabric)\b/gi];
 const LEADERSHIP_TITLE = /\b(director|vp|vice president|head of|chief|cto|cio)\b/i;
 
-/** True when a job posting is a Salesforce or ServiceNow role. */
+/** True when a job posting is a Salesforce, ServiceNow or Microsoft Fabric role. */
 function staffingPlatformRole({ title, text } = {}) {
+  const heading = String(title || '');
   // Leaders aren't staffed (Aledade's "Director, GTM Automation & AI Effectiveness").
-  if (LEADERSHIP_TITLE.test(String(title || ''))) return false;
-  if (STAFFING_PLATFORM_TITLE.test(String(title || ''))) return true;
-  return (String(text || '').match(STAFFING_PLATFORM) || []).length >= 2;
+  if (LEADERSHIP_TITLE.test(heading)) return false;
+  if (STAFFING_PLATFORM_TITLE.test(heading) || FABRIC_TITLE.test(heading)) return true;
+  return STAFFING_PLATFORMS.some((platform) => (String(text || '').match(platform) || []).length >= 2);
 }
 
-/** True when a job posting is an IT Staffing lead: a Salesforce or ServiceNow role, contract or full-time. */
+/** True when a job posting is an IT Staffing lead: a Salesforce, ServiceNow or Microsoft Fabric role, contract or full-time. */
 function staffingPosting(posting = {}) {
   return staffingPlatformRole(posting);
 }

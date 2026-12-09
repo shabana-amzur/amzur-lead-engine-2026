@@ -104,6 +104,14 @@ async function workdaySite(tenant, pod, shown) {
   return found;
 }
 
+// Workday names the employing entity with its internal code first ("UM01
+// University of Maryland College Park (UMCP)", "611 salesforce.com India
+// Private Limited"): the name without it.
+function workdayCompany(name) {
+  const value = String(name || '').trim();
+  return value.replace(/^(\d{3,}|[A-Z]{1,4}\d{2,})\s+(?=\S)/, '') || null;
+}
+
 async function fromWorkday(url) {
   const [, tenant, pod, site, path] = url.match(WORKDAY);
   workdaySites.set(`${tenant}.${pod}`.toLowerCase(), site);
@@ -116,7 +124,7 @@ async function fromWorkday(url) {
   const job = (data && data.jobPostingInfo) || {};
   return {
     from: 'Workday job posting',
-    company: (data.hiringOrganization && data.hiringOrganization.name) || null,
+    company: workdayCompany(data.hiringOrganization && data.hiringOrganization.name),
     title: job.title || null,
     postedAt: job.startDate || null,
     location: place(job.location, job.country && job.country.descriptor),
@@ -303,4 +311,4 @@ function pick(jobs, wanted) {
   );
 }
 
-module.exports = { ATS_HOST, isAtsUrl, atsPosting, atsJobApiUrl, findOnAts, jobPostingFromHtml, countryName, usualSiteNames };
+module.exports = { ATS_HOST, isAtsUrl, atsPosting, atsJobApiUrl, findOnAts, jobPostingFromHtml, countryName, usualSiteNames, workdayCompany };

@@ -262,6 +262,30 @@ const SEARCHES = [
     prefer: 'serper',
     recentDays: 7,
   },
+  // Microsoft Fabric people (user, 2026-12-09: "add fabric technology role as
+  // well under IT staffing"). Two searches a day, about 60 Serper credits a
+  // month. Many hits are data engineer jobs that list Fabric once among other
+  // tools: staffingPosting keeps only Fabric titles or postings built on it.
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Microsoft Fabric" OR "Fabric Data Engineer" OR "Fabric Developer" OR "Fabric Architect" OR "Fabric Engineer")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring Microsoft Fabric people (Greenhouse, Lever, Ashby)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:apply.workable.com OR site:icims.com OR site:jobs.jobvite.com OR site:breezy.hr OR site:applytojob.com ("Microsoft Fabric" OR "Fabric Data Engineer" OR "Fabric Developer" OR "Fabric Architect" OR "Fabric Engineer")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring Microsoft Fabric people (Workday and other job sites)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
   // Retail and manufacturing companies hiring several IT roles at once.
   {
     query: 'site:greenhouse.io OR site:lever.co (retail OR retailer OR "e-commerce" OR omnichannel) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
@@ -2568,7 +2592,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
         }
-        // IT Staffing is Salesforce / ServiceNow roles only, contract or
+        // IT Staffing is Salesforce / ServiceNow / Microsoft Fabric roles only, contract or
         // full-time (2026-12-09): any other posting is no IT Staffing lead,
         // however it was filed (US Forward Deployed Engineers are filed as IT Staffing).
         if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
@@ -2578,7 +2602,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])]))].filter(Boolean).join('\n'),
           };
           if (!staffingPosting(posting)) {
-            console.log(`   ⏭️  Skipped: ${companyName} (not a Salesforce / ServiceNow role: IT Staffing is those only)`);
+            console.log(`   ⏭️  Skipped: ${companyName} (not a Salesforce / ServiceNow / Microsoft Fabric role: IT Staffing is those only)`);
             return;
           }
         }
