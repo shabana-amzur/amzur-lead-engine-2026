@@ -17,12 +17,13 @@ import { QuickNote } from '@/components/LeadNotes';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
 // this browser tab, so coming back from a lead returns to the same place.
 const VIEW_KEY = 'lead-engine:dashboard-view';
 const CAME_FROM_DASHBOARD_KEY = 'lead-engine:came-from-dashboard';
+const leadHref = (lead: any) => `/dashboard/leads/${lead.id}`;
 
 type SavedView = { filters: Filters; activeView: string; scrollTop: number };
 function readSavedView(): SavedView | null {
@@ -650,8 +651,32 @@ export default function DashboardPage() {
     } catch {
       // storage unavailable: Back still opens the dashboard
     }
-    router.push(`/dashboard/leads/${lead.id}`);
+    router.push(leadHref(lead));
   };
+  // Ctrl / Cmd / Shift-click and middle-click open the lead in a new tab, as on a link.
+  const wantsNewTab = (event: ReactMouseEvent) => event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
+  const clickLead = (event: ReactMouseEvent, lead: any) => {
+    if (wantsNewTab(event)) window.open(leadHref(lead), '_blank', 'noopener');
+    else openLead(lead);
+  };
+  const middleClickLead = (event: ReactMouseEvent, lead: any) => {
+    if (event.button === 1) window.open(leadHref(lead), '_blank', 'noopener');
+  };
+  // The company name is a real link, so right-click > Open in new tab works too.
+  const leadLink = (lead: any) => (
+    <a
+      href={leadHref(lead)}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (wantsNewTab(event)) return; // the browser opens the new tab
+        event.preventDefault();
+        openLead(lead);
+      }}
+      onAuxClick={(event) => event.stopPropagation()}
+    >
+      {lead.companyName}
+    </a>
+  );
 
   // Phrases work too: "hiring for java" finds companies with open Java roles (lib/leadSearch).
   const terms = searchTerms(search);
@@ -1297,13 +1322,14 @@ export default function DashboardPage() {
                   return (
                     <li
                       key={lead.id}
-                      onClick={() => openLead(lead)}
+                      onClick={(event) => clickLead(event, lead)}
+                      onAuxClick={(event) => middleClickLead(event, lead)}
                       className={`cursor-pointer px-4 py-3 ${lead.signals?.workflow?.verified ? 'bg-green-50/60' : 'active:bg-gray-50'}`}
                     >
                       <div className="flex items-start gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="font-medium text-gray-900">
-                            {lead.companyName}
+                            {leadLink(lead)}
                             {lead.isNew && <NewTag />}
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-gray-400">
@@ -1430,7 +1456,8 @@ export default function DashboardPage() {
                     {filteredLeads.map((lead: any) => (
                       <tr
                         key={lead.id}
-                        onClick={() => openLead(lead)}
+                        onClick={(event) => clickLead(event, lead)}
+                        onAuxClick={(event) => middleClickLead(event, lead)}
                         className={`border-b border-gray-200 cursor-pointer transition-colors ${lead.signals?.workflow?.verified ? 'bg-green-50/60 hover:bg-green-50' : 'hover:bg-gray-50'}`}
                       >
                         <td className="pl-4 pr-1 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
@@ -1438,7 +1465,7 @@ export default function DashboardPage() {
                         </td>
                         <td className="px-3 py-3 align-middle text-sm">
                           <div className="font-medium text-gray-900">
-                            {lead.companyName}
+                            {leadLink(lead)}
                             {lead.isNew && <NewTag />}
                             {isInternalTest(lead) && (
                               <span className="ml-1.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 align-middle">
