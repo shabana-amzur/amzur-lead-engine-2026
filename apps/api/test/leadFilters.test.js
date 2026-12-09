@@ -400,3 +400,30 @@ test('Not fetched again (user, 2026-12-09): telecoms RFPs, regulators asking for
     assert.equal(indianNewsReason({ publisher }), null, String(publisher));
   }
 });
+
+test('Deploy cleanup deletes only leads in no dashboard list (2026-12-09)', () => {
+  const { listedOnDashboard } = require('../src/lib/leadVisibility');
+  const daysAgo = (days) => new Date(Date.now() - days * 864e5).toISOString();
+  const lead = (lob, days, extra = {}) => ({
+    companyName: 'Acme Logistics',
+    lob,
+    intentSignal: 'Hiring',
+    signals: { geography: 'USA', postedAt: daysAgo(days), tavilyUrl: 'https://www.example.com/news', ...extra },
+  });
+  const inside = { status: 'inside' };
+  // Job leads stay current for 45 days and in Older leads until 60 (Pathstone, 55 days: wrongly deleted once).
+  assert.equal(listedOnDashboard(lead('Staffing', 55), inside), true);
+  assert.equal(listedOnDashboard(lead('Extended', 30), inside), true);
+  assert.equal(listedOnDashboard(lead('Extended', 70), inside), false);
+  // Other leads: 20 days current, Older leads until 30.
+  assert.equal(listedOnDashboard(lead('Cloud', 25), inside), true);
+  assert.equal(listedOnDashboard(lead('Cloud', 35), inside), false);
+  // Hidden for other reasons.
+  assert.equal(listedOnDashboard(lead('Cloud', 5, { geography: 'India' }), inside), false);
+  assert.equal(listedOnDashboard(lead('Cloud', 5), { status: 'outside' }), false);
+  // Kept whatever their age: Not relevant, verified, website enquiries, added by hand.
+  assert.equal(listedOnDashboard(lead('Cloud', 200, { workflow: { status: 'not_relevant', notRelevantReason: 'x' } }), inside), true);
+  assert.equal(listedOnDashboard(lead('Cloud', 200, { workflow: { verified: true } }), inside), true);
+  assert.equal(listedOnDashboard(lead('Cloud', 200, { leadType: 'inbound_form' }), { status: 'outside' }), true);
+  assert.equal(listedOnDashboard(lead('Cloud', 200, { addedManually: true }), inside), true);
+});

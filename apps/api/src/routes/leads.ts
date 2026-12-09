@@ -127,7 +127,7 @@ const router = Router();
 
 // In a target region, and the kind of work wanted there: lib/leadVisibility.js (shared with the alert email).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { inTargetRegion, openDeadline, foundRecently } = require('../lib/leadVisibility');
+const { inTargetRegion, openDeadline, foundRecently, inOlderWindow } = require('../lib/leadVisibility');
 
 // Get all leads with pagination and filters (protected route)
 router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -149,12 +149,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const recentDays = pickedDays || LEAD_MAX_AGE_DAYS;
     // view=older: the "Older leads" tab, posted LEAD_MAX_AGE_DAYS-LEAD_ARCHIVE_DAYS days ago.
     const olderView = req.query.view === 'older';
-    const inOlderWindow = (lead: any) => {
-      // An open RFP, or a LinkedIn ask found in the last few days, is in the current list.
-      if (openDeadline(lead) || foundRecently(lead)) return false;
-      const age = ageInDays(lead.signals?.postedAt);
-      return age !== null && age > maxAgeFor(lead.lob, isHiringLead(lead)) && age <= archiveFor(lead.lob, isHiringLead(lead));
-    };
+    // inOlderWindow (lib/leadVisibility.js): shared with the deploy cleanup of hidden leads.
     // Only target regions (USA, UAE, Europe, Africa) or unknown location, unless includeOtherRegions=true.
     // Some regions only want some work (Africa: ERP / NetSuite only).
     const includeOtherRegions = req.query.includeOtherRegions === 'true';

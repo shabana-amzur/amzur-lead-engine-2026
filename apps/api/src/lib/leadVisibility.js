@@ -1,7 +1,7 @@
 // Which saved leads the dashboard's main list shows, shared by the leads route
 // (routes/leads.ts) and the scan alert email (lib/alerts.js) so the email
 // never lists a lead the dashboard hides. CommonJS so scripts and tests can use it.
-const { maxAgeFor, isRecent, isHiringLead } = require('../config/recency');
+const { maxAgeFor, archiveFor, isRecent, isHiringLead, ageInDays } = require('../config/recency');
 const { regionAllows, isOutsideRegion } = require('./geography');
 const { leadPublicSectorReason } = require('./publicSector');
 const { isWorkedOn } = require('./followUp');
@@ -81,6 +81,17 @@ function inCurrentWindow(lead) {
   return isRecent(lead.signals?.postedAt, maxAgeFor(lead.lob, isHiringLead(lead))) || openDeadline(lead) || foundRecently(lead);
 }
 
+/**
+ * In the "Older leads" tab: past the service's current window, within its
+ * archive window (hiring leads: 45-60 days, others 20-30). An open RFP or a
+ * LinkedIn ask found in the last few days is in the current list instead.
+ */
+function inOlderWindow(lead) {
+  if (openDeadline(lead) || foundRecently(lead)) return false;
+  const age = ageInDays(lead.signals?.postedAt);
+  return age !== null && age > maxAgeFor(lead.lob, isHiringLead(lead)) && age <= archiveFor(lead.lob, isHiringLead(lead));
+}
+
 /** Still worth contacting: not a closed job, deleted post or non-request, nor an internal test enquiry. */
 function stillOpen(lead) {
   const s = lead.signals || {};
@@ -108,4 +119,26 @@ function shownInMainList(lead, icp, { allowUnverifiedNetSuite = false } = {}) {
   return icp.status !== 'outside' || s.leadType === 'inbound_form';
 }
 
-module.exports = { inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, stillOpen, shownInMainList };
+/**
+ * Whether the lead appears in any dashboard list: the main list, Older leads,
+ * Not relevant, Verified, Enquiries or NetSuite unverified. Leads in none of
+ * them are deleted on deploy (scripts/remove-hidden-leads.js, user 2026-12-09:
+ * "Remove these hidden leads completely, so that our database will be lighter").
+ * Errs on the side of keeping: a lead being NetSuite-verified, or whose dates
+ * put it in either window, counts as listed.
+ * @param {object} lead
+ * @param {{ status: string }} icp from checkIcp(lead)
+ */
+function listedOnDashboard(lead, icp) {
+  const s = lead.signals || {};
+  if (s.leadType === 'inbound_form' || s.addedManually) return true;
+  if (s.workflow?.status === 'not_relevant' || s.workflow?.verified) return true;
+  const netsuite = netsuiteRelationship(lead);
+  if (netsuite && netsuite.relationship === 'unverified') return true;
+  if (netsuite && netsuite.relationship !== 'end_user') return false;
+  if (!inTargetRegion(lead) || !stillOpen(lead)) return false;
+  if (icp.status === 'outside') return false;
+  return inCurrentWindow(lead) || inOlderWindow(lead);
+}
+
+module.exports = { inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard };
