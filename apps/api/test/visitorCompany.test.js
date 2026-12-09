@@ -39,3 +39,18 @@ test('IP comes from the hosting headers; private addresses are skipped', async (
   assert.equal(await lookupOrganisation('8.8.8.8'), null);
   if (saved) process.env.IPAPI_KEY = saved;
 });
+
+test('a company with no website keeps none, rather than the carrier\'s', () => {
+  const org = organisationOf({ company: { name: 'Pax 8', type: 'business' }, asn: { org: 'Zayo Bandwidth', domain: 'zayo.com', type: 'isp' } });
+  assert.deepEqual(org, { orgName: 'Pax 8', orgDomain: null, orgType: 'business' });
+  // With no company record, the network's own name and website go together.
+  assert.deepEqual(organisationOf({ asn: { org: 'Acme Corp', domain: 'acme.com', type: 'business' } }), { orgName: 'Acme Corp', orgDomain: 'acme.com', orgType: 'business' });
+});
+
+test('security gateways, internet providers and shared offices are not the visitor\'s company', () => {
+  const type = (name) => organisationOf({ company: { name, domain: 'x.com', type: 'business' } }).orgType;
+  for (const name of ['Zscaler Chennai', 'Netskope Inc.', 'Palo Alto Networks, Inc']) assert.equal(type(name), 'vpn', name);
+  for (const name of ['Pamoja Fiber', 'TATASKYBB', 'AntarikshCommununicationsPvtLtd', 'CORPORACION VISUAL NUEVA ESPARTA (UNICABLE) C.A.', 'Customers', 'Enterprise allocation', 'WEWORK COMPANIES', '21 Pennsylvania Plaza Tenant LLC'])
+    assert.equal(type(name), 'isp', name);
+  for (const name of ['Aviation RE LLC', 'Applicable Solutions Inc', 'Acme Fiberglass Co', 'Vail Systems Inc.']) assert.equal(type(name), 'business', name);
+});

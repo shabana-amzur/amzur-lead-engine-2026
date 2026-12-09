@@ -51,17 +51,38 @@ const tidyDomain = (domain) =>
 function organisationOf(data) {
   const company = data && typeof data.company === 'object' && data.company ? data.company : {};
   const asn = data && typeof data.asn === 'object' && data.asn ? data.asn : {};
-  const orgName = String(company.name || asn.org || '').trim() || null;
-  const orgDomain = tidyDomain(company.domain || asn.domain);
+  // Name and website come from the same record: a company with no website keeps
+  // none, rather than borrowing the carrier's (WeWork linked to verizon.com,
+  // Pax 8 to zayo.com, 2026-12-09).
+  const fromCompany = !!String(company.name || '').trim();
+  const orgName = String((fromCompany ? company.name : asn.org) || '').trim() || null;
+  const orgDomain = tidyDomain(fromCompany ? company.domain : asn.domain);
   let orgType = String(company.type || asn.type || 'unknown').toLowerCase();
   if (data && (data.is_vpn || data.is_proxy || data.is_tor)) orgType = 'vpn';
   else if (data && data.is_datacenter) orgType = 'hosting';
   else if (data && data.is_mobile) orgType = 'mobile';
+  orgType = correctedType(orgName, orgType);
   if (orgDomain && OWN_DOMAINS.test(orgDomain)) orgType = 'internal';
   return { orgName, orgDomain, orgType };
 }
 
-const isIdentified = (orgType) => IDENTIFIED_TYPES.has(orgType);
+// Cloud security gateways: staff of their customers browse through them, so the
+// visitor works for one of Zscaler's (etc.) customers, not for Zscaler.
+const SECURITY_GATEWAY = /\b(zscaler|netskope|palo alto networks|prisma access|cisco umbrella|opendns|forcepoint|iboss|menlo security|skyhigh security|cato networks|cloudflare)\b/i;
+// Networks the lookup calls a "business" that are really internet providers,
+// generic customer blocks or shared offices, none of them the visitor's employer.
+// Word parts match inside run-together names ("AntarikshCommununicationsPvtLtd", "UNICABLE").
+const PROVIDER_NAME = /\bfib(er|re)\b|broadband|telecom|commun\w*ications|\bcable\b|unicable|\b(wireless|internet|infrastructure|isp|tenant|wework|regus|coworking)\b|^(private )?customers?\b|^enterprise allocation$|skybb$/i;
+
+/** The network type, corrected for names the lookup misfiles as a business. */
+function correctedType(orgName, orgType) {
+  if (!isIdentified(orgType) || !orgName) return orgType;
+  if (SECURITY_GATEWAY.test(orgName)) return 'vpn';
+  if (PROVIDER_NAME.test(orgName)) return 'isp';
+  return orgType;
+}
+
+function isIdentified(orgType) { return IDENTIFIED_TYPES.has(orgType); }
 
 // Recent answers per IP, in memory only (so a burst of page views costs one
 // lookup); cleared after an hour, never written anywhere.
@@ -90,4 +111,4 @@ async function lookupOrganisation(ip) {
   }
 }
 
-module.exports = { clientIp, isPrivateIp, organisationOf, isIdentified, lookupOrganisation };
+module.exports = { clientIp, isPrivateIp, organisationOf, correctedType, isIdentified, lookupOrganisation };
