@@ -139,23 +139,29 @@ function contractPosting({ title, facts, text } = {}) {
   return CONTRACT_TERMS.test(String(text || ''));
 }
 
-// And only Salesforce and ServiceNow roles (user, 2026-12-09: "I want
-// salesforce, servicenow specifically for IT Staffing"): the title names the
+// IT Staffing leads are companies hiring Salesforce and ServiceNow people for
+// themselves, contract or full-time (user, 2026-12-09: "We should focus
+// companies who are trying to find or hire servicenow, salesforce developers,
+// and pitch them"; end clients only, consultancies stay competitors). Amzur
+// pitches contract / contract-to-hire developers. A posting counts when the title names the
 // platform, or the posting names it at least twice (a "Business Analyst
 // (Contract)" for a Salesforce team). Other contract roles (Java, DevOps, PM,
 // QA) are no longer IT Staffing leads.
 const STAFFING_PLATFORM_TITLE = /\b(salesforce|sfdc|servicenow|service now|(service|sales|marketing|commerce|experience) cloud|pardot|apex developer|itsm developer)\b/i;
 const STAFFING_PLATFORM = /\b(salesforce|servicenow|service now)\b/gi;
+const LEADERSHIP_TITLE = /\b(director|vp|vice president|head of|chief|cto|cio)\b/i;
 
 /** True when a job posting is a Salesforce or ServiceNow role. */
 function staffingPlatformRole({ title, text } = {}) {
+  // Leaders aren't staffed (Aledade's "Director, GTM Automation & AI Effectiveness").
+  if (LEADERSHIP_TITLE.test(String(title || ''))) return false;
   if (STAFFING_PLATFORM_TITLE.test(String(title || ''))) return true;
   return (String(text || '').match(STAFFING_PLATFORM) || []).length >= 2;
 }
 
-/** True when a job posting is an IT Staffing lead: a contract Salesforce or ServiceNow role. */
+/** True when a job posting is an IT Staffing lead: a Salesforce or ServiceNow role, contract or full-time. */
 function staffingPosting(posting = {}) {
-  return contractPosting(posting) && staffingPlatformRole(posting);
+  return staffingPlatformRole(posting);
 }
 
 /** The title, facts and text of a saved job lead, for contractPosting. */

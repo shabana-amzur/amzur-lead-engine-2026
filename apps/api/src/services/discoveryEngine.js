@@ -14,7 +14,7 @@ import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
-import { contractPosting, hardwareRole, isContractRole, isItRole, isServicesFirm, staffingPosting } from '../lib/staffing';
+import { hardwareRole, isContractRole, isItRole, isServicesFirm, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
@@ -35,7 +35,7 @@ import { indianNewsReason } from '../lib/indianNews';
 import { LOB_SERVICES } from '../config/lobServices';
 import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsuiteHiring';
 import { netsuiteRelationship, rememberNetSuiteProvider, netsuiteProviderKeys, removeNetSuiteProviders } from '../lib/netsuiteRelationship';
-import { hiringIntent } from '../lib/jobIntent';
+import { cleanJobTitle, hiringIntent } from '../lib/jobIntent';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
@@ -154,16 +154,14 @@ const SEARCHES = [
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
   // contractor" or "permanent contract" elsewhere in the ad doesn't count.
-  // IT Staffing is contract roles only (head of IT staffing, 2026-12-09), and
-  // only Salesforce / ServiceNow ones (user, same day): the two full-time
-  // "Hiring IT roles in the USA" searches were removed.
+  // IT Staffing is Salesforce / ServiceNow hiring only (2026-12-09, below):
+  // the two general "Hiring IT roles in the USA" searches were removed.
   // Forward Deployed Engineers (user, 2026-12-07: "fetch the opportunities
   // where people are hiring Forward Deployed Engineers in software"): software /
   // AI companies hiring engineers to build and deploy their product at
   // customers. Many are on Ashby boards. In the USA filed as IT Staffing (a
   // single FDE opening is one person, user, 2026-12-07), which since
-  // 2026-12-09 keeps only contract Salesforce / ServiceNow roles, so US FDEs
-  // are skipped. In Europe, where Amzur doesn't do IT Staffing, an
+  // 2026-12-09 keeps only Salesforce / ServiceNow roles, so US FDEs are skipped. In Europe, where Amzur doesn't do IT Staffing, an
   // Extended Team (user, 2026-12-07: "allow FDE roles in Europe as Extended
   // Team"). The lead page suggests a service for each of the company's other
   // open IT roles (web lib/rolePitch.ts). Only FDE job titles are kept;
@@ -181,47 +179,47 @@ const SEARCHES = [
     prefer: 'serper',
     recentDays: 7,
   },
-  // IT Staffing is contract Salesforce and ServiceNow roles only (user,
-  // 2026-12-09): the four contract searches name those platforms (the same
-  // search volume as before), and any posting filed as IT Staffing must be one
-  // (staffingPosting). Ashby boards, and postings whose text names a contract
-  // term though the title doesn't, are covered too.
+  // IT Staffing: US companies hiring Salesforce or ServiceNow people for
+  // themselves, contract or full-time (user, 2026-12-09: "We should focus
+  // companies who are trying to find or hire servicenow, salesforce
+  // developers, and pitch them"; end clients only). Four searches, the same
+  // volume as before; any posting filed as IT Staffing must be a Salesforce /
+  // ServiceNow role (staffingPosting), and consultancies are skipped as usual.
   {
-    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Admin" OR "Salesforce Architect" OR "Salesforce Consultant" OR "Salesforce Business Analyst")',
+    query: 'site:greenhouse.io ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Admin" OR "Salesforce Engineer" OR "Salesforce Architect" OR "Salesforce Business Analyst")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring Salesforce contractors',
-    requireContractRole: true,
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper', // Tavily treats the quotes / ORs loosely and misses contract roles
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Admin" OR "ServiceNow Architect" OR "ServiceNow Engineer" OR "ServiceNow Consultant")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring ServiceNow contractors',
-    requireContractRole: true,
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper',
-  },
-  {
-    query: 'site:jobs.ashbyhq.com ("contract" OR "contract-to-hire" OR "contractor") ("Salesforce" OR "ServiceNow")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow contractors (Ashby boards)',
-    requireContractRole: true,
+    intent: 'Hiring Salesforce people (Greenhouse)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
     recentDays: 7,
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co ("contract-to-hire" OR "6 month contract" OR "12 month contract" OR "W2 contract") ("Salesforce" OR "ServiceNow")',
+    query: 'site:lever.co ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Admin" OR "Salesforce Engineer" OR "Salesforce Architect" OR "Salesforce Business Analyst")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow contractors (contract terms in the posting)',
+    intent: 'Hiring Salesforce people (Lever)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co ("ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Admin" OR "ServiceNow Engineer" OR "ServiceNow Architect" OR "ServiceNow Business Analyst")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring ServiceNow people',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:jobs.ashbyhq.com ("Salesforce" OR "ServiceNow") ("Developer" OR "Administrator" OR "Engineer" OR "Architect")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring Salesforce / ServiceNow people (Ashby boards)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
@@ -2461,7 +2459,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // hiring signal is any NetSuite job, e.g. a NetSuite Financial Analyst).
         if ((search.lob === 'Staffing' || isJobBoard(domain)) && !netsuiteHire) {
           const jobText = [requirement?.summary, ...((requirement?.sections || []).flatMap((s) => s.bullets || [])), result.content].filter(Boolean).join(' ');
-          if (!isItRole(result.title, jobText) || hardwareRole(result.title, jobText)) {
+          // Judged on the job title alone: "Salesforce Developer - BHG Financial" isn't a
+          // finance job, nor "Job Application for ... at Dataiku" a talent-pool posting (2026-12-09).
+          const jobTitle = cleanJobTitle(result.title || '', companyName);
+          if (!isItRole(jobTitle, jobText) || hardwareRole(jobTitle, jobText)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
             return;
           }
@@ -2477,9 +2478,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           }
           // A Salesforce role (Salesforce Developer / Admin ...): Amzur doesn't
           // do Salesforce. Other IT roles that integrate with it are kept (user, 2026-12-07).
-          // Contract Salesforce roles are IT Staffing leads (user, 2026-12-09:
-          // "In Contract we want ServiceNow, Salesforce roles").
-          if (salesforceRole(result.title || '') && !(lob === 'Staffing' && contractPosting({ title: result.title || '', text: jobText }))) {
+          // Salesforce roles are IT Staffing leads, though (user, 2026-12-09:
+          // companies hiring Salesforce / ServiceNow developers).
+          if (salesforceRole(result.title || '') && lob !== 'Staffing') {
             console.log(`   ⏭️  Skipped: ${companyName} (Salesforce role: not an Amzur service)`);
             return;
           }
@@ -2522,19 +2523,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
         }
-        // IT Staffing is contract Salesforce / ServiceNow roles only (2026-12-09):
-        // any other posting is no IT Staffing lead, however it was filed (US
-        // Forward Deployed Engineers are filed as IT Staffing).
+        // IT Staffing is Salesforce / ServiceNow roles only, contract or
+        // full-time (2026-12-09): any other posting is no IT Staffing lead,
+        // however it was filed (US Forward Deployed Engineers are filed as IT Staffing).
         if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
           const posting = {
             title: requirement?.headline || result.title || '',
             facts: requirement?.facts,
             text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])]))].filter(Boolean).join('\n'),
           };
-          if (!contractPosting(posting)) {
-            console.log(`   ⏭️  Skipped: ${companyName} (full-time role: IT Staffing is contract roles only)`);
-            return;
-          }
           if (!staffingPosting(posting)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not a Salesforce / ServiceNow role: IT Staffing is those only)`);
             return;
@@ -2596,7 +2593,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           return;
         }
         // Work Amzur doesn't take on (website-only builds, fractional / interim executives).
-        const outOfScope = outOfScopeNeed(`${result.title || ''}. ${requirement?.headline || ''}`);
+        // A Salesforce job filed as IT Staffing is wanted (2026-12-09), not Salesforce project work.
+        const staffingSalesforceJob = lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job');
+        const outOfScopeFound = outOfScopeNeed(`${result.title || ''}. ${requirement?.headline || ''}`);
+        const outOfScope = staffingSalesforceJob && /^Salesforce/.test(outOfScopeFound || '') ? null : outOfScopeFound;
         if (outOfScope) {
           console.log(`   ⏭️  Skipped: ${companyName} (${outOfScope})`);
           return;
