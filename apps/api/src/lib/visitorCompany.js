@@ -61,7 +61,7 @@ function organisationOf(data) {
   if (data && (data.is_vpn || data.is_proxy || data.is_tor)) orgType = 'vpn';
   else if (data && data.is_datacenter) orgType = 'hosting';
   else if (data && data.is_mobile) orgType = 'mobile';
-  orgType = correctedType(orgName, orgType);
+  orgType = correctedType(orgName, orgType, orgDomain);
   if (orgDomain && OWN_DOMAINS.test(orgDomain)) orgType = 'internal';
   return { orgName, orgDomain, orgType };
 }
@@ -74,9 +74,16 @@ const SECURITY_GATEWAY = /\b(zscaler|netskope|palo alto networks|prisma access|c
 // Word parts match inside run-together names ("AntarikshCommununicationsPvtLtd", "UNICABLE").
 const PROVIDER_NAME = /\bfib(er|re)\b|broadband|telecom|commun\w*ications|\bcable\b|unicable|\b(wireless|internet|infrastructure|isp|tenant|wework|regus|coworking)\b|^(private )?customers?\b|^enterprise allocation$|skybb$/i;
 
-/** The network type, corrected for names the lookup misfiles as a business. */
-function correctedType(orgName, orgType) {
-  if (!isIdentified(orgType) || !orgName) return orgType;
+// Websites of internet providers whose blocks the lookup has filed under a
+// business name (e.g. "SRIDEVI DIGITAL MEDIA" is sdvcomm.in, a Visakhapatnam
+// cable and broadband operator, checked 2026-12-09).
+const PROVIDER_DOMAINS = new Set(['sdvcomm.in', 'zayo.com', 'cogentco.com', 'excitel.com', 'i-on.in', 'kpn.com', 'jtl.co.ke', 'tataplayfiber.com', 'actcorp.in', 'verizon.com', 'vbctv.in', 'airtel.in', 'jio.com']);
+
+/** The network type, corrected for networks the lookup misfiles as a business. */
+function correctedType(orgName, orgType, orgDomain = null) {
+  if (!isIdentified(orgType)) return orgType;
+  if (orgDomain && PROVIDER_DOMAINS.has(orgDomain)) return 'isp';
+  if (!orgName) return orgType;
   if (SECURITY_GATEWAY.test(orgName)) return 'vpn';
   if (PROVIDER_NAME.test(orgName)) return 'isp';
   return orgType;

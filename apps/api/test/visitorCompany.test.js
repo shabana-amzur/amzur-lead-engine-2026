@@ -52,5 +52,6 @@ test('security gateways, internet providers and shared offices are not the visit
   for (const name of ['Zscaler Chennai', 'Netskope Inc.', 'Palo Alto Networks, Inc']) assert.equal(type(name), 'vpn', name);
   for (const name of ['Pamoja Fiber', 'TATASKYBB', 'AntarikshCommununicationsPvtLtd', 'CORPORACION VISUAL NUEVA ESPARTA (UNICABLE) C.A.', 'Customers', 'Enterprise allocation', 'WEWORK COMPANIES', '21 Pennsylvania Plaza Tenant LLC'])
     assert.equal(type(name), 'isp', name);
+  assert.equal(organisationOf({ company: { name: 'SRIDEVI DIGITAL MEDIA', domain: 'sdvcomm.in', type: 'business' } }).orgType, 'isp');
   for (const name of ['Aviation RE LLC', 'Applicable Solutions Inc', 'Acme Fiberglass Co', 'Vail Systems Inc.']) assert.equal(type(name), 'business', name);
 });
