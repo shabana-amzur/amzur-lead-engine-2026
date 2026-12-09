@@ -14,7 +14,7 @@ import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
-import { contractPosting, hardwareRole, isContractRole, isItRole, isServicesFirm } from '../lib/staffing';
+import { contractPosting, hardwareRole, isContractRole, isItRole, isServicesFirm, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
@@ -154,15 +154,16 @@ const SEARCHES = [
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
   // contractor" or "permanent contract" elsewhere in the ad doesn't count.
-  // IT Staffing is contract roles only (head of IT staffing, 2026-12-09): the
-  // two full-time "Hiring IT roles in the USA" searches were removed, and any
-  // job posting filed as IT Staffing must be a contract role (contractPosting).
+  // IT Staffing is contract roles only (head of IT staffing, 2026-12-09), and
+  // only Salesforce / ServiceNow ones (user, same day): the two full-time
+  // "Hiring IT roles in the USA" searches were removed.
   // Forward Deployed Engineers (user, 2026-12-07: "fetch the opportunities
   // where people are hiring Forward Deployed Engineers in software"): software /
   // AI companies hiring engineers to build and deploy their product at
-  // customers. Many are on Ashby boards. In the USA always IT Staffing: a
-  // single FDE opening is one person, whatever else the company is hiring
-  // (user, 2026-12-07). In Europe, where Amzur doesn't do IT Staffing, an
+  // customers. Many are on Ashby boards. In the USA filed as IT Staffing (a
+  // single FDE opening is one person, user, 2026-12-07), which since
+  // 2026-12-09 keeps only contract Salesforce / ServiceNow roles, so US FDEs
+  // are skipped. In Europe, where Amzur doesn't do IT Staffing, an
   // Extended Team (user, 2026-12-07: "allow FDE roles in Europe as Extended
   // Team"). The lead page suggests a service for each of the company's other
   // open IT roles (web lib/rolePitch.ts). Only FDE job titles are kept;
@@ -180,34 +181,36 @@ const SEARCHES = [
     prefer: 'serper',
     recentDays: 7,
   },
+  // IT Staffing is contract Salesforce and ServiceNow roles only (user,
+  // 2026-12-09): the four contract searches name those platforms (the same
+  // search volume as before), and any posting filed as IT Staffing must be one
+  // (staffingPosting). Ashby boards, and postings whose text names a contract
+  // term though the title doesn't, are covered too.
   {
-    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "Data Engineer" OR "QA Engineer")',
+    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Admin" OR "Salesforce Architect" OR "Salesforce Consultant" OR "Salesforce Business Analyst")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring IT contractors',
+    intent: 'Hiring Salesforce contractors',
     requireContractRole: true,
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper', // Tavily treats the quotes / ORs loosely and misses contract roles
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "Project Manager" OR "ServiceNow" OR "Salesforce" OR "NetSuite")',
+    query: 'site:greenhouse.io OR site:lever.co ("contract" OR "contract-to-hire" OR "contractor") ("ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Admin" OR "ServiceNow Architect" OR "ServiceNow Engineer" OR "ServiceNow Consultant")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring IT contractors (cloud, ServiceNow, Salesforce, ERP, BA / PM)',
+    intent: 'Hiring ServiceNow contractors',
     requireContractRole: true,
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
   },
-  // In place of the two full-time searches (same search volume, 2026-12-09):
-  // contract roles on Ashby boards, and postings whose text names a contract
-  // term though the title doesn't (checked by contractPosting).
   {
-    query: 'site:jobs.ashbyhq.com ("contract" OR "contract-to-hire" OR "contractor") ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer" OR "Cloud Engineer")',
+    query: 'site:jobs.ashbyhq.com ("contract" OR "contract-to-hire" OR "contractor") ("Salesforce" OR "ServiceNow")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring IT contractors (Ashby boards)',
+    intent: 'Hiring Salesforce / ServiceNow contractors (Ashby boards)',
     requireContractRole: true,
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
@@ -215,10 +218,10 @@ const SEARCHES = [
     recentDays: 7,
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co ("contract-to-hire" OR "6 month contract" OR "12 month contract" OR "W2 contract") ("Developer" OR "Engineer" OR "Analyst" OR "Architect")',
+    query: 'site:greenhouse.io OR site:lever.co ("contract-to-hire" OR "6 month contract" OR "12 month contract" OR "W2 contract") ("Salesforce" OR "ServiceNow")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring IT contractors (contract terms in the posting)',
+    intent: 'Hiring Salesforce / ServiceNow contractors (contract terms in the posting)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
@@ -2519,9 +2522,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
         }
-        // IT Staffing is contract roles only (head of IT staffing, 2026-12-09):
-        // a full-time posting is no IT Staffing lead, however it was filed
-        // (US Forward Deployed Engineers are IT Staffing, and mostly full-time).
+        // IT Staffing is contract Salesforce / ServiceNow roles only (2026-12-09):
+        // any other posting is no IT Staffing lead, however it was filed (US
+        // Forward Deployed Engineers are filed as IT Staffing).
         if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
           const posting = {
             title: requirement?.headline || result.title || '',
@@ -2530,6 +2533,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           };
           if (!contractPosting(posting)) {
             console.log(`   ⏭️  Skipped: ${companyName} (full-time role: IT Staffing is contract roles only)`);
+            return;
+          }
+          if (!staffingPosting(posting)) {
+            console.log(`   ⏭️  Skipped: ${companyName} (not a Salesforce / ServiceNow role: IT Staffing is those only)`);
             return;
           }
         }

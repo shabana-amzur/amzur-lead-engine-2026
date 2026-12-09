@@ -80,7 +80,7 @@ export default function OpenItRoles({
   const visible = showAll ? roles : roles.slice(0, SHOWN);
   const pitching = PITCHES_FOR_LOBS.has(lob || '');
   // Other engineering roles a team could cover together.
-  const staffable = pitching ? roles.filter((role) => rolePitch(role.title, region).service === 'IT Staffing').length : 0;
+  const staffable = pitching ? roles.filter((role) => rolePitch(role.title, region).service === 'Extended Team').length : 0;
   const checked = counted.checkedAt
     ? new Date(counted.checkedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
     : null;

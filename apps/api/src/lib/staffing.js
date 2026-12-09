@@ -139,6 +139,25 @@ function contractPosting({ title, facts, text } = {}) {
   return CONTRACT_TERMS.test(String(text || ''));
 }
 
+// And only Salesforce and ServiceNow roles (user, 2026-12-09: "I want
+// salesforce, servicenow specifically for IT Staffing"): the title names the
+// platform, or the posting names it at least twice (a "Business Analyst
+// (Contract)" for a Salesforce team). Other contract roles (Java, DevOps, PM,
+// QA) are no longer IT Staffing leads.
+const STAFFING_PLATFORM_TITLE = /\b(salesforce|sfdc|servicenow|service now|(service|sales|marketing|commerce|experience) cloud|pardot|apex developer|itsm developer)\b/i;
+const STAFFING_PLATFORM = /\b(salesforce|servicenow|service now)\b/gi;
+
+/** True when a job posting is a Salesforce or ServiceNow role. */
+function staffingPlatformRole({ title, text } = {}) {
+  if (STAFFING_PLATFORM_TITLE.test(String(title || ''))) return true;
+  return (String(text || '').match(STAFFING_PLATFORM) || []).length >= 2;
+}
+
+/** True when a job posting is an IT Staffing lead: a contract Salesforce or ServiceNow role. */
+function staffingPosting(posting = {}) {
+  return contractPosting(posting) && staffingPlatformRole(posting);
+}
+
 /** The title, facts and text of a saved job lead, for contractPosting. */
 function leadPosting(lead) {
   const s = (lead && lead.signals) || {};
@@ -150,4 +169,4 @@ function leadPosting(lead) {
   };
 }
 
-module.exports = { isContractRole, contractPosting, leadPosting, isItRole, hardwareRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };
+module.exports = { isContractRole, contractPosting, staffingPlatformRole, staffingPosting, leadPosting, isItRole, hardwareRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };

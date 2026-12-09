@@ -192,3 +192,15 @@ test('IT Staffing is contract roles only (head of IT staffing, 2026-12-09)', () 
   assert.equal(contractPosting({ title: 'Senior Software Engineer', text: 'This is a full-time role, not a contract role.' }), false);
   assert.equal(contractPosting({ title: 'Contract Manager' }), false);
 });
+
+test('IT Staffing is contract Salesforce and ServiceNow roles only (user, 2026-12-09)', () => {
+  const { staffingPosting } = require('../src/lib/staffing');
+  assert.equal(staffingPosting({ title: 'Salesforce Developer (Contract)' }), true);
+  assert.equal(staffingPosting({ title: 'ServiceNow Administrator - Contract-to-Hire' }), true);
+  assert.equal(staffingPosting({ title: 'Business Analyst (Contract)', text: 'Join our Salesforce team. Salesforce Admin certification a plus.' }), true);
+  // Other contract roles, and full-time Salesforce / ServiceNow roles, are not.
+  assert.equal(staffingPosting({ title: 'Project Manager Contractor' }), false);
+  assert.equal(staffingPosting({ title: 'Java Developer (Contract)' }), false);
+  assert.equal(staffingPosting({ title: 'Business Analyst (Contract)', text: 'Some Salesforce exposure helpful.' }), false);
+  assert.equal(staffingPosting({ title: 'Senior ServiceNow Developer', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+});
