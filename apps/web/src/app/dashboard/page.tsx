@@ -7,7 +7,6 @@ import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustr
 import { isLinkedInLead, leadSource } from '@/lib/sources';
 import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
 import { REGION_OPTIONS, leadRegion, regionLabel, shortLocation } from '@/lib/regions';
-import { DELIVERY_OPTIONS, DELIVERY_STYLES, leadDelivery, leadDeliveryBasis } from '@/lib/workLocation';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import { EligibilityBadge } from '@/components/EligibilityPanel';
@@ -36,8 +35,8 @@ function readSavedView(): SavedView | null {
 }
 
 // dateFrom / dateTo: the date a lead was found ("Discovered"), as YYYY-MM-DD in local time; 'all' = open.
-type Filters = { quick: string; icp: string; region: string; delivery: string; score: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
-const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', delivery: 'all', score: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
+type Filters = { quick: string; icp: string; region: string; score: string; source: string; signal: string; status: string; service: string; industry: string; revenue: string; dateFrom: string; dateTo: string };
+const NO_FILTERS: Filters = { quick: 'all', icp: 'all', region: 'all', score: 'all', source: 'all', signal: 'all', status: 'all', service: 'all', industry: 'all', revenue: 'all', dateFrom: 'all', dateTo: 'all' };
 
 // The number cards: which leads each one counts (and lists when clicked).
 const DAY_MS = 86400000;
@@ -91,7 +90,6 @@ function matchesFilters(lead: any, filters: Filters) {
       (filters.quick === 'latest-scan' && lead.isNew)) &&
     anyOf(filters.icp, icpStatus(lead)) &&
     anyOf(filters.region, leadRegion(lead)) &&
-    (filters.delivery === 'all' || leadDelivery(lead).some((option) => picked(filters.delivery).includes(option))) &&
     anyOf(filters.score, scoreBand(lead)) &&
     anyOf(filters.source, sourceType(lead)) &&
     anyOf(filters.signal, signalType(lead)) &&
@@ -681,8 +679,7 @@ export default function DashboardPage() {
   // Phrases work too: "hiring for java" finds companies with open Java roles (lib/leadSearch).
   const terms = searchTerms(search);
   const matchesSearch = (lead: any) => leadMatchesSearch(lead, terms);
-  // The Verified list has no Delivery column, so a Delivery filter picked on another list doesn't apply.
-  const activeFilters: Filters = verifiedView ? { ...filters, delivery: 'all' } : filters;
+  const activeFilters: Filters = filters;
   const filteredLeads = [...leads, ...(showingEnquiries ? internalTests : [])].filter(
     (lead: any) => matchesFilters(lead, activeFilters) && matchesSearch(lead)
   );
@@ -695,7 +692,7 @@ export default function DashboardPage() {
 
   // Column-heading filters (Industry, LOB, Source): the same filters as the
   // filter bar above, one value at a time; options show how many leads each has.
-  const headerFilter = (key: 'industry' | 'service' | 'source' | 'delivery' | 'score', label: string, options: { value: string; label: string }[], width: string) => {
+  const headerFilter = (key: 'industry' | 'service' | 'source' | 'score', label: string, options: { value: string; label: string }[], width: string) => {
     const chosen = picked(filters[key]);
     const value = chosen.length === 0 ? 'all' : chosen.length === 1 ? chosen[0] : '__several';
     const shown = options.map((option) => ({ ...option, count: countWith(key, option.value) })).filter((option) => option.count > 0 || chosen.includes(option.value));
@@ -710,7 +707,7 @@ export default function DashboardPage() {
             value === 'all' ? 'border-transparent bg-transparent text-gray-500 hover:border-gray-200' : 'border-[#2f0a4d] bg-purple-50 text-[#2f0a4d]'
           }`}
         >
-          <option value="all">{value === 'all' ? label : `All ${({ LOB: 'LOBs', Industry: 'industries', Delivery: 'delivery', Score: 'scores' } as Record<string, string>)[label] || 'sources'}`}</option>
+          <option value="all">{value === 'all' ? label : `All ${({ LOB: 'LOBs', Industry: 'industries', Score: 'scores' } as Record<string, string>)[label] || 'sources'}`}</option>
           {chosen.length > 1 && <option value="__several">{label}: {chosen.length} picked</option>}
           {shown.map((option) => (
             <option key={option.value} value={option.value}>
@@ -1391,10 +1388,10 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : 'min-w-[1180px]'}`}>
+                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : 'min-w-[1050px]'}`}>
                   {verifiedView ? (
                     // Verified list: one width per column, in column order (it has Follow-up stage,
-                    // Lead status and Notes, and no Delivery). Company takes the free width.
+                    // Lead status and Notes). Company takes the free width.
                     <colgroup>
                       <col style={{ width: '64px' }} />
                       <col />
@@ -1414,7 +1411,6 @@ export default function DashboardPage() {
                     <col />
                     <col style={{ width: '136px' }} />
                     <col style={{ width: '136px' }} />
-                    <col style={{ width: '128px' }} />
                     <col style={{ width: '200px' }} />
                     <col style={{ width: '116px' }} />
                     <col style={{ width: '120px' }} />
@@ -1444,8 +1440,7 @@ export default function DashboardPage() {
                       )}
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
                       {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
-                      {/* No Delivery column on the Verified list (user, 2026-12-08). */}
-                      {!verifiedView && headerFilter('delivery', 'Delivery', DELIVERY_OPTIONS, '108px')}
+                      {/* The Delivery column was removed (user, 2026-12-09); the lead page still shows delivery options. */}
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Intent Signal</th>
                       {headerFilter('score', 'Score', SCORE_OPTIONS, '96px')}
                       {headerFilter('source', 'Source', SOURCE_TYPES.map((type) => ({ value: type, label: type })), '104px')}
@@ -1553,25 +1548,6 @@ export default function DashboardPage() {
                             </div>
                           )}
                         </td>
-                        {!verifiedView && (
-                        <td className="px-3 py-3 align-middle">
-                          {/* Onshore / Nearshore / Offshore for IT Staffing and dedicated-team leads (lib/workLocation.ts). */}
-                          {(() => {
-                            const delivery = leadDelivery(lead);
-                            if (!delivery.length) return <span className="text-xs text-gray-300">–</span>;
-                            if (delivery[0] === 'unchecked') return <span className="text-[11px] text-gray-400">Not checked yet</span>;
-                            return (
-                              <div className="flex flex-col items-start gap-1" title={leadDeliveryBasis(lead)}>
-                                {delivery.map((option) => (
-                                  <span key={option} className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${DELIVERY_STYLES[option] || DELIVERY_STYLES.Undetermined}`}>
-                                    {option}
-                                  </span>
-                                ))}
-                              </div>
-                            );
-                          })()}
-                        </td>
-                        )}
                         <td className="px-3 py-3 align-middle">
                           <span className="inline-flex max-w-full items-start gap-1.5 text-xs text-gray-700 bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200" title={lead.intentSignal || undefined}>
                             <SidebarIcon name="energy" className="w-3.5 h-3.5 mt-px shrink-0 text-amber-500" />
