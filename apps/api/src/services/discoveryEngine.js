@@ -36,6 +36,7 @@ import { LOB_SERVICES } from '../config/lobServices';
 import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsuiteHiring';
 import { netsuiteRelationship, rememberNetSuiteProvider, netsuiteProviderKeys, removeNetSuiteProviders } from '../lib/netsuiteRelationship';
 import { cleanJobTitle, hiringIntent } from '../lib/jobIntent';
+import { ATS_HOST, atsPosting, isAtsUrl } from '../lib/atsPostings';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
@@ -220,6 +221,42 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring Salesforce / ServiceNow people (Ashby boards)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  // The same roles on other applicant-tracking sites, on Google (user,
+  // 2026-12-09: "Use google search and other searches as well to fetch the IT
+  // Staffing leads"): each posting's employer, date, location and description
+  // come from the site's public API or page data (lib/atsPostings.js). Three
+  // searches a day, about 90 Serper credits a month. Brave was tried for these
+  // (2026-12-09) and returns nothing for site: searches, so they stay on Google.
+  {
+    query: 'site:myworkdayjobs.com ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "ServiceNow Architect")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring Salesforce / ServiceNow people (Workday)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:jobs.smartrecruiters.com OR site:apply.workable.com ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "ServiceNow Architect")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring Salesforce / ServiceNow people (SmartRecruiters, Workable)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:breezy.hr OR site:applytojob.com OR site:jobs.jobvite.com OR site:icims.com ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "ServiceNow Architect")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring Salesforce / ServiceNow people (Breezy, JazzHR, Jobvite, iCIMS)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
@@ -887,7 +924,8 @@ function looksLikeJobTitle(name) {
 }
 
 function isJobBoard(domain) {
-  return !!domain && (domain.includes('greenhouse.io') || domain.includes('lever.co') || domain.startsWith('jobs.'));
+  // Plus Workday, SmartRecruiters, Workable, Breezy, JazzHR, Jobvite, iCIMS (lib/atsPostings.js, 2026-12-09).
+  return !!domain && (domain.includes('greenhouse.io') || domain.includes('lever.co') || domain.startsWith('jobs.') || ATS_HOST.test(domain));
 }
 
 
@@ -930,6 +968,8 @@ function extractDomain(url) {
 const boardNameCache = new Map();
 async function companyFromJobBoardLink(url) {
   const link = String(url || '');
+  // Workday, SmartRecruiters, Workable, Breezy, JazzHR, Jobvite, iCIMS: the posting names its employer.
+  if (isAtsUrl(link)) return (await atsPosting(link))?.company || null;
   const greenhouse = link.match(/(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io\/([^/?#]+)/i);
   const lever = link.match(/jobs\.(?:eu\.)?lever\.co\/([^/?#]+)\/[^/?#]+/i);
   const ashby = link.match(/jobs\.ashbyhq\.com\/([^/?#]+)/i);
@@ -976,6 +1016,11 @@ function extractCompanyName(result) {
   const listed = String(result.title || '').match(/(?:^|[-–|]\s*)([^-–|]+?)\s+Bid\s*(?:&|and)\s*RFP\b/i);
   if (listed) return listed[1].trim();
   
+  // Workday, SmartRecruiters, Workable ... (lib/atsPostings.js): the posting's own
+  // employer field, read by companyFromJobBoardLink(); their titles put the role
+  // first ("Senior Salesforce Developer - Shepard Exposition Services").
+  if (domain && ATS_HOST.test(domain)) return null;
+
   // For job boards, extract company name from title
   if (domain?.includes('greenhouse.io') || domain?.includes('lever.co') || domain?.includes('jobs.')) {
     // Title format: "DevOps Engineer at Stripe" or "Stripe - DevOps Engineer".

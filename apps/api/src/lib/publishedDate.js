@@ -4,6 +4,7 @@
 // doesn't publish a date. CommonJS so the backfill script can require it too.
 const axios = require('axios');
 const { ashbyPosting } = require('./jobBoard');
+const { atsPosting, isAtsUrl } = require('./atsPostings');
 
 const TIMEOUT_MS = 8000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)' };
@@ -99,6 +100,8 @@ async function findPublishedDate(url, searchPublishedDate) {
   if (url.includes('greenhouse.io')) lookups.push(fromGreenhouse);
   if (url.includes('lever.co')) lookups.push(fromLever);
   if (url.includes('ashbyhq.com')) lookups.push(fromAshby);
+  // Workday, SmartRecruiters, Workable, Breezy, JazzHR, Jobvite, iCIMS (lib/atsPostings.js).
+  if (isAtsUrl(url)) lookups.push(async (link) => { const posting = await atsPosting(link); return posting && result(posting.postedAt, posting.from); });
   if (!url.includes('linkedin.com') && !url.includes('sam.gov')) lookups.push(fromPageMetadata);
 
   for (const lookup of lookups) {

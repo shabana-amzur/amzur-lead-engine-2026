@@ -5,6 +5,7 @@
 // CommonJS so backfill scripts can require it too.
 const axios = require('axios');
 const { ashbyPosting, techStack } = require('./jobBoard');
+const { atsPosting, isAtsUrl } = require('./atsPostings');
 
 // Technologies the posting names, most-mentioned first ("What they need" on
 // the lead page, 2026-12-07); [] when it names none.
@@ -162,6 +163,18 @@ async function fromAshby(url, companyName) {
 }
 
 // Press releases and other articles: headline plus the opening paragraph.
+// Workday, SmartRecruiters, Workable, Breezy, JazzHR, Jobvite, iCIMS (lib/atsPostings.js, 2026-12-09).
+async function fromAts(url, companyName) {
+  const posting = await atsPosting(url);
+  if (!posting || !posting.title) return null;
+  const { summary, sections } = pickJobContent(sectionsFromHtml(posting.descriptionHtml || ''), companyName || posting.company);
+  const facts = [
+    posting.location && { label: 'Location', value: posting.location },
+    posting.employmentType && { label: 'Type', value: posting.employmentType },
+  ].filter(Boolean);
+  return { kind: 'job', headline: posting.title, facts, summary, sections, stack: postingStack(posting.descriptionHtml || ''), from: posting.from };
+}
+
 async function fromArticle(url, companyName) {
   const { data: html } = await axios.get(url, { timeout: TIMEOUT_MS, headers: HEADERS, responseType: 'text' });
   if (typeof html !== 'string') return null;
@@ -221,6 +234,7 @@ async function findRequirementDetails(url, context = {}) {
   if (url.includes('lever.co')) details = await fromLever(url, context.companyName);
   else if (url.includes('greenhouse.io')) details = await fromGreenhouse(url, context.companyName);
   else if (url.includes('ashbyhq.com')) details = await fromAshby(url, context.companyName);
+  else if (isAtsUrl(url)) details = await fromAts(url, context.companyName);
   else if (!url.includes('sam.gov')) {
     try {
       details = await fromArticle(url, context.companyName);

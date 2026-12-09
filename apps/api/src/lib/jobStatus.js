@@ -3,6 +3,7 @@
 // not a job board we can check, or a temporary error). Free, no search credits.
 const axios = require('axios');
 const { ashbyPosting } = require('./jobBoard');
+const { atsJobApiUrl } = require('./atsPostings');
 
 const TIMEOUT_MS = 8000;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; LeadEngine/1.0)' };
@@ -12,7 +13,8 @@ function jobApiUrl(url) {
   if (greenhouse) return `https://boards-api.greenhouse.io/v1/boards/${greenhouse[1]}/jobs/${greenhouse[2]}`;
   const lever = (url || '').match(/jobs\.(eu\.)?lever\.co\/([^/?#]+)\/([0-9a-f-]{36})/i);
   if (lever) return `https://${lever[1] ? 'api.eu.lever.co' : 'api.lever.co'}/v0/postings/${lever[2]}/${lever[3]}`;
-  return null;
+  // Workday, SmartRecruiters, Workable (lib/atsPostings.js): 404 once closed too.
+  return atsJobApiUrl(url);
 }
 
 async function isJobOpen(url) {

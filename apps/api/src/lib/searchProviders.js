@@ -4,6 +4,7 @@
 // All providers return the same shape:
 //   { title, url, content, published_date, provider }
 const axios = require('axios');
+const { findOnAts } = require('./atsPostings');
 const { reserveUsage, usageCount } = require('./usageLimit');
 
 const TIMEOUT_MS = 15000;
@@ -229,7 +230,7 @@ const PROVIDERS = [
       return Promise.all(
         results.map(async ({ displayedLink, ...r }) => {
           let url = await resolveGoogleRedirect(r.url);
-          if (/google\.[a-z.]+\/(goto|url)\?/i.test(url)) url = (await findOnJobBoard(displayedLink, r.title)) || url;
+          if (/google\.[a-z.]+\/(goto|url)\?/i.test(url)) url = (await findOnJobBoard(displayedLink, r.title)) || (await findOnAts(displayedLink, r.title)) || url;
           return { ...r, url };
         })
       );
