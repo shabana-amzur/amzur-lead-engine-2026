@@ -7,6 +7,9 @@
 //   node scripts/outreach-in-chat.js prep --env .env.live --id <leadId>
 //   node scripts/outreach-in-chat.js prep --env .env.live --company "Tony Grillo"
 //     Writes the lead's facts and its source text to tmp/outreach-prep.json.
+//   node scripts/outreach-in-chat.js prep --env .env.live --all [--limit 8]
+//     Every lead in a dashboard list (not Not relevant) with no saved messages
+//     yet, newest first (user, 2026-12-09: "write for everyone").
 //   node scripts/outreach-in-chat.js save --env .env.live --answers <file.json>
 //     Saves [{ "id": "<leadId>", "sequence": [{ "day": 1, "channel": "LinkedIn",
 //     "title": "...", "subject": "..." (optional), "body": "..." }] }].
@@ -61,7 +64,10 @@ function factsOf(lead) {
     openItRoles: s.openItRoles ? { itRoles: s.openItRoles.itRoles, roles: (s.openItRoles.roles || []).slice(0, 6) } : undefined,
     companyProfile: pick(s.company, ['description', 'website', 'headquarters', 'linkedinIndustry', 'aiIndustry']),
     apollo: s.apollo?.company ? pick(s.apollo.company, ['industry', 'employees', 'city', 'keywords']) : undefined,
-    eligibility: s.eligibility ? pick(s.eligibility, ['verdict', 'summary', 'nextStep', 'workLocation']) : undefined,
+    eligibility: s.eligibility ? pick(s.eligibility, ['verdict', 'summary', 'nextStep']) : undefined,
+    // Decision makers found in Apollo: first names are free (last names are masked).
+    contacts: (s.apollo?.candidates || []).slice(0, 4).map((c) => ({ firstName: c.firstName, title: c.title, organization: c.organization })),
+    rfpDeadline: s.rfp?.deadline || s.rfp?.detectedDeadline || null,
     workflow: pick(s.workflow, ['status', 'owner', 'nextAction']),
     notes: (s.activity || []).filter((a) => a && a.type === 'note').map((a) => a.detail),
   };
@@ -93,13 +99,23 @@ function cleanStep(step, index) {
   const prisma = new PrismaClient();
   try {
     if (command === 'prep') {
-      const where = opts.id
-        ? { id: String(opts.id) }
-        : opts.company
-          ? { companyName: { equals: String(opts.company), mode: 'insensitive' } }
-          : null;
-      if (!where) throw new Error('prep needs --id or --company');
-      const leads = await prisma.lead.findMany({ where });
+      let leads;
+      if (opts.all) {
+        const { listedOnDashboard } = require(path.join(__dirname, '..', 'src', 'lib', 'leadVisibility.js'));
+        const { checkIcp } = require(path.join(__dirname, '..', 'src', 'lib', 'icp.js'));
+        const all = await prisma.lead.findMany({ orderBy: { discoveredAt: 'desc' } });
+        const due = all.filter((lead) => lead.signals?.workflow?.status !== 'not_relevant' && !lead.signals?.outreachDraft && listedOnDashboard(lead, checkIcp(lead)));
+        console.log(`${due.length} listed leads have no written messages yet`);
+        leads = due.slice(0, Number(opts.limit) || 8);
+      } else {
+        const where = opts.id
+          ? { id: String(opts.id) }
+          : opts.company
+            ? { companyName: { equals: String(opts.company), mode: 'insensitive' } }
+            : null;
+        if (!where) throw new Error('prep needs --id, --company or --all');
+        leads = await prisma.lead.findMany({ where });
+      }
       if (!leads.length) throw new Error('No lead found');
       const items = [];
       for (const lead of leads) {
