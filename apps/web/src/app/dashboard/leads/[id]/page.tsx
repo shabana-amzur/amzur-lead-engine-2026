@@ -9,7 +9,7 @@ import { isInboundLead, isLinkedInLead, leadSource } from '@/lib/sources';
 import { regionLabel } from '@/lib/regions';
 import { buildBrief, buildTimeline } from '@/lib/leadBrief';
 import { matchCaseStudies } from '@/lib/caseStudies';
-import LeadActionBar, { scoreClass } from '@/components/LeadActionBar';
+import LeadActionBar from '@/components/LeadActionBar';
 import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
@@ -153,19 +153,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     window.history.replaceState(null, '', `${window.location.pathname}?view=full`);
     window.scrollTo(0, 0);
   };
-
-  // When the header card has scrolled out of view, a one-line summary (name,
-  // verdict, service, industry, location, score) shows in the sticky tab bar
-  // (user, 2026-12-09). The full card is too tall to pin.
-  const headerRef = useRef<HTMLDivElement>(null);
-  const [headerHidden, setHeaderHidden] = useState(false);
-  useEffect(() => {
-    const el = headerRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setHeaderHidden(!entry.isIntersecting && entry.boundingClientRect.top < 0), { threshold: 0 });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [!!data, showFullInbound]);
 
   // LinkedIn leads: read the full public post once (free) for a detailed
   // "What they need"; older leads only have the search snippet.
@@ -335,8 +322,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       <main className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
         <div className="mb-3">{backButton}</div>
 
+        {/* The header card and the tab bar stay pinned while scrolling (user, 2026-12-09:
+            "pin the full card"), on screens tall and wide enough to leave room for the tab's content. */}
+        {/* Elsewhere the wrapper is display: contents, so the tab bar alone stays pinned, as before. */}
+        <div className="contents [@media(min-width:768px)_and_(min-height:700px)]:block [@media(min-width:768px)_and_(min-height:700px)]:sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 [@media(min-width:768px)_and_(min-height:700px)]:mb-4 bg-gray-50 [@media(min-width:768px)_and_(min-height:700px)]:pt-2">
         {/* Header: who, what, where, and the team's actions (score, Verified, Not relevant) in one card. */}
-        <div ref={headerRef} className="bg-white border border-gray-200 rounded-lg mb-4">
+        <div className="bg-white border border-gray-200 rounded-lg mb-3">
           <div className="p-4 sm:p-6 pb-4 sm:pb-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -482,27 +473,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           <LeadActionBar lead={lead} onChange={() => mutate()} embedded />
         </div>
 
-        {/* Tab bar: stays visible while scrolling. Only the tabs: the name, score and verdict are in the header above (user, 2026-12-08). */}
-        <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
-          {headerHidden && (
-            <div className="flex items-center gap-2 pt-2.5 pb-1 text-sm min-w-0">
-              {typeof lead.leadScore === 'number' && (
-                <span className={`inline-flex shrink-0 items-center justify-center w-7 h-7 rounded-full text-xs font-semibold ${scoreClass(lead.leadScore)}`} title="Lead score / 100">
-                  {lead.leadScore}
-                </span>
-              )}
-              <span className="font-semibold text-gray-900 truncate">{company}</span>
-              {lead.eligibility && <span className="shrink-0"><EligibilityBadge eligibility={lead.eligibility} /></span>}
-              <span className="hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
-                <span className={`shrink-0 px-2 py-0.5 rounded-md text-xs font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
-                <span className={`shrink-0 px-2 py-0.5 rounded-md text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>{lead.industry || 'Other'}</span>
-                <span className="truncate px-2 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
-                  {regionLabel(signals.geography || 'Unknown')}
-                  {signals.location ? ` · ${signals.location}` : ''}
-                </span>
-              </span>
-            </div>
-          )}
+        {/* Tab bar: pinned with the header card above. Only the tabs: the name, score and verdict are in the header (user, 2026-12-08). */}
+        <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 [@media(min-width:768px)_and_(min-height:700px)]:mb-0 bg-gray-50/95 backdrop-blur border-b border-gray-200">
           <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
               {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia) && (t.id !== 'apply' || !fromWebsite)).map((t) => (
@@ -522,6 +494,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               ))}
             </nav>
           </div>
+        </div>
         </div>
 
         {/* What they need, with the ICP check and who to contact beside it. */}
