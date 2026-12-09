@@ -536,6 +536,55 @@ export default function DashboardPage() {
   const [refreshMessage, setRefreshMessage] = useState('');
   const checkingRef = useRef(false);
 
+  // What a scan reported, as the line under the "Updated" pill.
+  const showScanResult = (result: any) => {
+    if (result.status === 'completed') {
+      const count = result.newLeadsFound || 0;
+      const found = count > 0 ? `${count} new lead${count === 1 ? '' : 's'} found.` : 'No new leads found.';
+      // The email alert to the marketing inbox (lib/alerts.js): sent, or why not.
+      const alert = result.alert;
+      const emailed = alert?.sent
+        ? ` Emailed ${alert.count} lead${alert.count === 1 ? '' : 's'} to the marketing team.`
+        : alert && (alert.error || (alert.count > 0 && alert.reason))
+          ? ` Email alert not sent: ${alert.error || alert.reason}.`
+          : '';
+      setRefreshMessage(
+        result.webSearchUnavailable
+          ? `${found}${emailed} Web search is paused (search provider limit reached); free news sources still ran.`
+          : `${found}${emailed}`
+      );
+    } else if (result.status === 'skipped') {
+      // The "Updated …" pill already says when.
+      setRefreshMessage('');
+    } else if (result.status === 'search_unavailable') {
+      setRefreshMessage(
+        result.error?.status === 432
+          ? 'Lead search is paused: the Tavily search account has reached its usage limit. Showing existing leads.'
+          : 'Lead search is unavailable right now. Showing existing leads.'
+      );
+    } else if (result.status === 'in_progress') {
+      setRefreshMessage('A scan is already running; results will appear shortly.');
+    }
+  };
+
+  // Manual full scan, for the admin only (user, 2026-12-09); the API checks who
+  // is asking and runs it outside the one-full-scan-a-day limit.
+  const [manualScanning, setManualScanning] = useState(false);
+  const runManualScan = async () => {
+    if (manualScanning) return;
+    if (!window.confirm('Run a full scan of every source now? It uses paid search credits and takes a few minutes.')) return;
+    setManualScanning(true);
+    setRefreshMessage('Scanning every source… this takes a few minutes.');
+    try {
+      showScanResult(await scanAPI.trigger());
+    } catch (error: any) {
+      setRefreshMessage(error?.message ? `Manual scan: ${error.message}` : 'The manual scan failed. Try again later.');
+    } finally {
+      await Promise.all([refreshLeads(), refreshLatestScan(), refreshHistory()]);
+      setManualScanning(false);
+    }
+  };
+
   // On page load: runs the day's scan if it hasn't run yet, else just loads the
   // leads. Scans run on the schedule only ("Refresh results" removed 2026-12-07).
   const checkForNewLeads = useCallback(async () => {
@@ -545,34 +594,7 @@ export default function DashboardPage() {
 
     try {
       const result = await scanAPI.refresh();
-
-      if (result.status === 'completed') {
-        const count = result.newLeadsFound || 0;
-        const found = count > 0 ? `${count} new lead${count === 1 ? '' : 's'} found.` : 'No new leads found.';
-        // The email alert to the marketing inbox (lib/alerts.js): sent, or why not.
-        const alert = result.alert;
-        const emailed = alert?.sent
-          ? ` Emailed ${alert.count} lead${alert.count === 1 ? '' : 's'} to the marketing team.`
-          : alert && (alert.error || (alert.count > 0 && alert.reason))
-            ? ` Email alert not sent: ${alert.error || alert.reason}.`
-            : '';
-        setRefreshMessage(
-          result.webSearchUnavailable
-            ? `${found}${emailed} Web search is paused (search provider limit reached); free news sources still ran.`
-            : `${found}${emailed}`
-        );
-      } else if (result.status === 'skipped') {
-        // The "Updated …" pill already says when.
-        setRefreshMessage('');
-      } else if (result.status === 'search_unavailable') {
-        setRefreshMessage(
-          result.error?.status === 432
-            ? 'Lead search is paused: the Tavily search account has reached its usage limit. Showing existing leads.'
-            : 'Lead search is unavailable right now. Showing existing leads.'
-        );
-      } else if (result.status === 'in_progress') {
-        setRefreshMessage('A scan is already running; results will appear shortly.');
-      }
+      showScanResult(result);
     } catch (error) {
       setRefreshMessage('Could not check for new leads right now. Showing existing leads.');
     } finally {
@@ -970,6 +992,18 @@ export default function DashboardPage() {
                     <span className={newShown > 0 ? 'font-medium text-[#2f0a4d] underline decoration-dotted underline-offset-2' : 'text-gray-900 font-medium'}>
                       {newShown} new
                     </span>
+                  </button>
+                )}
+                {session?.admin && (
+                  <button
+                    type="button"
+                    onClick={runManualScan}
+                    disabled={manualScanning}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:border-[#2f0a4d] hover:bg-purple-50 disabled:cursor-wait disabled:opacity-60"
+                    title="Admin only: run a full scan of every source now, outside the daily schedule (uses paid search credits)"
+                  >
+                    <SidebarIcon name="search" className="h-3.5 w-3.5" />
+                    {manualScanning ? 'Scanning…' : 'Scan now'}
                   </button>
                 )}
                 <GoogleSignIn />

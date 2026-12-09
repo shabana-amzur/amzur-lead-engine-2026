@@ -2,6 +2,8 @@ import { Router } from 'express';
 import prisma from '../lib/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { signedInUser } from '../lib/signedInUser';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { isAdmin } = require('../lib/apiAccess');
 import { Response } from 'express';
 
 const router = Router();
@@ -68,27 +70,38 @@ const skippedResponse = (gate: any) => ({
   timezone: SCAN_TIMEZONE,
 });
 
-// Trigger a lead discovery scan (protected route). Subject to the daily limit.
-router.post('/run', authenticateToken, async (req: AuthRequest, res: Response) => {
+// Manual full scan, for the admin only (user, 2026-12-09: "Add manual scan for
+// only admin shabana.sheik@amzur.com"; ADMIN_EMAILS in lib/apiAccess.js). It
+// runs now, outside the one-full-scan-a-day limit, but never while another
+// scan is still running. Everyone else gets 403.
+router.post('/run', async (req, res: Response) => {
+  const user = signedInUser(req);
+  if (!user || !isAdmin(user.email)) return res.status(403).json({ error: 'Only the admin can run a manual scan.' });
   try {
-    const gate = await dailyScanGate();
-    if (!gate.allowed) return res.json({ message: 'Leads were already refreshed today', ...skippedResponse(gate) });
-    console.log('🚀 Manual lead discovery triggered by:', req.user?.email);
-
+    const latest = await prisma.scanRun.findFirst({ orderBy: { startedAt: 'desc' } });
+    const minutesSinceStart = latest ? (Date.now() - new Date(latest.startedAt).getTime()) / 60000 : Infinity;
+    if (latest && !latest.completedAt && minutesSinceStart < IN_PROGRESS_WINDOW_MINUTES) {
+      return res.json({ status: 'in_progress', newLeadsFound: 0, lastScanAt: latest.startedAt });
+    }
+    console.log('🚀 Manual lead discovery by the admin:', user.email);
     const { discoverLeads } = await import('../services/discoveryEngine.js');
     // Run to completion before responding: on Vercel, work left running
     // after the response is sent gets frozen and never finishes.
-    const summary = await discoverLeads({ mode: gate.mode });
-    console.log('Discovery completed:', summary);
-
+    const summary = await discoverLeads({ mode: 'full', startedBy: user.email });
+    if (summary.searchUnavailable) {
+      return res.json({ status: 'search_unavailable', newLeadsFound: 0, error: summary.searchUnavailable, summary });
+    }
     res.json({
-      message: 'Lead discovery scan completed',
       status: 'completed',
+      mode: 'full',
+      newLeadsFound: summary.newLeadsFound,
+      webSearchUnavailable: summary.webSearchUnavailable || null,
+      alert: summary.alert || null,
       summary,
     });
   } catch (error) {
-    console.error('Error starting discovery:', error);
-    res.status(500).json({ error: 'Failed to start lead discovery' });
+    console.error('Manual discovery failed:', error);
+    res.status(500).json({ error: 'The manual scan failed' });
   }
 });
 
