@@ -12,7 +12,7 @@ import LeadNotes from '@/components/LeadNotes';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { useMarketingUser } from '@/lib/marketingUser';
 
-const scoreClass = (score: number) =>
+export const scoreClass = (score: number) =>
   score >= 75 ? 'bg-emerald-600 text-white' : score >= 55 ? 'bg-amber-500 text-white' : 'bg-gray-400 text-white';
 
 // embedded: inside the lead page's header card (a row under a divider, no card of its own).
