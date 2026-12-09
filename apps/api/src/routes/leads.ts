@@ -241,7 +241,8 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         ? matching.filter(inOlderWindow)
         : matching.filter(
             (lead: any) =>
-              isRecent(lead.signals?.postedAt, pickedDays || maxAgeFor(lead.lob)) ||
+              // NetSuite hiring signals (ERP) get the job window too, as in Older leads (2026-12-09).
+              isRecent(lead.signals?.postedAt, pickedDays || maxAgeFor(lead.lob, isHiringLead(lead))) ||
               openDeadline(lead) ||
               // Late-found LinkedIn asks, unless a date range was picked (that filters by posting date).
               (!pickedDays && foundRecently(lead))
