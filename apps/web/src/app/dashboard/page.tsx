@@ -16,6 +16,7 @@ import FollowUpControls from '@/components/FollowUpControls';
 import { QuickNote } from '@/components/LeadNotes';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
+import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
@@ -652,28 +653,9 @@ export default function DashboardPage() {
     router.push(`/dashboard/leads/${lead.id}`);
   };
 
-  const searchTerms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matchesSearch = (lead: any) => {
-    if (!searchTerms.length) return true;
-    const s = lead.signals || {};
-    const text = [
-      lead.companyName,
-      lead.intentSignal,
-      lead.recommendedService,
-      lead.websiteService?.name,
-      lead.industry,
-      lead.lob,
-      lead.hq,
-      s.location,
-      typeof s.post?.author === 'string' ? s.post.author : s.post?.author?.name,
-      s.requirement?.headline,
-      s.sourceTitle,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return searchTerms.every((term) => text.includes(term));
-  };
+  // Phrases work too: "hiring for java" finds companies with open Java roles (lib/leadSearch).
+  const terms = searchTerms(search);
+  const matchesSearch = (lead: any) => leadMatchesSearch(lead, terms);
   // The Verified list has no Delivery column, so a Delivery filter picked on another list doesn't apply.
   const activeFilters: Filters = verifiedView ? { ...filters, delivery: 'all' } : filters;
   const filteredLeads = [...leads, ...(showingEnquiries ? internalTests : [])].filter(
@@ -1287,9 +1269,10 @@ export default function DashboardPage() {
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search companies..."
-                  aria-label="Search companies"
-                  className="w-full min-w-0 bg-transparent text-gray-900 placeholder:text-gray-500 outline-none sm:w-56"
+                  placeholder="Search companies, roles, skills..."
+                  aria-label="Search companies, roles and skills"
+                  title='Every word is matched, e.g. "hiring for java" or "NetSuite developer Texas"'
+                  className="w-full min-w-0 bg-transparent text-gray-900 placeholder:text-gray-500 outline-none sm:w-80 [&::-webkit-search-cancel-button]:hidden"
                 />
                 {search && (
                   <button type="button" onClick={() => setSearch('')} className="text-gray-400 hover:text-gray-600" aria-label="Clear search">
