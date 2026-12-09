@@ -320,12 +320,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="min-h-screen bg-gray-50">
       <main className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
-        <div className="mb-3">{backButton}</div>
-
-        {/* The header card and the tab bar stay pinned while scrolling (user, 2026-12-09:
+        {/* Back to Dashboard, the header card and the tab bar stay pinned while scrolling (user, 2026-12-09:
             "pin the full card"), on screens tall and wide enough to leave room for the tab's content. */}
         {/* Elsewhere the wrapper is display: contents, so the tab bar alone stays pinned, as before. */}
         <div className="contents [@media(min-width:768px)_and_(min-height:700px)]:block [@media(min-width:768px)_and_(min-height:700px)]:sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 [@media(min-width:768px)_and_(min-height:700px)]:mb-4 bg-gray-50 [@media(min-width:768px)_and_(min-height:700px)]:pt-2">
+        <div className="mb-3 [@media(min-width:768px)_and_(min-height:700px)]:mb-2">{backButton}</div>
         {/* Header: who, what, where, and the team's actions (score, Verified, Not relevant) in one card. */}
         <div className="bg-white border border-gray-200 rounded-lg mb-3">
           <div className="p-4 sm:p-6 pb-4 sm:pb-4">
