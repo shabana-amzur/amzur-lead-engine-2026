@@ -230,6 +230,19 @@ test('Other technical roles are IT Staffing on contract only (user, 2026-12-10)'
   assert.equal(staffingPosting({ title: 'Head of Engineering (Contract)' }), false);
 });
 
+test('Amzur stack roles are IT roles (digital product engineering page, 2026-12-10)', () => {
+  const { isItRole, staffingPosting } = require('../src/lib/staffing');
+  for (const title of ['Node.js Engineer', 'Next.js Engineer', '.NET Engineer', 'Senior ASP.NET Developer', 'LLM Engineer', 'GenAI Engineer', 'Kubernetes Engineer', 'MongoDB Engineer', 'Playwright Automation Engineer', 'React Native Developer']) {
+    assert.equal(isItRole(title), true, title);
+  }
+  for (const title of ['Java Sales Lead', 'Python Instructor', 'Azure Security Engineer', 'Account Executive, AWS', 'Node Operator']) {
+    assert.equal(isItRole(title), false, title);
+  }
+  assert.equal(staffingPosting({ title: 'Senior Frontend Engineer (React) | Contract' }), true);
+  assert.equal(staffingPosting({ title: 'LLM Engineer', facts: [{ label: 'Type', value: 'Contractor' }] }), true);
+  assert.equal(staffingPosting({ title: 'Node.js Engineer', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+});
+
 test('Microsoft Fabric roles on contract are IT Staffing (2026-12-09; contract only 2026-12-10), not textile fabric jobs', () => {
   const { staffingPosting } = require('../src/lib/staffing');
   const contract = [{ label: 'Type', value: 'Contract' }];

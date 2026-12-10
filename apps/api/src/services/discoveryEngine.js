@@ -192,8 +192,8 @@ const SEARCHES = [
   // results on 2026-12-10 had one end client (Lean Layer). Each posting's
   // employer, date, location and description come from the site's public API
   // or page data (lib/atsPostings.js). Brave returns nothing for site:
-  // searches (2026-12-09), so these stay on Google. Four searches a day, about
-  // 120 Serper credits a month.
+  // searches (2026-12-09), so these stay on Google. Two searches a day for
+  // the platforms (the stack searches are below).
   {
     query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") (Salesforce OR ServiceNow OR "Microsoft Fabric")',
     lob: 'Staffing',
@@ -216,25 +216,51 @@ const SEARCHES = [
   },
   // Other technical roles on contract (user, 2026-12-10: "we can fetch all
   // the technical roles which we fetched before for fulltime now we can fetch
-  // for contract roles", IT Staffing only): the roles of the two full-time
-  // searches removed on 2026-12-09. Greenhouse, Lever and Ashby only: on
-  // Workday and the other sites the same search returned finance and
-  // aerospace jobs.
+  // for contract roles", IT Staffing only), and the rest of Amzur's product
+  // engineering stack (user, 2026-12-10: "we can add other tech stack roles as
+  // well, which are present on digital engineering amzur web page": React,
+  // Next.js, Node.js, Python, AWS, Azure, Kubernetes, PostgreSQL / MongoDB,
+  // OpenAI / Gemini / Claude / RAG, Playwright; see STACK_WORD in
+  // lib/staffing.js). Four searches grouped by stack, about 120 Serper credits
+  // a month. Contract roles posted by end clients are rare: a month of results
+  // on 2026-12-10 gave a handful, most outside the USA. Greenhouse, Lever and
+  // Ashby only: on Workday and the other sites the same search returned
+  // finance and aerospace jobs.
   {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "QA Engineer" OR "Data Engineer")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "Python Developer" OR "Full Stack Engineer" OR "Full Stack Developer")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring technical contractors (software, Java, .NET, QA, data)',
+    intent: 'Hiring technical contractors (software, Java, .NET, Python, full stack)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
     recentDays: 7,
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "IT Project Manager")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("React Developer" OR "Frontend Engineer" OR "Node.js Developer" OR "Next.js" OR "Mobile Developer" OR "iOS Developer" OR "Android Developer")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring technical contractors (DevOps, cloud, BA / PM)',
+    intent: 'Hiring technical contractors (React, Next.js, Node.js, mobile)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("Data Engineer" OR "AI Engineer" OR "LLM Engineer" OR "Machine Learning Engineer" OR "QA Engineer" OR "Test Automation Engineer" OR SDET)',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring technical contractors (data, AI / LLM, QA / test automation)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("DevOps Engineer" OR "Cloud Engineer" OR "AWS Engineer" OR "Azure Engineer" OR "Kubernetes Engineer" OR "Database Engineer" OR "Business Analyst" OR "IT Project Manager")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring technical contractors (DevOps, AWS / Azure, Kubernetes, databases, BA / PM)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',

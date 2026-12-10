@@ -10,7 +10,7 @@ import { lobLabel } from '@/lib/lobs';
 export const HIRING_OFFER: Record<string, string> = {
   Extended: 'a dedicated Amzur team working alongside theirs, to fill several of these roles at once instead of hiring one by one.',
   Offshore: 'a dedicated Amzur team working from another country alongside theirs, to fill several of these roles at once.',
-  Staffing: 'contractors placed in their open contract roles (Salesforce, ServiceNow, Microsoft Fabric, software, QA, data, DevOps, cloud, BA / PM), so the work starts now.',
+  Staffing: 'contractors placed in their open contract roles (Salesforce, ServiceNow, Microsoft Fabric, Java, .NET, Python, React, Node.js, mobile, AI / LLM, QA, data, DevOps, AWS / Azure, BA / PM), so the work starts now.',
   'Application Development': 'Amzur builds the product work these engineers are being hired for, as a project.',
   Solution: 'Amzur designs and builds the platform work these roles are for, as a project.',
   AI: 'Amzur delivers the AI work these roles are for, as a project.',
@@ -31,7 +31,7 @@ const PROJECT_OFFER: Record<string, string> = {
   'Process Automation': 'Amzur automates the manual processes behind it.',
   Extended: 'a dedicated Amzur team working alongside theirs.',
   Offshore: 'a dedicated Amzur team working from another country alongside theirs.',
-  Staffing: 'vetted technical professionals (Salesforce, ServiceNow, Microsoft Fabric, software, QA, data, DevOps, cloud, BA / PM) placed in the roles they need, on contract or contract-to-hire.',
+  Staffing: 'vetted technical professionals (Salesforce, ServiceNow, Microsoft Fabric, Java, .NET, Python, React, Node.js, mobile, AI / LLM, QA, data, DevOps, AWS / Azure, BA / PM) placed in the roles they need, on contract or contract-to-hire.',
 };
 
 const B = ({ children }: { children: ReactNode }) => <span className="font-medium">{children}</span>;

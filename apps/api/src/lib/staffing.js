@@ -24,6 +24,18 @@ function isContractRole(title) {
 // Forward Deployed Engineers in software").
 const IT_TITLE =
   /\b(forward[- ]deployed|software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master|site reliability|sdet|mlops|(qa|quality assurance|test) automation|analytics engineer|full[- ]?stack|\.net|netsuite|suitescript|salesforce|servicenow|sap|dynamics 365)\b/i;
+// Amzur's product engineering stack (amzur.com/software-solutions/
+// digital-product-engineering, "The Stack We Build Products On", read
+// 2026-12-10): React, Next.js, Node.js, Python, Java, .NET, AWS, Azure,
+// Kubernetes, Docker, PostgreSQL, MongoDB, OpenAI, Google Gemini, Anthropic
+// Claude, RAG pipelines, GitHub Copilot, Playwright. A title that names one of
+// them with an engineering role is an IT role ("Node.js Engineer", ".NET
+// Engineer", "LLM Engineer", "Kubernetes Engineer", "Playwright Automation
+// Engineer"). "\b.net" needs no word before the dot, so it is matched apart.
+const STACK_WORD =
+  /(^|[^\w])(\.net|asp\.net)\b|\b(react(\.?js)?|next\.?js|node(\.?js)?|typescript|javascript|python|java|aws|azure|kubernetes|k8s|docker|postgres(ql)?|mongo(db)?|openai|gemini|claude|llm|genai|gen ai|generative ai|rag|agentic ai|ai agents?|copilot|playwright|selenium|cypress)\b/i;
+const STACK_ROLE = /\b(engineer|developer|programmer|architect|administrator|admin|dba|specialist|consultant|lead|sdet)\b/i;
+const stackRole = (title) => STACK_WORD.test(title) && STACK_ROLE.test(title);
 // Office tools a job uses, not IT work it does.
 const TOOL_USE =
   /\b((project management|gantt chart|scheduling|office|presentation|spreadsheet|accounting|crm|erp|ehr|emr|lims|ticketing)\s+(software|systems?|tools?|platforms?)|(familiarity|experience|proficiency|proficient|comfortable|knowledge) (with|in|of) [\w ,/&-]{0,60}?(netsuite|salesforce|sap|erp|crm|ehr|jira|smartsheet|software))\b/gi;
@@ -98,7 +110,7 @@ function hardwareRole(title, jobText = '') {
 function isItRole(title, jobText = '') {
   if (NOT_STAFFABLE.test(String(title || ''))) return false;
   if (NOT_IT_TITLE.test(String(title || '')) || CAD_CAM_TITLE.test(String(title || '')) || NOT_IT_ENGINEERING_TITLE.test(String(title || ''))) return false;
-  if (IT_TITLE.test(String(title || ''))) return true;
+  if (IT_TITLE.test(String(title || '')) || stackRole(String(title || ''))) return true;
   if (IT_CONTEXT.test(String(title || ''))) return true;
   // A generic title ("Project Manager") is IT only when the job text shows it in
   // two or more ways. Using office tools doesn't count: Legend Biotech's clinical
