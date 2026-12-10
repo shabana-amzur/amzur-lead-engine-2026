@@ -49,6 +49,8 @@ let braveNextSlot = 0;
 // it, and every request is counted before it is sent, retries included. If the
 // count can't be checked, Brave is not used: better no search than a charge.
 const BRAVE_MONTHLY_LIMIT = Math.max(0, parseInt(process.env.BRAVE_MONTHLY_LIMIT || '1000', 10) || 0);
+// Exa: searches a month, inside its free $10 monthly credit (see the provider below).
+const EXA_MONTHLY_LIMIT = Math.max(0, parseInt(process.env.EXA_MONTHLY_LIMIT || '1000', 10) || 0);
 
 class SearchLimitReached extends Error {
   constructor(message) {
@@ -287,6 +289,45 @@ const PROVIDERS = [
       }));
     },
   },
+  {
+    // Exa (user, 2026-12-10): a search engine that reads plain-English queries
+    // by meaning. Tested the same day: very good at current RFPs on bid sites
+    // (Starbridge, BidNet, TechBids, Bidscope, LightRFP) and newspaper public
+    // notices; useless for "company looking for an agency" (it returns agency
+    // adverts and "best companies" lists). Used only by searches that ask for it
+    // (`only: 'exa'`), never as a fallback. The free plan gives $10 of credit a
+    // month (reset on the 1st); a search with page text costs about $0.007, so
+    // at most EXA_MONTHLY_LIMIT (default 1,000, about $7) are sent a month.
+    name: 'exa',
+    explicit: true,
+    key: () => process.env.EXA_API_KEY,
+    async search(query, { maxResults = 10, recentDays } = {}) {
+      let allowed = false;
+      try {
+        allowed = await reserveUsage('exa', EXA_MONTHLY_LIMIT, 'month');
+      } catch (error) {
+        throw new SearchLimitReached(`Exa usage could not be checked (${error.message}); not using Exa`);
+      }
+      if (!allowed) throw new SearchLimitReached(`Exa monthly limit of ${EXA_MONTHLY_LIMIT} searches reached`);
+      const { data } = await axios.post(
+        'https://api.exa.ai/search',
+        {
+          query,
+          type: 'auto',
+          numResults: Math.min(maxResults, 10),
+          ...(recentDays ? { startPublishedDate: new Date(Date.now() - recentDays * 86400000).toISOString() } : {}),
+          contents: { text: { maxCharacters: 1500 } },
+        },
+        { headers: { 'x-api-key': process.env.EXA_API_KEY, 'Content-Type': 'application/json' }, timeout: TIMEOUT_MS * 2 }
+      );
+      return (data.results || []).map((r) => ({
+        title: r.title || '',
+        url: r.url,
+        content: String(r.text || '').replace(/\s+/g, ' ').trim(),
+        published_date: r.publishedDate || null,
+      }));
+    },
+  },
 ];
 
 // Pages that are never a lead, dropped from every provider's results. Brave in
@@ -333,11 +374,13 @@ async function searchWeb(query, options = {}) {
   // options.prefer: try that provider first (e.g. 'serper' for LinkedIn, since
   // Google honours quotes, OR and -exclusions; Tavily treats them loosely).
   // options.only: that provider and no other (no fallback onto paid ones).
+  // Explicit providers (Exa) only serve searches that name them.
+  const general = PROVIDERS.filter((p) => !p.explicit);
   const ordered = options.only
     ? PROVIDERS.filter((p) => p.name === options.only)
     : options.prefer
-    ? [...PROVIDERS.filter((p) => p.name === options.prefer), ...PROVIDERS.filter((p) => p.name !== options.prefer)]
-    : PROVIDERS;
+    ? [...PROVIDERS.filter((p) => p.name === options.prefer), ...general.filter((p) => p.name !== options.prefer)]
+    : general;
   for (const provider of ordered) {
     if (!provider.key()) continue;
     const off = disabled.get(provider.name);

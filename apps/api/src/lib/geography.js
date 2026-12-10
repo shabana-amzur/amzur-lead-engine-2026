@@ -83,6 +83,11 @@ const EUROPE_PLACES = [
   'cologne', 'stuttgart', 'paris', 'lyon', 'madrid', 'barcelona', 'lisbon', 'porto', 'rome', 'milan', 'amsterdam',
   'rotterdam', 'the hague', 'eindhoven', 'brussels', 'antwerp', 'zurich', 'geneva', 'vienna', 'copenhagen',
   'stockholm', 'oslo', 'helsinki', 'warsaw', 'krakow', 'prague', 'budapest', 'bucharest', 'athens', 'tallinn',
+  // UK / EU notices that name only a county, a currency or the tender service
+  // (Exa RFP searches, 2026-12-10: "Cheshire Peaks & Plains Housing Trust ...
+  // Estimated value £600,000 ... Source Find a Tender" read as Unknown).
+  '£', '€', 'find a tender', 'contracts finder', 'cheshire', 'yorkshire', 'lancashire', 'merseyside', 'west midlands',
+  'east midlands', 'greater manchester', 'cornwall', 'devon', 'somerset', 'hampshire', 'northumberland',
 ];
 
 // Known places outside the target regions (to tell "Other" from "Unknown").

@@ -11,6 +11,8 @@ import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
 import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
+import { fetchSamGov } from '../lib/samGov';
+import { buyerFromBidPage, isPrimeSubcontract } from '../lib/bidPages';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
@@ -315,6 +317,26 @@ const SEARCHES = [
     lob: 'auto',
     intent: 'Open RFP for automation / AI / data',
   },
+  // The same RFPs on Exa (user, 2026-12-10), in plain English, which Exa reads
+  // by meaning: it finds current RFPs on bid sites (BidNet, TechBids, Bidscope,
+  // LightRFP, Starbridge) and in newspaper public notices that the Google /
+  // Tavily searches miss (Durham County's ERP implementation partner RFP,
+  // Rhode Island DPUC's custom software system). Five searches a day, about
+  // $1 of Exa's free $10 monthly credit; capped in lib/searchProviders.js.
+  ...[
+    ['an ERP or NetSuite system implementation partner', 'ERP', 'ERP'],
+    ['custom software or web / mobile application development', 'Application Development', 'software development'],
+    ['cloud migration, cloud hosting or managed IT services', 'Cloud', 'cloud / managed services'],
+    ['data analytics, AI or business process automation', 'auto', 'AI / data / automation'],
+    ['modernizing or replacing a legacy system', 'Legacy Modernization', 'legacy modernization'],
+  ].map(([need, lob, label]) => ({
+    query: `Request for proposals (RFP) seeking a vendor for ${need}, proposals due soon`,
+    lob,
+    ...(lob === 'auto' ? {} : { service: lob }),
+    intent: `Open RFP for ${label} (Exa)`,
+    only: 'exa',
+    recentDays: 14,
+  })),
   // Public healthcare RFPs (user, 2026-12-08): public hospitals, health
   // departments and health districts publish RFPs on listing sites such as
   // Starbridge, not in the news, so the Google News hospital search found none.
@@ -771,6 +793,17 @@ const SEARCHES = [
   },
   // Official public-tender feeds (UK Contracts Finder, EU TED) were removed on
   // 2026-12-01: public-sector buyers are not Amzur leads (lib/publicSector.js).
+  // US public bodies are leads again since 2026-12-08, so US federal
+  // solicitations come straight from SAM.gov (user, 2026-12-10): open calls for
+  // IT services work Amzur can bid as a small business, no defence, no resale
+  // (filters in lib/samGov.js). Free; needs SAM_GOV_API_KEY.
+  {
+    kind: 'tender',
+    feed: 'sam',
+    query: 'SAM.gov: open federal IT solicitations',
+    lob: 'auto',
+    intent: 'Open federal solicitation (SAM.gov)',
+  },
   // Europe: companies hiring several IT roles (Extended Team covers USA and
   // Europe; IT Staffing is USA only, so the UAE job searches were removed).
   {
@@ -942,10 +975,10 @@ let lastSearchError = null;
 
 // 'basic' depth costs 1 credit per search vs 2 for 'advanced'; snippets are
 // shorter but enough to identify the company and signal.
-async function searchWithTavily(query, depth = 'basic', { maxResults = 10, recentDays = LEAD_MAX_AGE_DAYS, prefer } = {}) {
+async function searchWithTavily(query, depth = 'basic', { maxResults = 10, recentDays = LEAD_MAX_AGE_DAYS, prefer, only } = {}) {
   // Tries Tavily, then Serper, then You.com (whichever have API keys set);
   // `prefer` moves one provider to the front.
-  const { results, provider, errors } = await searchWeb(query, { depth, maxResults, recentDays, prefer });
+  const { results, provider, errors } = await searchWeb(query, { depth, maxResults, recentDays, prefer, only });
   if (!provider && errors.length) {
     const last = errors[errors.length - 1];
     lastSearchError = { status: last.status, message: last.message, provider: last.provider };
@@ -1180,7 +1213,7 @@ const LINKEDIN_RECENT_DAYS = LEAD_ARCHIVE_DAYS;
 async function fetchForSearch(search) {
   try {
     if (search.kind === 'news') return await searchNews(search.query, { days: LEAD_ARCHIVE_DAYS, edition: search.edition });
-    if (search.kind === 'tender') return search.feed === 'ted' ? await fetchTed() : await fetchContractsFinder();
+    if (search.kind === 'tender') return search.feed === 'sam' ? await fetchSamGov() : search.feed === 'ted' ? await fetchTed() : await fetchContractsFinder();
   } catch (error) {
     console.error(`Free source error for "${search.query}":`, error.message);
     return [];
@@ -1195,7 +1228,8 @@ async function fetchForSearch(search) {
     : // `prefer`: e.g. 'serper' (Google) for searches that rely on exact quotes and ORs.
       // anyDate: no "past month" filter (RFP listing pages carry old index dates); the
       // scan still checks each page's posting date and deadline.
-      searchWithTavily(search.query, search.depth, { prefer: search.prefer, ...(search.anyDate ? { recentDays: null } : {}) });
+      // `only`: that provider and no fallback (Exa searches are written for Exa).
+      searchWithTavily(search.query, search.depth, { prefer: search.prefer, only: search.only, ...(search.recentDays ? { recentDays: search.recentDays } : {}), ...(search.anyDate ? { recentDays: null } : {}) });
 }
 
 /**
@@ -2234,6 +2268,13 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // No organization in the headline (news, press, RFP items): the AI intent
       // check names the buyer, and drops items it reads as no buying signal
       // before any paid lookup. The verdict is cached for the check below.
+      // Bid-listing pages (Exa RFP searches): a prime contractor's subcontract is
+      // not the buyer's own RFP, and the buyer is named in the page text, not the title.
+      if (isRequirementItem && !fromTender && isPrimeSubcontract(result.content)) {
+        console.log(`   ⏭️  Skipped: ${result.title} (a prime contractor's subcontract, not the buyer's own RFP)`);
+        continue;
+      }
+      if (!companyName && !fromTender && isRequirementItem) companyName = buyerFromBidPage(result.content);
       if (!companyName && !fromTender && isRequirementItem) {
         const early = await classifyVendorIntent({ title: result.title, text: result.content, url: result.url });
         if (early.method === 'model' && early.decision === 'exclude') {
@@ -2248,7 +2289,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         continue;
       }
 
-      const key = companyKey(companyName);
+      // Federal agencies post many separate solicitations (SAM.gov): each notice
+      // is its own opportunity, matched by its link, not one per agency.
+      const key = result.provider === 'sam-gov' && companyKey(companyName) ? `${companyKey(companyName)}#${result.url}` : companyKey(companyName);
       if (!key || NOT_COMPANIES.has(key) || looksLikeJobTitle(companyName) || seenCompanies.has(key)) {
         continue;
       }
@@ -2309,7 +2352,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // non-profits nowhere (checked again with the company profile). One the text
       // places outside the USA is skipped now; where the region isn't clear yet, it
       // is decided once the lead's region is known (publicBody, below).
-      const nameRegion = fromTender ? 'Europe' : classifyGeography({ text: `${result.title || ''} ${result.content || ''}` }).region;
+      const nameRegion = fromTender ? result.region || 'Europe' : classifyGeography({ text: `${result.title || ''} ${result.content || ''}` }).region;
       const publicByName = publicSectorReason({ name: companyName, tender: fromTender, title: result.title || '', publisher: result.publisher || null, location: texasLocation, region: nameRegion, url: result.url });
       if (publicByName && (nameRegion !== 'Unknown' || nonProfitReason(publicByName))) {
         console.log(`   ⏭️  Skipped: ${companyName} (${publicByName}: public sector outside the USA)`);
@@ -2343,7 +2386,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         : search.teamFromOpenItRoles && itOpen && itOpen.itRoles >= search.teamFromOpenItRoles
           ? 'Extended'
           : search.lob === 'auto'
-            ? inferLob(sourceText)
+            ? result.lob || inferLob(sourceText)
             : search.lob;
       // NetSuite hiring signal: the full NetSuite job title and the NetSuite
       // roles open, not the company's IT roles.
@@ -2392,7 +2435,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const fromFeed = search.kind === 'news';
         const published = fromTender
           ? result.published_date
-            ? { date: result.published_date, method: result.provider === 'ted' ? 'EU TED notice' : 'UK Contracts Finder notice' }
+            ? { date: result.published_date, method: { ted: 'EU TED notice', 'sam-gov': 'SAM.gov notice' }[result.provider] || 'UK Contracts Finder notice' }
             : null
           : fromFeed
             ? result.published_date
@@ -2455,7 +2498,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;
         }
-        const bodyRegion = fromTender ? 'Europe' : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` }).region;
+        const bodyRegion = fromTender ? result.region || 'Europe' : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` }).region;
         const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation, title: result.title || '', tender: fromTender, lob, region: bodyRegion, url: result.url });
         publicBody = publicBody || publicByProfile;
         if (publicByProfile && (bodyRegion !== 'Unknown' || nonProfitReason(publicByProfile))) {
@@ -2606,7 +2649,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         }
         const website = fromTender ? null : profile?.website || companyWebsite;
         const geo = fromTender
-          ? { region: 'Europe', location: result.location || result.country }
+          ? { region: result.region || 'Europe', location: result.location || result.country }
           : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` });
         if (requiredRegions && geo.region === 'Unknown') geo.region = requiredRegions[0];
         // Saved with its state, so the dashboard's public-sector check sees a Texas body.
@@ -2678,7 +2721,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             intentSignal,
             recommendedService: LOB_SERVICES[lob] || search.service,
             leadScore: score,
-            source: `${query} (${{ news: 'Google News', 'contracts-finder': 'Contracts Finder', ted: 'TED' }[result.provider] || result.provider || 'web search'})`,
+            source: `${query} (${{ news: 'Google News', 'contracts-finder': 'Contracts Finder', ted: 'TED', 'sam-gov': 'SAM.gov' }[result.provider] || result.provider || 'web search'})`,
             outreachEmail: website ? `contact@${website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')}` : null,
             signals: {
               techStack: [],
@@ -2695,7 +2738,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
                 : null,
               searchContext: result.content?.substring(0, 500),
               dataSource:
-                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED' }[
+                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED', 'sam-gov': 'SAM.gov' }[
                   result.provider
                 ] || 'Web search',
               // Official tenders: the deadline feeds the lead page's RFP panel.
