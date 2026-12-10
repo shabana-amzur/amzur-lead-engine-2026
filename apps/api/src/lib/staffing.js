@@ -148,7 +148,11 @@ function contractPosting({ title, facts, text } = {}) {
 // developers. A posting counts when the title names the platform, or the
 // posting names one platform at least twice (a "Business Analyst (Contract)"
 // for a Salesforce team; a "Data Engineer" building on Microsoft Fabric).
-// Other contract roles (Java, DevOps, PM, QA) are not IT Staffing leads.
+// Other technical roles (software, Java, .NET, QA, data, DevOps, cloud, BA, IT
+// PM) count too (user, 2026-12-10: "we can fetch all the technical roles which
+// we fetched before for fulltime now we can fetch for contract roles"), and
+// every IT Staffing role, platform or not, must be on contract (user,
+// 2026-12-10: "no more full time jobs").
 // Textile "Fabric Technologist" jobs don't match: only Microsoft Fabric and
 // Fabric engineering titles do.
 const FABRIC_TITLE = /\b(microsoft fabric|ms fabric|fabric (data )?(engineer|developer|architect|consultant|analyst|administrator|admin|specialist))\b/i;
@@ -165,9 +169,14 @@ function staffingPlatformRole({ title, text } = {}) {
   return STAFFING_PLATFORMS.some((platform) => (String(text || '').match(platform) || []).length >= 2);
 }
 
-/** True when a job posting is an IT Staffing lead: a Salesforce, ServiceNow or Microsoft Fabric role, contract or full-time. */
+/**
+ * True when a job posting is an IT Staffing lead: a technical role on contract
+ * (user, 2026-12-10: "no more full time jobs"), Salesforce / ServiceNow /
+ * Microsoft Fabric or any other IT role.
+ */
 function staffingPosting(posting = {}) {
-  return staffingPlatformRole(posting);
+  if (!contractPosting(posting) || LEADERSHIP_TITLE.test(String(posting.title || ''))) return false;
+  return staffingPlatformRole(posting) || isItRole(posting.title, posting.text);
 }
 
 /** The title, facts and text of a saved job lead, for contractPosting. */

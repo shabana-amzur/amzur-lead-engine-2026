@@ -155,14 +155,13 @@ const SEARCHES = [
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
   // contractor" or "permanent contract" elsewhere in the ad doesn't count.
-  // IT Staffing is Salesforce / ServiceNow hiring only (2026-12-09, below):
-  // the two general "Hiring IT roles in the USA" searches were removed.
+  // IT Staffing is contract technical roles only (2026-12-10, below).
   // Forward Deployed Engineers (user, 2026-12-07: "fetch the opportunities
   // where people are hiring Forward Deployed Engineers in software"): software /
   // AI companies hiring engineers to build and deploy their product at
   // customers. Many are on Ashby boards. In the USA filed as IT Staffing (a
   // single FDE opening is one person, user, 2026-12-07), which since
-  // 2026-12-09 keeps only Salesforce / ServiceNow roles, so US FDEs are skipped. In Europe, where Amzur doesn't do IT Staffing, an
+  // 2026-12-10 keeps only contract roles, so full-time US FDEs are skipped. In Europe, where Amzur doesn't do IT Staffing, an
   // Extended Team (user, 2026-12-07: "allow FDE roles in Europe as Extended
   // Team"). The lead page suggests a service for each of the company's other
   // open IT roles (web lib/rolePitch.ts). Only FDE job titles are kept;
@@ -180,107 +179,62 @@ const SEARCHES = [
     prefer: 'serper',
     recentDays: 7,
   },
-  // IT Staffing: US companies hiring Salesforce or ServiceNow people for
-  // themselves, contract or full-time (user, 2026-12-09: "We should focus
-  // companies who are trying to find or hire servicenow, salesforce
-  // developers, and pitch them"; end clients only). Four searches, the same
-  // volume as before; any posting filed as IT Staffing must be a Salesforce /
-  // ServiceNow role (staffingPosting), and consultancies are skipped as usual.
+  // IT Staffing is contract roles only (user, 2026-12-10: "no more full time
+  // jobs"): US end clients hiring technical people on contract or
+  // contract-to-hire. staffingPosting keeps a posting only when its title, job
+  // type or text says contract ("Government contractor" boilerplate doesn't
+  // count); consultancies and staffing firms are skipped as usual.
+  // Salesforce / ServiceNow / Microsoft Fabric people (user, 2026-12-09) were
+  // searched for contract or full-time in nine searches a day (Greenhouse,
+  // Lever, Ashby, Workday, SmartRecruiters, Workable, Breezy, JazzHR, Jobvite,
+  // iCIMS); now that full-time roles are out, two contract searches cover
+  // them. Contract platform roles are mostly posted by agencies: a month of
+  // results on 2026-12-10 had one end client (Lean Layer). Each posting's
+  // employer, date, location and description come from the site's public API
+  // or page data (lib/atsPostings.js). Brave returns nothing for site:
+  // searches (2026-12-09), so these stay on Google. Four searches a day, about
+  // 120 Serper credits a month.
   {
-    query: 'site:greenhouse.io ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Admin" OR "Salesforce Engineer" OR "Salesforce Architect" OR "Salesforce Business Analyst")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") (Salesforce OR ServiceNow OR "Microsoft Fabric")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring Salesforce people (Greenhouse)',
+    intent: 'Hiring Salesforce / ServiceNow / Fabric contractors (Greenhouse, Lever, Ashby)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
     recentDays: 7,
   },
   {
-    query: 'site:lever.co ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Admin" OR "Salesforce Engineer" OR "Salesforce Architect" OR "Salesforce Business Analyst")',
+    query: 'site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:apply.workable.com OR site:icims.com OR site:jobs.jobvite.com OR site:breezy.hr OR site:applytojob.com (intitle:contract OR intitle:contractor OR "contract-to-hire") ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "Microsoft Fabric")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring Salesforce people (Lever)',
+    intent: 'Hiring Salesforce / ServiceNow / Fabric contractors (Workday and other job sites)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  // Other technical roles on contract (user, 2026-12-10: "we can fetch all
+  // the technical roles which we fetched before for fulltime now we can fetch
+  // for contract roles", IT Staffing only): the roles of the two full-time
+  // searches removed on 2026-12-09. Greenhouse, Lever and Ashby only: on
+  // Workday and the other sites the same search returned finance and
+  // aerospace jobs.
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("Software Engineer" OR "Java Developer" OR ".NET Developer" OR "QA Engineer" OR "Data Engineer")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring technical contractors (software, Java, .NET, QA, data)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
     recentDays: 7,
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co ("ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Admin" OR "ServiceNow Engineer" OR "ServiceNow Architect" OR "ServiceNow Business Analyst")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") ("DevOps Engineer" OR "Cloud Engineer" OR "Business Analyst" OR "IT Project Manager")',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring ServiceNow people',
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
-  {
-    query: 'site:jobs.ashbyhq.com ("Salesforce" OR "ServiceNow") ("Developer" OR "Administrator" OR "Engineer" OR "Architect")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow people (Ashby boards)',
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
-  // The same roles on other applicant-tracking sites, on Google (user,
-  // 2026-12-09: "Use google search and other searches as well to fetch the IT
-  // Staffing leads"): each posting's employer, date, location and description
-  // come from the site's public API or page data (lib/atsPostings.js). Three
-  // searches a day, about 90 Serper credits a month. Brave was tried for these
-  // (2026-12-09) and returns nothing for site: searches, so they stay on Google.
-  {
-    query: 'site:myworkdayjobs.com ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "ServiceNow Architect")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow people (Workday)',
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
-  {
-    query: 'site:jobs.smartrecruiters.com OR site:apply.workable.com ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "ServiceNow Architect")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow people (SmartRecruiters, Workable)',
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
-  {
-    query: 'site:breezy.hr OR site:applytojob.com OR site:jobs.jobvite.com OR site:icims.com ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "ServiceNow Architect")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow people (Breezy, JazzHR, Jobvite, iCIMS)',
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
-  // Microsoft Fabric people (user, 2026-12-09: "add fabric technology role as
-  // well under IT staffing"). Two searches a day, about 60 Serper credits a
-  // month. Many hits are data engineer jobs that list Fabric once among other
-  // tools: staffingPosting keeps only Fabric titles or postings built on it.
-  {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Microsoft Fabric" OR "Fabric Data Engineer" OR "Fabric Developer" OR "Fabric Architect" OR "Fabric Engineer")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring Microsoft Fabric people (Greenhouse, Lever, Ashby)',
-    requireRegion: 'USA', // IT Staffing is USA only
-    allowUnknownRegion: true,
-    prefer: 'serper',
-    recentDays: 7,
-  },
-  {
-    query: 'site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:apply.workable.com OR site:icims.com OR site:jobs.jobvite.com OR site:breezy.hr OR site:applytojob.com ("Microsoft Fabric" OR "Fabric Data Engineer" OR "Fabric Developer" OR "Fabric Architect" OR "Fabric Engineer")',
-    lob: 'Staffing',
-    service: 'IT Staffing',
-    intent: 'Hiring Microsoft Fabric people (Workday and other job sites)',
+    intent: 'Hiring technical contractors (DevOps, cloud, BA / PM)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
@@ -2592,9 +2546,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
         }
-        // IT Staffing is Salesforce / ServiceNow / Microsoft Fabric roles only, contract or
-        // full-time (2026-12-09): any other posting is no IT Staffing lead,
-        // however it was filed (US Forward Deployed Engineers are filed as IT Staffing).
+        // IT Staffing is technical roles on contract only (2026-12-10: "no more
+        // full time jobs"): any other posting is no IT Staffing lead, however
+        // it was filed (US Forward Deployed Engineers are filed as IT Staffing).
         if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
           const posting = {
             title: requirement?.headline || result.title || '',
@@ -2602,7 +2556,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])]))].filter(Boolean).join('\n'),
           };
           if (!staffingPosting(posting)) {
-            console.log(`   ⏭️  Skipped: ${companyName} (not a Salesforce / ServiceNow / Microsoft Fabric role: IT Staffing is those only)`);
+            console.log(`   ⏭️  Skipped: ${companyName} (not a contract IT role: IT Staffing is contract roles only)`);
             return;
           }
         }

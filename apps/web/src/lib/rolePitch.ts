@@ -18,7 +18,7 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   // Executives aren't staffed ("Global Field CTO").
   { pattern: /\b(cto|cio|ciso|cdo|chief|vp|vice president|head of)\b/i, pitch: { service: null, note: 'Leadership role: not staffed' } },
   // Forward Deployed Engineers: an Extended Team (IT Staffing is contract
-  // Salesforce / ServiceNow roles only since 2026-12-09).
+  // roles only, 2026-12-10).
   { pattern: /\bforward[- ]deployed\b/i, pitch: { service: 'Extended Team' } },
   {
     pattern: /\b(security engineer|security analyst|appsec|application security|cyber ?security|infosec|information security|soc analyst|penetration|it security)\b/i,
@@ -43,23 +43,38 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   },
 ];
 
-// Microsoft Fabric roles too (user, 2026-12-09: "add fabric technology role as well
-// under IT staffing"); not textile "Fabric Technologist" jobs.
+// Salesforce, ServiceNow and Microsoft Fabric roles (user, 2026-12-09); not
+// textile "Fabric Technologist" jobs.
 const STAFFING_PLATFORM = /\b(salesforce|sfdc|servicenow|service now|microsoft fabric|ms fabric|fabric (data )?(engineer|developer|architect|consultant|analyst|administrator|admin|specialist))\b/i;
 
+// A contract role by its title ("Sr. Software Engineer, Platform (Contract)"),
+// as isContractRole in the API's lib/staffing.js.
+const CONTRACT_TITLE = /\b(contract|contractor|contract[- ]to[- ]hire|c2h|fixed[- ]term|temporary|temp|freelance)\b/i;
+const NOT_CONTRACT_TITLE = /\b(contract (manager|management|administrator|specialist|analyst|negotiator|attorney|lawyer|counsel)|contracts? (officer|lead)|government contractor|permanent contract)\b/i;
+
+const isContractTitle = (value: string) => CONTRACT_TITLE.test(value) && !NOT_CONTRACT_TITLE.test(value);
+const SALESFORCE_SERVICENOW = /\b(salesforce|sfdc|servicenow|service now)\b/i;
+
 /**
- * The service to pitch for one open IT role. Salesforce / ServiceNow / Microsoft Fabric roles:
- * IT Staffing (USA only). Any other engineering role: an Extended Team
- * (user, 2026-12-09: IT Staffing is "salesforce, servicenow specifically").
+ * The service to pitch for one open IT role. IT Staffing is technical roles on
+ * contract only, USA only (user, 2026-12-10: "no more full time jobs"). A
+ * full-time Salesforce / ServiceNow role gets no pitch (Amzur doesn't take on
+ * that work otherwise); any other engineering role: its matching service, or
+ * an Extended Team.
  */
 export function rolePitch(title: string, region = 'USA'): RolePitch {
   const value = String(title || '');
-  // Salesforce and ServiceNow roles are IT Staffing, contract or full-time
-  // (user, 2026-12-09: companies hiring Salesforce / ServiceNow developers).
+  const inUsa = region === 'USA' || region === 'Unknown';
   if (STAFFING_PLATFORM.test(value) && !/\b(cto|cio|chief|vp|vice president|head of)\b/i.test(value)) {
-    return region === 'USA' || region === 'Unknown' ? { service: 'IT Staffing' } : { service: null, note: 'Salesforce / ServiceNow / Fabric: IT Staffing is USA only' };
+    if (!inUsa) return { service: null, note: 'Salesforce / ServiceNow / Fabric: IT Staffing is USA only' };
+    if (isContractTitle(value)) return { service: 'IT Staffing' };
+    if (SALESFORCE_SERVICENOW.test(value)) return { service: null, note: 'Not on contract: IT Staffing is contract roles only' };
   }
-  return RULES.find((rule) => rule.pattern.test(value))?.pitch || { service: 'Extended Team' };
+  const pitch = RULES.find((rule) => rule.pattern.test(value))?.pitch || { service: 'Extended Team' };
+  // A technical role on contract is IT Staffing in the USA (user, 2026-12-10),
+  // unless it's one Amzur doesn't pitch at all (SAP, leadership, cybersecurity).
+  if (pitch.service && inUsa && isContractTitle(value)) return { service: 'IT Staffing' };
+  return pitch;
 }
 
 /** Hiring leads (IT Staffing, Extended / Offshore Extended Team) get a pitch per role. */

@@ -172,7 +172,7 @@ const AMZUR_CAPABILITIES: Theme[] = [
     short: 'IT staffing',
     label: 'IT staffing (contract / contract-to-hire)',
     pattern: /\b(contract(-to-hire)? (role|position|developers?|engineers?|resources)|\(contract\)|contractors?|c2h|it staffing|staff augmentation|staffing (partner|vendor|agency)|temporary (it )?staff)\b/i,
-    capability: 'IT Staffing (USA): vetted Salesforce, ServiceNow and Microsoft Fabric professionals (developers, admins, data engineers, architects, consultants, BAs) for contract or contract-to-hire roles, submitted quickly against the open requirement. Say which of their open roles Amzur can fill, why Amzur (speed, pre-vetted candidates, one accountable partner) and why now (the role is open today).',
+    capability: 'IT Staffing (USA): vetted Salesforce, ServiceNow and Microsoft Fabric professionals (developers, admins, data engineers, architects, consultants, BAs) and other technical contractors (software, Java, .NET, QA, data, DevOps, cloud, BA / PM) for contract or contract-to-hire roles, submitted quickly against the open requirement. Say which of their open roles Amzur can fill, why Amzur (speed, pre-vetted candidates, one accountable partner) and why now (the role is open today).',
     service: 'IT Staffing',
     question: 'Which open roles can Amzur fill first, how many people, and is it contract or contract-to-hire?',
   },

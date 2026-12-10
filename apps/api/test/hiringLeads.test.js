@@ -193,18 +193,17 @@ test('IT Staffing is contract roles only (head of IT staffing, 2026-12-09)', () 
   assert.equal(contractPosting({ title: 'Contract Manager' }), false);
 });
 
-test('IT Staffing is companies hiring Salesforce or ServiceNow people, contract or full-time (user, 2026-12-09)', () => {
+test('IT Staffing: Salesforce or ServiceNow people on contract (user, 2026-12-09; contract only 2026-12-10)', () => {
   const { staffingPosting } = require('../src/lib/staffing');
   assert.equal(staffingPosting({ title: 'Salesforce Developer (Contract)' }), true);
   assert.equal(staffingPosting({ title: 'ServiceNow Administrator - Contract-to-Hire' }), true);
-  assert.equal(staffingPosting({ title: 'Senior ServiceNow Developer', facts: [{ label: 'Type', value: 'Full-time' }] }), true);
-  assert.equal(staffingPosting({ title: 'Salesforce Administrator' }), true);
-  assert.equal(staffingPosting({ title: 'Business Analyst', text: 'Join our Salesforce team. Salesforce Admin certification a plus.' }), true);
-  // Other roles are not, contract or not.
+  assert.equal(staffingPosting({ title: 'Business Analyst', facts: [{ label: 'Type', value: 'Contract' }], text: 'Join our Salesforce team. Salesforce Admin certification a plus.' }), true);
+  // No more full-time roles (user, 2026-12-10), Salesforce / ServiceNow or not.
+  assert.equal(staffingPosting({ title: 'Senior ServiceNow Developer', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+  assert.equal(staffingPosting({ title: 'Salesforce Administrator' }), false);
+  // A project manager with nothing saying IT isn't an IT role, contract or not.
   assert.equal(staffingPosting({ title: 'Project Manager Contractor' }), false);
-  assert.equal(staffingPosting({ title: 'Java Developer (Contract)' }), false);
-  assert.equal(staffingPosting({ title: 'Business Analyst', text: 'Some Salesforce exposure helpful.' }), false);
-  assert.equal(staffingPosting({ title: 'Director, GTM Automation & AI Effectiveness', text: 'Own our Salesforce stack. Salesforce automation.' }), false);
+  assert.equal(staffingPosting({ title: 'Director, GTM Automation & AI Effectiveness (Contract)', text: 'Own our Salesforce stack. Salesforce automation.' }), false);
   // The IT-role check reads the job title without the company (BHG Financial, Dataiku).
   const { isItRole } = require('../src/lib/staffing');
   const { cleanJobTitle } = require('../src/lib/jobIntent');
@@ -212,16 +211,34 @@ test('IT Staffing is companies hiring Salesforce or ServiceNow people, contract 
   assert.equal(isItRole(cleanJobTitle('Job Application for Salesforce Administrator at Dataiku', 'Dataiku')), true);
 });
 
-test('Microsoft Fabric roles are IT Staffing too (user, 2026-12-09), not textile fabric jobs', () => {
+test('Other technical roles are IT Staffing on contract only (user, 2026-12-10)', () => {
   const { staffingPosting } = require('../src/lib/staffing');
-  assert.equal(staffingPosting({ title: 'Data Engineer (Microsoft Fabric)' }), true);
-  assert.equal(staffingPosting({ title: 'Senior Fabric Developer' }), true);
+  assert.equal(staffingPosting({ title: 'Java Developer (Contract)' }), true);
+  assert.equal(staffingPosting({ title: 'Sr. Software Engineer, Platform (Contract)' }), true);
+  assert.equal(staffingPosting({ title: 'General QA Engineer (Remote, Contract)' }), true);
+  assert.equal(staffingPosting({ title: 'Data Engineer', facts: [{ label: 'Type', value: 'Contractor' }] }), true);
+  assert.equal(staffingPosting({ title: 'DevOps Engineer', text: 'This is a 6-month contract with a possible extension.' }), true);
+  assert.equal(staffingPosting({ title: '.NET Developer', text: 'Contract-to-hire, hybrid in Austin.' }), true);
+  assert.equal(staffingPosting({ title: 'Senior Project Manager (Contract, Remote)', text: 'Run our SaaS platform releases in Jira with the cloud engineering team.' }), true);
+  // Full-time technical roles are not.
+  assert.equal(staffingPosting({ title: 'Senior Software Engineer', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+  assert.equal(staffingPosting({ title: 'Data Engineer', text: 'As a government contractor, we require U.S. citizenship.' }), false);
+  assert.equal(staffingPosting({ title: 'Forward Deployed Engineer', text: 'Competitive salary, equity and benefits.' }), false);
+  // Nor are contract roles that aren't IT, or leadership.
+  assert.equal(staffingPosting({ title: 'Accounts Receivable - Contract Analyst' }), false);
+  assert.equal(staffingPosting({ title: 'Security Engineer (Contract)' }), false);
+  assert.equal(staffingPosting({ title: 'Head of Engineering (Contract)' }), false);
+});
+
+test('Microsoft Fabric roles on contract are IT Staffing (2026-12-09; contract only 2026-12-10), not textile fabric jobs', () => {
+  const { staffingPosting } = require('../src/lib/staffing');
+  const contract = [{ label: 'Type', value: 'Contract' }];
   assert.equal(staffingPosting({ title: 'Fabric Data Engineer - Contract' }), true);
-  assert.equal(staffingPosting({ title: 'Data Engineer', text: 'You will build our lakehouse on Microsoft Fabric. Experience with Microsoft Fabric pipelines required.' }), true);
-  // Fabric named once among other tools: an ordinary data engineer job.
-  assert.equal(staffingPosting({ title: 'Data Engineer', text: 'Snowflake, dbt, Databricks or Microsoft Fabric.' }), false);
-  // One Salesforce and one Fabric mention don't add up to either platform.
-  assert.equal(staffingPosting({ title: 'Data Engineer', text: 'Sync Salesforce data into Microsoft Fabric.' }), false);
-  assert.equal(staffingPosting({ title: 'Fabric Technologist' }), false);
-  assert.equal(staffingPosting({ title: 'Director, Data Platform (Microsoft Fabric)' }), false);
+  assert.equal(staffingPosting({ title: 'Senior Fabric Developer', facts: contract }), true);
+  assert.equal(staffingPosting({ title: 'Data Engineer (Microsoft Fabric)', text: '6-month contract, remote.' }), true);
+  // Full-time Fabric roles are out (user, 2026-12-10).
+  assert.equal(staffingPosting({ title: 'Data Engineer (Microsoft Fabric)' }), false);
+  assert.equal(staffingPosting({ title: 'Senior Fabric Developer', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+  assert.equal(staffingPosting({ title: 'Fabric Technologist', facts: contract }), false);
+  assert.equal(staffingPosting({ title: 'Director, Data Platform (Microsoft Fabric)', facts: contract }), false);
 });

@@ -101,7 +101,7 @@ function intentPoints(lead, signals) {
   }
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {
     // IT Staffing: supplying the people a company is hiring IS the service,
-    // so a contract hire is real intent (IT Staffing is contract roles only, 2026-12-09).
+    // so a contract hire is real intent (IT Staffing is contract roles only, 2026-12-10).
     if (lead.lob === 'Staffing') return [20, 'Hiring IT roles that IT Staffing can fill'];
     const hint = jobOutsideHelp(lead, signals);
     return hint ? [20, `Hiring with a sign of outside help (${hint})`] : [10, 'Hiring an employee (no sign they want outside help)'];
