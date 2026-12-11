@@ -619,8 +619,6 @@ export default function DashboardPage() {
   const totalLeads = leads.length;
   // Review-required leads aren't qualified yet, so they never count as high intent.
   const highIntentLeads = leads.filter(isHighIntent).length;
-  const tenderLeads = leads.filter((l: any) => signalType(l) === 'Tender / RFP');
-  const tenders = tenderLeads.length;
   const websiteEnquiries = leads.filter((l: any) => signalType(l) === 'Website enquiry').length + internalTests.length;
   const hiringLeads = leads.filter((l: any) => signalType(l) === 'Hiring');
   const hiringCompanies = hiringLeads.length;
@@ -629,23 +627,16 @@ export default function DashboardPage() {
   const newThisWeek = leads.filter(foundThisWeek).length;
   const highIntentThisWeek = leads.filter((l: any) => isHighIntent(l) && foundThisWeek(l)).length;
   const hiringThisWeek = hiringLeads.filter(foundThisWeek).length;
-  // Tenders whose deadline (from the notice or set on the lead) is within 7 days.
-  const tendersClosingSoon = tenderLeads.filter((l: any) => {
-    const due = l.signals?.rfp?.deadline || l.signals?.rfp?.detectedDeadline;
-    const deadline = due ? new Date(`${due}T23:59:59`).getTime() : null;
-    return deadline !== null && deadline >= Date.now() && deadline - Date.now() <= 7 * DAY_MS;
-  }).length;
 
   // Clicking a number card shows exactly the leads it counts.
-  const showCard = (card: 'total' | 'new-today' | 'high-intent' | 'latest-scan' | 'tenders' | 'hiring') => {
+  // (The "Active RFPs" card was removed on 2026-12-11, when RFPs stopped being collected.)
+  const showCard = (card: 'total' | 'new-today' | 'high-intent' | 'latest-scan' | 'hiring') => {
     const next: Filters =
       card === 'new-today' || card === 'high-intent' || card === 'latest-scan'
         ? { ...NO_FILTERS, quick: card }
-        : card === 'tenders'
-          ? { ...NO_FILTERS, signal: 'Tender / RFP' }
-          : card === 'hiring'
-            ? { ...NO_FILTERS, signal: 'Hiring' }
-            : NO_FILTERS;
+        : card === 'hiring'
+          ? { ...NO_FILTERS, signal: 'Hiring' }
+          : NO_FILTERS;
     setActiveView('all');
     setFilters(next);
     scrollToTable();
@@ -653,11 +644,9 @@ export default function DashboardPage() {
   const cardActive = (card: string) =>
     card === 'total'
       ? !hasFilters
-      : card === 'tenders'
-        ? filters.signal === 'Tender / RFP'
-        : card === 'hiring'
-          ? filters.signal === 'Hiring'
-          : filters.quick === card;
+      : card === 'hiring'
+        ? filters.signal === 'Hiring'
+        : filters.quick === card;
 
   // "Not relevant" is marked on the lead page only (dashboard column removed
   // 2026-12-07 to save space).
@@ -1075,7 +1064,6 @@ export default function DashboardPage() {
             const tiles = [
               { card: 'new-today', label: 'New today', icon: 'pulse', value: newToday, delta: newYesterday, deltaLabel: 'yesterday', signed: false },
               { card: 'high-intent', label: 'High intent (75+)', icon: 'star', value: highIntentLeads, delta: highIntentThisWeek, deltaLabel: 'this week', signed: true },
-              { card: 'tenders', label: 'Active RFPs', icon: 'tender', value: tenders, delta: tendersClosingSoon, deltaLabel: 'closing within 7 days', signed: false },
               { card: 'hiring', label: 'Hiring companies', icon: 'briefcase', value: hiringCompanies, delta: hiringThisWeek, deltaLabel: 'this week', signed: true },
             ];
             const tileClass = (card: string) =>
@@ -1085,8 +1073,8 @@ export default function DashboardPage() {
                   : 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
               }`;
             return (
-              <div className="grid grid-cols-2 gap-3 mb-5 lg:grid-cols-4 xl:grid-cols-6">
-                <div className={`col-span-2 lg:col-span-4 xl:col-span-2 ${tileClass('total')}`} onClick={() => showCard('total')} role="button" tabIndex={0}
+              <div className="grid grid-cols-2 gap-3 mb-5 lg:grid-cols-3 xl:grid-cols-5">
+                <div className={`col-span-2 lg:col-span-3 xl:col-span-2 ${tileClass('total')}`} onClick={() => showCard('total')} role="button" tabIndex={0}
                   onKeyDown={(event) => { if (event.key === 'Enter') showCard('total'); }}
                   title="Show all current opportunities in the table">
                   <div className="flex items-start justify-between gap-3">

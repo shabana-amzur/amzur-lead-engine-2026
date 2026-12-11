@@ -23,12 +23,6 @@ const SOURCES = [
     text: 'People publicly asking for a NetSuite partner, a development firm or an automation consultant. Each post is confirmed on LinkedIn itself.',
   },
   {
-    icon: 'tender',
-    signal: 'Tender / RFP',
-    title: 'Open tenders & RFPs',
-    text: 'Open calls for IT and software work from UK Contracts Finder, EU TED and regional news. Awarded contracts are left out.',
-  },
-  {
     icon: 'briefcase',
     signal: 'Hiring',
     title: 'Hiring signals',
@@ -91,7 +85,6 @@ export default function HomePage() {
       value: leads.filter((lead) => new Date(lead.discoveredAt).getTime() >= weekAgo).length,
     },
     { label: 'Asked on LinkedIn', note: 'looking for a provider', value: bySignal('Asked for a provider') },
-    { label: 'Open tenders', note: 'tenders and RFPs', value: bySignal('Tender / RFP') },
   ];
   const show = (value: number) => (loaded ? value.toLocaleString('en-US') : error ? '–' : '…');
 
@@ -170,7 +163,7 @@ export default function HomePage() {
 
       {/* Live numbers, overlapping the brand band */}
       <section className="max-w-6xl mx-auto px-6 -mt-16">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           {stats.map(({ label, note, value }) => (
             <Link
               key={label}
@@ -191,7 +184,7 @@ export default function HomePage() {
       {/* Where leads come from */}
       <section className="max-w-6xl mx-auto px-6 pt-16">
         <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Where leads come from</h2>
-        <div className="mt-4 grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-4 grid md:grid-cols-3 gap-4">
           {SOURCES.map(({ icon, signal, title, text }) => (
             <div key={title} className="bg-white rounded-lg border border-gray-200 p-5 flex flex-col">
               <div className="flex items-center justify-between">

@@ -28,6 +28,7 @@ import { resolveNewsLinks } from '../lib/newsArticle';
 import { techCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
+import { rfpReason } from '../lib/rfpFilter';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
 import { noAgencyNotice } from '../lib/agencyNotice';
@@ -54,31 +55,6 @@ import { checkIcp } from '../lib/icp';
 import { competitorKeys } from '../lib/competitors';
 import { appointmentFromHeadline, acquisitionFromHeadline, INVESTMENT_FIRM } from '../lib/triggerEvents';
 
-// Healthcare-targeted searches keep results from any of the health industries.
-const HEALTH_INDUSTRIES = ['Healthcare', 'Pharma & Life Sciences', 'Medical Devices & Diagnostics'];
-
-// Searches for genuine buying intent, tagged with the line of business (LOB)
-// and Amzur service each one feeds. Every LOB on the dashboard needs at least
-// one search here, or it can never receive leads.
-//
-// Press / news / RFP results only count when the buyer is still looking for a
-// provider (open RFP / RFQ / RFI / tender, seeking a partner). Announcements of
-// a vendor already selected, contracts awarded, partnerships, go-lives and case
-// studies are dropped by lib/vendorIntent.js; unclear ones are saved as
-// "Review required". So these searches ask for open calls, not "selects X".
-function regionalNewsSearches(region, edition, queries, { lob = 'auto', topic = 'technology' } = {}) {
-  return queries.map((query) => ({
-    kind: 'news',
-    edition,
-    requireRegion: region,
-    allowUnknownRegion: true,
-    query,
-    lob,
-    intent: `Open ${topic} tender / RFP in ${region === 'UAE' ? 'the UAE' : region}`,
-  }));
-}
-
-// The open-call phrases every RFP search is combined with.
 // VB6 and Oracle Forms named in a job posting (Amzur modernization landing pages, 2026-12-07).
 const LEGACY_TECH = [
   ['Oracle Forms', /\boracle\s+forms\b/i],
@@ -86,13 +62,18 @@ const LEGACY_TECH = [
 ];
 const legacyTechOf = (text) => LEGACY_TECH.filter(([, pattern]) => pattern.test(text)).map(([name]) => name).join(' and ') || null;
 
-const OPEN_CALL_TERMS = '(RFP OR RFQ OR RFI OR tender OR "request for proposals" OR "seeks proposals" OR "invites bids")';
-
 // Words that mark a LinkedIn post as not a buying request.
 // Kept short: Google ignores words past 32, and the LinkedIn filters already
 // drop job ads, adverts and announcements on the full post.
 const LINKEDIN_EXCLUDE = ' -hiring -jobs -"open to work" -webinar';
 
+// Searches for genuine buying intent, tagged with the line of business (LOB)
+// and Amzur service each one feeds. Every LOB on the dashboard needs at least
+// one search here, or it can never receive leads. Press and news results only
+// count when the buyer is still looking for a provider: announcements of a
+// vendor already selected, contracts awarded, partnerships and go-lives are
+// dropped by lib/vendorIntent.js.
+//
 // "looking to connect with" / "looking to partner with" are in the LinkedIn asks
 // for every service (user, 2026-12-08, after "Factor4 is looking to connect with a
 // software development company" was found four weeks late).
@@ -101,7 +82,7 @@ const SEARCHES = [
   // A job posting is a hiring signal, not a requirement for a service
   // (decided 2026-12-03): it is only an IT Staffing or Extended Team lead.
   // ERP, Cloud, AI, Process Automation and the other services come from real
-  // requirements (RFPs, LinkedIn asks, website enquiries, trigger events).
+  // requirements (LinkedIn asks, website enquiries, trigger events).
   // One exception: NetSuite hiring signals (lib/netsuiteHiring.js), jobs whose
   // title names NetSuite / SuiteScript / SuiteCloud, filed under NetSuite ERP
   // and labelled as a hiring signal, not a confirmed requirement.
@@ -287,72 +268,10 @@ const SEARCHES = [
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
-  // ---- Open RFPs / RFQs / RFIs on the web (paid web search) ----
-  {
-    query: '"request for proposals" OR RFP OR RFQ ERP OR NetSuite OR "Dynamics 365" implementation 2026 proposals due -awarded',
-    lob: 'ERP',
-    service: 'NetSuite & ERP Services',
-    intent: 'Open RFP for ERP / NetSuite',
-  },
-  {
-    query: '"request for proposals" OR RFP OR RFQ "cloud migration" OR "cloud services" OR "managed services" OR AWS OR Azure 2026 proposals due -awarded',
-    lob: 'Cloud',
-    service: 'Cloud & Managed Services',
-    intent: 'Open RFP for cloud services',
-  },
-  {
-    query: '"request for proposals" OR RFP OR RFQ "software development" OR "application development" OR "mobile app" OR "web portal" 2026 proposals due -awarded',
-    lob: 'Application Development',
-    service: 'Application Development',
-    intent: 'Open RFP for software development',
-  },
-  {
-    query: '"request for proposals" OR RFP OR RFI "legacy system" OR modernization OR "system replacement" OR mainframe OR "Oracle Forms" OR VB6 2026 proposals due -awarded',
-    lob: 'Legacy Modernization',
-    service: 'Legacy Modernization',
-    intent: 'Open RFP for legacy modernization',
-  },
-  {
-    query: '"request for proposals" OR RFP OR RFI "process automation" OR RPA OR "AI solution" OR "machine learning" OR "data analytics" 2026 proposals due -awarded',
-    lob: 'auto',
-    intent: 'Open RFP for automation / AI / data',
-  },
-  // The same RFPs on Exa (user, 2026-12-10), in plain English, which Exa reads
-  // by meaning: it finds current RFPs on bid sites (BidNet, TechBids, Bidscope,
-  // LightRFP, Starbridge) and in newspaper public notices that the Google /
-  // Tavily searches miss (Durham County's ERP implementation partner RFP,
-  // Rhode Island DPUC's custom software system). Five searches a day, about
-  // $1 of Exa's free $10 monthly credit; capped in lib/searchProviders.js.
-  ...[
-    ['an ERP or NetSuite system implementation partner', 'ERP', 'ERP'],
-    ['custom software or web / mobile application development', 'Application Development', 'software development'],
-    ['cloud migration, cloud hosting or managed IT services', 'Cloud', 'cloud / managed services'],
-    ['data analytics, AI or business process automation', 'auto', 'AI / data / automation'],
-    ['modernizing or replacing a legacy system', 'Legacy Modernization', 'legacy modernization'],
-  ].map(([need, lob, label]) => ({
-    query: `Request for proposals (RFP) seeking a vendor for ${need}, proposals due soon`,
-    lob,
-    ...(lob === 'auto' ? {} : { service: lob }),
-    intent: `Open RFP for ${label} (Exa)`,
-    only: 'exa',
-    recentDays: 14,
-  })),
-  // Public healthcare RFPs (user, 2026-12-08): public hospitals, health
-  // departments and health districts publish RFPs on listing sites such as
-  // Starbridge, not in the news, so the Google News hospital search found none.
-  // Software, integration, data, cloud and ERP work; buying an EHR / EMR product
-  // is left out (Amzur doesn't sell one). Once a day on Google (Serper), about
-  // 30 searches a month. Private hospitals and manufacturers rarely publish RFPs:
-  // their needs come through the LinkedIn and news searches.
-  {
-    // Starbridge only: HigherGov results were mostly contract records and company
-    // profiles (tested 2026-12-08). "2027" keeps to current solicitations.
-    query: 'site:starbridge.ai/rfp (hospital OR "hospital district" OR "health district" OR "public health" OR "health department") (integration OR "patient portal" OR "data warehouse" OR "software development" OR software OR ERP OR cloud) -"EHR system" -"EMR solution" 2027',
-    lob: 'auto',
-    intent: 'Open public healthcare RFP (software, integration, data, cloud, ERP)',
-    prefer: 'serper',
-    anyDate: true,
-  },
+  // RFPs, RFQs, RFIs and tenders are no longer collected (user, 2026-12-11: "we have to stop RFPs
+  // completely"): the web, Exa and Starbridge RFP searches, the Google News open-call searches, the
+  // Texas public-body search and the SAM.gov feed were removed. Any RFP that still turns up in another
+  // search is skipped (lib/rfpFilter.js).
   // LinkedIn posts where someone has a requirement and asks for a provider:
   // buying language ("can anyone recommend", "looking for a vendor", "looking
   // for a team to build", "seeking proposals") together with an Amzur service,
@@ -694,115 +613,17 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    // Vendors / RFP / offshore
-    query: 'site:linkedin.com/posts ("looking to connect with an offshore" OR "looking to partner with an offshore" OR "looking for a vendor" OR "seeking proposals" OR "request for proposal" OR "outsource our development" OR "looking for an offshore" OR "dedicated development team" OR "offshore development partner")' + LINKEDIN_EXCLUDE,
+    // Vendors / offshore (RFP phrases removed 2026-12-11)
+    query: 'site:linkedin.com/posts ("looking to connect with an offshore" OR "looking to partner with an offshore" OR "looking for a vendor" OR "outsource our development" OR "looking for an offshore" OR "dedicated development team" OR "offshore development partner")' + LINKEDIN_EXCLUDE,
     lob: 'Extended', // the post's own words decide; Offshore when it asks for offshore
     intent: 'Looking on LinkedIn for a vendor or offshore team',
   },
   // ---- Free sources (no search credits) ----
-  // Google News: open RFPs, RFIs and tenders where the organization is still
-  // choosing a provider.
   {
     kind: 'news',
-    query: `${OPEN_CALL_TERMS} (ERP OR NetSuite OR Oracle OR "Dynamics 365" OR Workday)`,
-    lob: 'ERP',
-    intent: 'Open RFP / tender for ERP',
-  },
-  {
-    kind: 'news',
-    query: `${OPEN_CALL_TERMS} ("cloud migration" OR "cloud services" OR AWS OR Azure OR "managed services" OR "data center")`,
-    lob: 'Cloud',
-    intent: 'Open RFP / tender for cloud services',
-  },
-  {
-    kind: 'news',
-    query: `${OPEN_CALL_TERMS} ("software development" OR "application development" OR "mobile app" OR "web portal" OR software)`,
-    lob: 'Application Development',
-    intent: 'Open RFP / tender for software development',
-  },
-  {
-    kind: 'news',
-    query: `${OPEN_CALL_TERMS} (modernization OR "legacy system" OR mainframe OR "core banking" OR "system replacement" OR "Oracle Forms" OR VB6)`,
-    lob: 'Legacy Modernization',
-    intent: 'Open RFP / tender for modernization',
-  },
-  {
-    kind: 'news',
-    query: `${OPEN_CALL_TERMS} (automation OR RPA OR "artificial intelligence" OR "AI platform" OR "AI solution")`,
-    lob: 'auto',
-    intent: 'Open RFP / tender for automation / AI',
-  },
-  {
-    kind: 'news',
-    query: `${OPEN_CALL_TERMS} ("data analytics" OR "data platform" OR "IT services" OR "systems integrator" OR DevOps)`,
-    lob: 'auto',
-    intent: 'Open RFP / tender for IT services',
-  },
-  // Texas public bodies (amzur.com/dir-dbits-texas/, /dir-it-staffing-texas/):
-  // they can buy from Amzur through its Texas DIR contracts (DBITS DIR-CPO-6247,
-  // ITSAC DIR-CPO-5449), so they are leads though other public bodies are not
-  // (lib/texasDir.js, 2026-12-03). Free (Google News).
-  {
-    kind: 'news',
-    // Tested 2026-12-03: Google News reads OR-lists loosely, so open-call words
-    // ("tender", "solicitation") and "IT" / "cloud" pulled in food, sports and
-    // crime stories. Naming the system ("software system", ERP) keeps it on
-    // Texas counties, cities and ISDs changing or struggling with software.
-    query: '"Texas" (county OR city OR ISD OR "school district") (ERP OR "software system" OR "new software" OR "IT system" OR "technology system") (RFP OR "request for proposals" OR vendor OR replacement)',
-    lob: 'auto',
-    requireRegion: 'USA',
-    allowUnknownRegion: true,
-    // Headlines name the county / city without a buying verb ("Hays County
-    // faces ..."), and without "Texas": read the body's name and place it in Texas.
-    texasPublicBodies: true,
-    intent: 'Texas public body: software / ERP project (can buy through Amzur\'s Texas DIR contracts)',
-  },
-  {
-    kind: 'news',
-    query: '"seeking a technology partner" OR "seeking an implementation partner" OR "looking for a technology partner" OR "expressions of interest" software OR IT OR digital',
+    query: '"seeking a technology partner" OR "seeking an implementation partner" OR "looking for a technology partner" software OR IT OR digital',
     lob: 'auto',
     intent: 'Seeking a technology partner',
-  },
-  {
-    kind: 'news',
-    query: `(hospital OR "health system" OR "health department" OR "medical center") ${OPEN_CALL_TERMS} (software OR EHR OR IT OR cloud OR ERP OR digital)`,
-    lob: 'auto',
-    requireIndustry: HEALTH_INDUSTRIES,
-    intent: 'Healthcare open RFP / tender for technology',
-  },
-  {
-    kind: 'news',
-    query: `(utility OR "electric cooperative" OR "energy company" OR "oil and gas") ${OPEN_CALL_TERMS} (software OR IT OR ERP OR "customer information system" OR digital)`,
-    lob: 'auto',
-    requireIndustry: 'Energy',
-    intent: 'Energy open RFP / tender for technology',
-  },
-  {
-    kind: 'news',
-    query: `(retailer OR "retail chain" OR grocery OR "e-commerce") ${OPEN_CALL_TERMS} (ERP OR "point of sale" OR POS OR software OR omnichannel OR digital)`,
-    lob: 'auto',
-    requireIndustry: 'Retail & Consumer',
-    intent: 'Retail open RFP / tender for technology',
-  },
-  {
-    kind: 'news',
-    query: `(manufacturer OR "manufacturing company" OR "food processing" OR "beverage company" OR chemicals OR packaging OR plant) ${OPEN_CALL_TERMS} (ERP OR MES OR software OR automation OR traceability OR digital)`,
-    lob: 'auto',
-    requireIndustry: 'Manufacturing',
-    intent: 'Manufacturer open RFP / tender for technology',
-  },
-  // Official public-tender feeds (UK Contracts Finder, EU TED) were removed on
-  // 2026-12-01: public-sector buyers are not Amzur leads (lib/publicSector.js).
-  // US public bodies are leads again since 2026-12-08, so US federal
-  // solicitations come straight from SAM.gov (user, 2026-12-10): open calls for
-  // IT services work Amzur can bid as a small business, no defence, no resale
-  // (filters in lib/samGov.js). Free; needs SAM_GOV_API_KEY.
-  {
-    kind: 'tender',
-    feed: 'sam',
-    query: 'SAM.gov: open federal IT solicitations',
-    lob: 'auto',
-    intent: 'Open federal solicitation (SAM.gov)',
   },
   // Europe: companies hiring several IT roles (Extended Team covers USA and
   // Europe; IT Staffing is USA only, so the UAE job searches were removed).
@@ -1251,6 +1072,12 @@ async function saveLinkedInLead(search, result, seenCompanies) {
     console.log(`   ⏭️  Skipped LinkedIn post (${verdict.reason}): ${url}`);
     return false;
   }
+  // RFPs are no longer collected (user, 2026-12-11), on LinkedIn either.
+  const rfpSnippet = rfpReason(text);
+  if (rfpSnippet) {
+    console.log(`   ⏭️  Skipped LinkedIn post (${rfpSnippet}): ${url}`);
+    return false;
+  }
 
   // The search snippet passed: now confirm the post on LinkedIn itself (its
   // public page, free, no login). Search engines keep listing deleted posts for
@@ -1269,6 +1096,11 @@ async function saveLinkedInLead(search, result, seenCompanies) {
   const full = classifyLinkedInPost(url, post.body);
   if (!full.ok) {
     console.log(`   ⏭️  Skipped LinkedIn post (${full.reason}, full post): ${url}`);
+    return false;
+  }
+  const rfpPost = rfpReason(post.body);
+  if (rfpPost) {
+    console.log(`   ⏭️  Skipped LinkedIn post (${rfpPost}, full post): ${url}`);
     return false;
   }
   // A company page asking the reader a question ("Looking for the right app
@@ -2249,6 +2081,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       const jobAdvert = isRequirementItem ? jobAdvertReason(result.url) : null;
       if (jobAdvert) {
         console.log(`   ⏭️  Skipped: ${result.title} (${jobAdvert}: a job advert, not an RFP)`);
+        continue;
+      }
+      // RFPs, RFQs, RFIs and tenders are no longer collected (user, 2026-12-11).
+      const rfp = rfpReason(result.title);
+      if (rfp) {
+        console.log(`   ⏭️  Skipped: ${result.title} (${rfp})`);
         continue;
       }
       // A headline announcing a vendor already chosen, a contract awarded, a

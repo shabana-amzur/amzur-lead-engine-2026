@@ -20,7 +20,7 @@ export function signalType(lead: any): string {
   const trigger = lead?.signals?.trigger?.type;
   if (trigger === 'leadership') return 'New leader';
   if (trigger === 'acquisition') return 'Acquisition';
-  if (intent.includes('tender') || intent.includes('rfp')) return 'Tender / RFP';
+  if (intent.includes('tender') || intent.includes('rfp') || intent.includes('solicitation')) return 'Tender / RFP';
   if (intent.includes('funding')) return 'Funding';
   if (intent.includes('hiring') || intent.includes('roles')) return 'Hiring';
   if (leadSource(lead).type === 'Job posting') return 'Hiring';
