@@ -13,6 +13,7 @@ import { EligibilityBadge } from '@/components/EligibilityPanel';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import { QuickNote } from '@/components/LeadNotes';
+import NotRelevantReason from '@/components/NotRelevantReason';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
@@ -1392,6 +1393,11 @@ export default function DashboardPage() {
                           </div>
                         </div>
                       )}
+                      {notRelevantView && (
+                        <div className="mt-2 rounded-md border border-gray-200 bg-white px-2.5 py-2">
+                          <NotRelevantReason lead={lead} onChange={() => refreshLeads()} small />
+                        </div>
+                      )}
                       <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-gray-500">
                         <span>
                           {source.type} · {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -1410,7 +1416,7 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : 'min-w-[1050px]'}`}>
+                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : notRelevantView ? 'min-w-[1270px]' : 'min-w-[1050px]'}`}>
                   {verifiedView ? (
                     // Verified list: one width per column, in column order (it has Follow-up stage,
                     // Lead status and Notes). Company takes the free width.
@@ -1424,6 +1430,19 @@ export default function DashboardPage() {
                       <col style={{ width: '152px' }} />
                       <col style={{ width: '176px' }} />
                       <col style={{ width: '96px' }} />
+                      <col style={{ width: '120px' }} />
+                      <col style={{ width: '92px' }} />
+                    </colgroup>
+                  ) : notRelevantView ? (
+                    // Not relevant list: the usual columns plus Reason after Company (user, 2026-12-11).
+                    <colgroup>
+                      <col style={{ width: '80px' }} />
+                      <col />
+                      <col style={{ width: '224px' }} />
+                      <col style={{ width: '136px' }} />
+                      <col style={{ width: '136px' }} />
+                      <col style={{ width: '200px' }} />
+                      <col style={{ width: '116px' }} />
                       <col style={{ width: '120px' }} />
                       <col style={{ width: '92px' }} />
                     </colgroup>
@@ -1458,6 +1477,11 @@ export default function DashboardPage() {
                       {verifiedView && (
                         <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Anyone on the team can write what happened with the lead">
                           Notes
+                        </th>
+                      )}
+                      {notRelevantView && (
+                        <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Why the lead is not relevant; anyone on the team can write or change it">
+                          Reason
                         </th>
                       )}
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
@@ -1546,6 +1570,11 @@ export default function DashboardPage() {
                         {verifiedView && (
                           <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
                             <QuickNote lead={lead} onChange={() => refreshLeads()} className="w-full" />
+                          </td>
+                        )}
+                        {notRelevantView && (
+                          <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
+                            <NotRelevantReason lead={lead} onChange={() => refreshLeads()} small />
                           </td>
                         )}
                         <td className="px-3 py-3 align-middle">

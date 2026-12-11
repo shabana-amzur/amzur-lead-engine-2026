@@ -9,6 +9,7 @@ import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import LeadNotes from '@/components/LeadNotes';
+import NotRelevantReason from '@/components/NotRelevantReason';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { useMarketingUser } from '@/lib/marketingUser';
 
@@ -64,6 +65,12 @@ export default function LeadActionBar({ lead, onChange, embedded = false }: { le
       {lead.signals?.workflow?.verified && (
         <div className="mt-3 border-t border-gray-100 pt-3">
           <LeadNotes lead={lead} onChange={onChange} />
+        </div>
+      )}
+      {/* Not relevant: why, in a box like Notes (user, 2026-12-11). */}
+      {lead.signals?.workflow?.status === 'not_relevant' && (
+        <div className="mt-3 border-t border-gray-100 pt-3">
+          <NotRelevantReason lead={lead} onChange={onChange} />
         </div>
       )}
 

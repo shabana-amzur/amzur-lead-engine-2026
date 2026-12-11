@@ -984,9 +984,30 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
       workflow.status = body.status;
       workflow.notRelevantReason = body.status === 'not_relevant' ? String(body.notRelevantReason).trim() : null;
       if (notRelevantChange) {
+        workflow.notRelevantReasonBy = null;
+        workflow.notRelevantReasonByEmail = null;
+        workflow.notRelevantReasonAt = null;
         workflow.notRelevantBy = body.status === 'not_relevant' ? who : null;
         workflow.notRelevantByEmail = body.status === 'not_relevant' ? viewer?.email || null : null;
         workflow.notRelevantAt = body.status === 'not_relevant' ? new Date().toISOString() : null;
+      }
+    }
+    // The reason a not-relevant lead isn't relevant, written or changed later
+    // in its Reason box (user, 2026-12-11: "add reason block for not relevant
+    // companies, same as notes box in verified leads"). One reason per lead
+    // (the Searches page counts them); each change is in the activity log.
+    if (body.status === undefined && body.notRelevantReason !== undefined) {
+      if (workflow.status !== 'not_relevant') return res.status(400).json({ error: 'Only a lead marked not relevant has a reason' });
+      if (!viewer) return res.status(401).json({ error: 'Sign in with Google to write the reason.' });
+      const reason = String(body.notRelevantReason || '').trim().slice(0, 2000);
+      if (!reason) return res.status(400).json({ error: 'Say why the lead is not relevant' });
+      if (reason !== workflow.notRelevantReason) {
+        const who = viewer.name || viewer.email;
+        entries.push(['not_relevant_reason', `Not relevant because: ${reason} (${who})`]);
+        workflow.notRelevantReason = reason;
+        workflow.notRelevantReasonBy = who;
+        workflow.notRelevantReasonByEmail = viewer.email || null;
+        workflow.notRelevantReasonAt = new Date().toISOString();
       }
     }
     // "Verified by marketing": the team checked the lead by hand (dashboard
