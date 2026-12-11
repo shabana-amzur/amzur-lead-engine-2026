@@ -9,7 +9,9 @@ import { isInboundLead, isLinkedInLead, leadSource } from '@/lib/sources';
 import { regionLabel } from '@/lib/regions';
 import { buildBrief, buildTimeline } from '@/lib/leadBrief';
 import { matchCaseStudies } from '@/lib/caseStudies';
-import LeadActionBar from '@/components/LeadActionBar';
+import LeadActionBar, { scoreClass } from '@/components/LeadActionBar';
+import VerifiedCheckbox from '@/components/VerifiedCheckbox';
+import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
@@ -144,6 +146,19 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     const fromHash = window.location.hash.slice(1);
     if (TABS.some((t) => t.id === fromHash)) setTab(fromHash as TabId);
   }, []);
+  // The full header card scrolls away; once it is out of view a one-row summary pins above the tabs
+  // (user, 2026-12-11: the pinned full card took ~70% of the screen), and only after 2-3 more scrolls
+  // (user: "sticky only after 2-3 scrolls"): about 300px past the card's bottom edge, a mouse wheel notch being ~100px.
+  const [headerCard, setHeaderCard] = useState<HTMLDivElement | null>(null);
+  const [headerGone, setHeaderGone] = useState(false);
+  useEffect(() => {
+    if (!headerCard) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setHeaderGone(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    }, { rootMargin: '300px 0px 0px 0px' });
+    observer.observe(headerCard);
+    return () => observer.disconnect();
+  }, [headerCard]);
   const selectTab = (id: TabId) => {
     setTab(id);
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${id === 'overview' ? '' : `#${id}`}`);
@@ -320,13 +335,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="min-h-screen bg-gray-50">
       <main className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
-        {/* Back to Dashboard, the header card and the tab bar stay pinned while scrolling (user, 2026-12-09:
-            "pin the full card"), on screens tall and wide enough to leave room for the tab's content. */}
-        {/* Elsewhere the wrapper is display: contents, so the tab bar alone stays pinned, as before. */}
-        <div className="contents [@media(min-width:768px)_and_(min-height:700px)]:block [@media(min-width:768px)_and_(min-height:700px)]:sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 [@media(min-width:768px)_and_(min-height:700px)]:mb-4 bg-gray-50 [@media(min-width:768px)_and_(min-height:700px)]:pt-2">
-        <div className="mb-3 [@media(min-width:768px)_and_(min-height:700px)]:mb-2">{backButton}</div>
+        <div className="mb-3">{backButton}</div>
         {/* Header: who, what, where, and the team's actions (score, Verified, Not relevant) in one card. */}
-        <div className="bg-white border border-gray-200 rounded-lg mb-3">
+        <div ref={setHeaderCard} className="bg-white border border-gray-200 rounded-lg mb-3">
           <div className="p-4 sm:p-6 pb-4 sm:pb-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -472,8 +483,37 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           <LeadActionBar lead={lead} onChange={() => mutate()} embedded />
         </div>
 
-        {/* Tab bar: pinned with the header card above. Only the tabs: the name, score and verdict are in the header (user, 2026-12-08). */}
-        <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 [@media(min-width:768px)_and_(min-height:700px)]:mb-0 bg-gray-50/95 backdrop-blur border-b border-gray-200">
+        {/* Tab bar: pinned while scrolling. Once the header card has scrolled away, a one-row summary of it
+            (name, service, location, score, Verified / Not relevant) pins above the tabs on wider screens. */}
+        <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
+          {headerGone && (
+            <div className="hidden md:flex items-center gap-3 bg-white border border-gray-200 rounded-lg mt-2 px-3 py-2">
+              <span className={`inline-flex shrink-0 items-center justify-center w-9 h-9 rounded-full text-sm font-semibold ${scoreClass(lead.leadScore)}`} title="Lead score / 100">
+                {lead.leadScore}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="truncate text-base font-semibold text-gray-900">{company}</span>
+                  {lead.eligibility && <EligibilityBadge eligibility={lead.eligibility} />}
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5 min-w-0 overflow-hidden whitespace-nowrap text-xs">
+                  <span className={`px-2 py-0.5 rounded-md font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
+                  {lead.erpOpportunity && (
+                    <span className={`px-2 py-0.5 rounded-md font-medium border ${ERP_STATUS_TONE[lead.erpOpportunity.status] || ERP_STATUS_TONE.Unconfirmed}`}>
+                      {lead.erpOpportunity.category ? `${lead.erpOpportunity.category} · ` : ''}{lead.erpOpportunity.status}
+                    </span>
+                  )}
+                  <span className="px-2 py-0.5 rounded-md font-medium bg-gray-100 text-gray-700 truncate">
+                    {regionLabel(signals.geography || 'Unknown')}{signals.location ? ` · ${signals.location}` : ''}
+                  </span>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-start gap-2">
+                <VerifiedCheckbox lead={lead} onChange={() => mutate()} showLabel hideSignIn />
+                <NotRelevantCheckbox lead={lead} onChange={() => mutate()} showLabel />
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
               {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia) && (t.id !== 'apply' || !fromWebsite)).map((t) => (
@@ -493,7 +533,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               ))}
             </nav>
           </div>
-        </div>
         </div>
 
         {/* What they need, with the ICP check and who to contact beside it. */}
