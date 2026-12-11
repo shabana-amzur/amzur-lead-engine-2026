@@ -21,7 +21,7 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   // roles only, 2026-12-10).
   { pattern: /\bforward[- ]deployed\b/i, pitch: { service: 'Extended Team' } },
   {
-    pattern: /\b(security engineer|security analyst|appsec|application security|cyber ?security|infosec|information security|soc analyst|penetration|it security)\b/i,
+    pattern: /\b(security (engineer|analyst|manager|architect|consultant|administrator)|appsec|application security|cyber ?security|infosec|information security|soc analyst|penetration|it security|identity (and|&) access|iam|okta|sailpoint|cyberark|saviynt|forgerock)\b/i,
     pitch: { service: null, note: 'Cybersecurity: not an Amzur service' },
   },
   { pattern: /\b(embedded|firmware|fpga|asic)\b/i, pitch: { service: null, note: 'Embedded / firmware: not in Amzur’s stack' } },
@@ -57,6 +57,13 @@ const NOT_CONTRACT_TITLE = /\b(contract (manager|management|administrator|specia
 
 const isContractTitle = (value: string) => CONTRACT_TITLE.test(value) && !NOT_CONTRACT_TITLE.test(value);
 const SALESFORCE_SERVICENOW = /\b(salesforce|sfdc|servicenow|service now)\b/i;
+// As securityStaffingRole in the API's lib/staffing.js.
+const SECURITY_STAFFING =
+  /\b(cyber ?security|information security|infosec|(?<!social )security (operations )?(analyst|engineer|consultant|administrator|admin|architect)|soc (analyst|engineer)|identity (and|&) access|iam|identity (governance|management)|okta|sailpoint|cyberark|ping ?(identity|federate)|saviynt|forgerock|entra( id)?|azure ad|active directory)\b/i;
+const SECURITY_STAFFING_ROLE = /\b(analyst|engineer|developer|specialist|consultant|administrator|admin|architect)\b/i;
+// An ERP business systems analyst (not NetSuite, which is its own lead type) on
+// contract is IT Staffing (user, 2026-12-11, Amzur's IT job ad).
+const ERP_ANALYST = /\berp\b.*\b(business systems analyst|business analyst|systems analyst)\b|\b(business systems analyst|business analyst|systems analyst)\b.*\berp\b/i;
 
 /**
  * The service to pitch for one open IT role. IT Staffing is technical roles on
@@ -68,6 +75,15 @@ const SALESFORCE_SERVICENOW = /\b(salesforce|sfdc|servicenow|service now)\b/i;
 export function rolePitch(title: string, region = 'USA'): RolePitch {
   const value = String(title || '');
   const inUsa = region === 'USA' || region === 'Unknown';
+  // Cybersecurity analysts and IAM people on contract in the USA are IT Staffing
+  // (user, 2026-12-11, "staffing only"); otherwise cybersecurity gets no pitch.
+  const staffableLevel = !/\b(ciso|chief|director|vp|vice president|head of|manager)\b/i.test(value);
+  if (SECURITY_STAFFING.test(value) && SECURITY_STAFFING_ROLE.test(value) && inUsa && isContractTitle(value) && staffableLevel) {
+    return { service: 'IT Staffing' };
+  }
+  if (ERP_ANALYST.test(value) && !/\b(netsuite|sap)\b/i.test(value) && inUsa && isContractTitle(value) && staffableLevel) {
+    return { service: 'IT Staffing' };
+  }
   if (STAFFING_PLATFORM.test(value) && !/\b(cto|cio|chief|vp|vice president|head of)\b/i.test(value)) {
     if (!inUsa) return { service: null, note: 'Salesforce / ServiceNow / Fabric / enterprise apps: IT Staffing is USA only' };
     if (isContractTitle(value)) return { service: 'IT Staffing' };

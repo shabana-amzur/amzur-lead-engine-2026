@@ -23,7 +23,7 @@ function isContractRole(title) {
 // customers (user, 2026-12-07: "fetch opportunities where people are hiring
 // Forward Deployed Engineers in software").
 const IT_TITLE =
-  /\b(forward[- ]deployed|software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|security|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master|site reliability|sdet|mlops|(qa|quality assurance|test) automation|analytics engineer|full[- ]?stack|\.net|netsuite|suitescript|salesforce|servicenow|sap|dynamics 365)\b/i;
+  /\b(forward[- ]deployed|software|developer|programmer|engineer(ing)? (software|data|cloud|devops|qa|test|platform|security|network|site reliability)|(qa|test|data|cloud|devops|network|platform|systems|salesforce|servicenow|netsuite|sap|erp|crm|java|\.net|python|full[- ]?stack|front[- ]?end|back[- ]?end|mobile|ios|android|web|ai|ml|machine learning|infrastructure|product|firmware|embedded) (engineer|developer|analyst|architect|administrator|consultant|specialist|lead)|sre|dba|database|scrum master|site reliability|sdet|mlops|(qa|quality assurance|test) automation|analytics engineer|full[- ]?stack|\.net|netsuite|suitescript|salesforce|servicenow|sap|dynamics 365)\b/i;
 // Amzur's product engineering stack (amzur.com/software-solutions/
 // digital-product-engineering, "The Stack We Build Products On", read
 // 2026-12-10): React, Next.js, Node.js, Python, Java, .NET, AWS, Azure,
@@ -37,9 +37,10 @@ const IT_TITLE =
 // Databricks, data engineering and platforms (Snowflake, Spark, dbt, ETL,
 // Power BI, Tableau, Informatica), integration (MuleSoft, Boomi, APIs) and
 // enterprise application specialists (Dynamics 365, Workday, Oracle Fusion /
-// EBS; SAP stays out, NetSuite roles stay ERP hiring signals).
+// EBS; SAP stays out, NetSuite roles stay ERP hiring signals). SharePoint and
+// Ruby on Rails from Amzur's IT job ad (user, 2026-12-11).
 const STACK_WORD =
-  /(^|[^\w])(\.net|asp\.net)\b|\b(react(\.?js)?|next\.?js|node(\.?js)?|typescript|javascript|python|java|aws|azure|kubernetes|k8s|docker|postgres(ql)?|mongo(db)?|openai|gemini|claude|llm|genai|gen ai|generative ai|rag|agentic ai|ai agents?|copilot|playwright|selenium|cypress|databricks|snowflake|spark|pyspark|dbt|etl|elt|power ?bi|tableau|informatica|bi|business intelligence|data warehouse|mule ?soft|boomi|api|integrations?|dynamics( 365)?|d365|workday|oracle( (fusion|ebs|e-business suite|cloud|hcm|erp|apex|pl\/sql))?|pl\/sql)\b/i;
+  /(^|[^\w])(\.net|asp\.net)\b|\b(react(\.?js)?|next\.?js|node(\.?js)?|typescript|javascript|python|java|aws|azure|kubernetes|k8s|docker|postgres(ql)?|mongo(db)?|openai|gemini|claude|llm|genai|gen ai|generative ai|rag|agentic ai|ai agents?|copilot|playwright|selenium|cypress|databricks|snowflake|spark|pyspark|dbt|etl|elt|power ?bi|tableau|informatica|bi|business intelligence|data warehouse|mule ?soft|boomi|api|integrations?|dynamics( 365)?|d365|workday|oracle( (fusion|ebs|e-business suite|cloud|hcm|erp|apex|pl\/sql))?|pl\/sql|sharepoint|ruby|rails|ruby on rails|ror)\b/i;
 const STACK_ROLE = /\b(engineer|developer|programmer|architect|administrator|admin|dba|specialist|consultant|lead|sdet|analyst)\b/i;
 const stackRole = (title) => STACK_WORD.test(title) && STACK_ROLE.test(title);
 // Office tools a job uses, not IT work it does.
@@ -193,13 +194,29 @@ function staffingPlatformRole({ title, text } = {}) {
  * (user, 2026-12-10: "no more full time jobs"), Salesforce / ServiceNow /
  * Microsoft Fabric or any other IT role.
  */
+// Cybersecurity analysts and Identity & Access Management people are IT
+// Staffing roles on contract (user, 2026-12-11, from Amzur's IT job ad:
+// "Cybersecurity Analysis", "Identity and Access Management development"; chose
+// "staffing only"). Cybersecurity stays out everywhere else: isItRole still
+// rejects security titles, so they never count as open IT roles for Extended
+// Team, and cybersecurity projects stay out of scope.
+const SECURITY_STAFFING_TITLE =
+  /\b(cyber ?security|information security|infosec|(?<!social )security (operations )?(analyst|engineer|consultant|administrator|admin|architect)|soc (analyst|engineer)|identity (and|&) access( management)?|iam|identity (governance|management)|okta|sailpoint|cyberark|ping ?(identity|federate)|saviynt|forgerock|entra( id)?|azure ad|active directory)\b/i;
+const SECURITY_STAFFING_ROLE = /\b(analyst|engineer|developer|specialist|consultant|administrator|admin|architect)\b/i;
+const SECURITY_LEADERSHIP = /\b(ciso|chief|director|vp|vice president|head of|manager)\b/i;
+/** A cybersecurity analyst / IAM title Amzur staffs on contract (not leadership). */
+function securityStaffingRole(title) {
+  const value = String(title || '');
+  return SECURITY_STAFFING_TITLE.test(value) && SECURITY_STAFFING_ROLE.test(value) && !SECURITY_LEADERSHIP.test(value) && !NOT_STAFFABLE.test(value);
+}
+
 // SAP roles aren't staffed (SAP is not offered, user's choice on 2026-12-11 for
 // the slide's "enterprise application specialists": Dynamics 365, Workday, Oracle).
 const SAP_TITLE = /\bsap\b/i;
 function staffingPosting(posting = {}) {
   if (!contractPosting(posting) || LEADERSHIP_TITLE.test(String(posting.title || ''))) return false;
   if (SAP_TITLE.test(String(posting.title || ''))) return false;
-  return staffingPlatformRole(posting) || isItRole(posting.title, posting.text);
+  return staffingPlatformRole(posting) || isItRole(posting.title, posting.text) || securityStaffingRole(posting.title);
 }
 
 /** The title, facts and text of a saved job lead, for contractPosting. */
@@ -213,4 +230,4 @@ function leadPosting(lead) {
   };
 }
 
-module.exports = { isContractRole, contractPosting, staffingPlatformRole, staffingPosting, leadPosting, isItRole, hardwareRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE };
+module.exports = { isContractRole, contractPosting, staffingPlatformRole, staffingPosting, leadPosting, isItRole, hardwareRole, isServicesFirm, CONTRACT_ROLE_TITLE, CAD_CAM_TITLE, securityStaffingRole };

@@ -16,7 +16,7 @@ import { buyerFromBidPage, isPrimeSubcontract } from '../lib/bidPages';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
-import { hardwareRole, isContractRole, isItRole, isServicesFirm, staffingPosting } from '../lib/staffing';
+import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
@@ -274,6 +274,23 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (integration, Dynamics 365, Workday, Oracle)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  // The rest of Amzur's IT job ad (user, 2026-12-11: ".Net & JAVA, ETL,
+  // SharePoint, Ruby on Rails, Python, ServiceNow, DevOps, Cybersecurity
+  // Analysis, ERP business system analysis, Identity and Access Management,
+  // Enterprise Data architecture"; the others were already searched).
+  // Cybersecurity analysts and IAM are IT Staffing only (user chose "staffing
+  // only"; securityStaffingRole in lib/staffing.js). One search a day, about 30
+  // Serper credits a month.
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire") (SharePoint OR "Ruby on Rails" OR "Business Systems Analyst" OR "Identity and Access" OR IAM OR Okta OR SailPoint OR CyberArk OR "Security Analyst")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring technical contractors (SharePoint, Ruby on Rails, ERP business systems analysts, cybersecurity analysts, IAM)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
@@ -2422,7 +2439,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           // Judged on the job title alone: "Salesforce Developer - BHG Financial" isn't a
           // finance job, nor "Job Application for ... at Dataiku" a talent-pool posting (2026-12-09).
           const jobTitle = cleanJobTitle(result.title || '', companyName);
-          if (!isItRole(jobTitle, jobText) || hardwareRole(jobTitle, jobText)) {
+          // Cybersecurity analysts and IAM people are IT Staffing roles only (user, 2026-12-11).
+          const securityStaffing = lob === 'Staffing' && securityStaffingRole(jobTitle);
+          if (!securityStaffing && (!isItRole(jobTitle, jobText) || hardwareRole(jobTitle, jobText))) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
             return;
           }
@@ -2556,7 +2575,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // A Salesforce job filed as IT Staffing is wanted (2026-12-09), not Salesforce project work.
         const staffingSalesforceJob = lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job');
         const outOfScopeFound = outOfScopeNeed(`${result.title || ''}. ${requirement?.headline || ''}`);
-        const outOfScope = staffingSalesforceJob && /^Salesforce/.test(outOfScopeFound || '') ? null : outOfScopeFound;
+        // So is a cybersecurity analyst / IAM job filed as IT Staffing (user, 2026-12-11); cybersecurity projects stay out.
+        const staffingAllowed =
+          staffingSalesforceJob && (/^Salesforce/.test(outOfScopeFound || '') || (/^cybersecurity/.test(outOfScopeFound || '') && securityStaffingRole(requirement?.headline || result.title || '')));
+        const outOfScope = staffingAllowed ? null : outOfScopeFound;
         if (outOfScope) {
           console.log(`   ⏭️  Skipped: ${companyName} (${outOfScope})`);
           return;

@@ -226,7 +226,7 @@ test('Other technical roles are IT Staffing on contract only (user, 2026-12-10)'
   assert.equal(staffingPosting({ title: 'Forward Deployed Engineer', text: 'Competitive salary, equity and benefits.' }), false);
   // Nor are contract roles that aren't IT, or leadership.
   assert.equal(staffingPosting({ title: 'Accounts Receivable - Contract Analyst' }), false);
-  assert.equal(staffingPosting({ title: 'Security Engineer (Contract)' }), false);
+  // Contract security roles are IT Staffing since 2026-12-11 (see the cyber / IAM test below).
   assert.equal(staffingPosting({ title: 'Head of Engineering (Contract)' }), false);
 });
 
@@ -288,4 +288,34 @@ test('FP&A analysts are finance, not IT, whatever tools the posting names (WalkM
   const { isItRole } = require('../src/lib/staffing');
   assert.equal(isItRole('FP&A Analyst - Contract', 'Work with our SaaS platform, ERP and CRM systems and cloud tools.'), false);
   assert.equal(isItRole('Financial Planning Analyst (Contract)', 'SaaS platform, ERP, CRM, cloud'), false);
+});
+
+test('Amzur IT job ad roles on contract: SharePoint, Ruby on Rails, ERP BSA, cybersecurity analysts and IAM, staffing only (user, 2026-12-11)', () => {
+  const { staffingPosting, isItRole } = require('../src/lib/staffing');
+  for (const title of [
+    'SharePoint Developer (Contract)',
+    'Ruby on Rails Developer (Contract)',
+    'Rails Engineer (Contract-to-Hire)',
+    'ERP Business Systems Analyst (Contract)',
+    'Cybersecurity Analyst (Contract)',
+    'Information Security Analyst (Contract)',
+    'Security Engineer (Contract)',
+    'SOC Analyst (Contract)',
+    'IAM Engineer (Contract)',
+    'Identity and Access Management Developer (Contract)',
+    'Okta Engineer (Contract)',
+    'SailPoint Developer (Contract)',
+    'CyberArk Administrator (Contract)',
+  ]) {
+    assert.equal(staffingPosting({ title }), true, title);
+  }
+  // Full-time, leadership and non-IT "security" titles are not.
+  assert.equal(staffingPosting({ title: 'Cybersecurity Analyst', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+  for (const title of ['CISO (Contract)', 'Security Manager (Contract)', 'Director of Information Security (Contract)', 'Security Guard (Contract)', 'Social Security Specialist (Contract)', 'Food Safety and Security Specialist (Contract)', 'Cybersecurity Intern (Contract)']) {
+    assert.equal(staffingPosting({ title }), false, title);
+  }
+  // Cybersecurity stays out everywhere else: security roles don't count as open IT roles (Extended Team).
+  for (const title of ['Cybersecurity Analyst', 'Security Engineer', 'IAM Engineer', 'Okta Engineer', 'Security Specialist']) {
+    assert.equal(isItRole(title), false, title);
+  }
 });
