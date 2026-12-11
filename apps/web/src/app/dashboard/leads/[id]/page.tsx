@@ -16,6 +16,7 @@ import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
 import WhyLead from '@/components/WhyLead';
+import HiringTypePanel from '@/components/HiringTypePanel';
 import { isFdeRole } from '@/lib/rolePitch';
 import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
@@ -653,6 +654,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
                 {/* Why this is an opportunity and what to offer, in plain words (components/WhyLead.tsx). */}
                 {!fundedView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
+                {/* IT Staffing: how the company is filling the role (API lib/hiringType.js, 2026-12-11). */}
+                <HiringTypePanel lead={lead} />
 
                 {teamView || fundedView ? null : needSummary ? (
                   <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>

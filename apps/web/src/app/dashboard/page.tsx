@@ -14,6 +14,7 @@ import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import { QuickNote } from '@/components/LeadNotes';
 import NotRelevantReason from '@/components/NotRelevantReason';
+import { HiringTypeTag } from '@/components/HiringTypePanel';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
@@ -1384,6 +1385,7 @@ export default function DashboardPage() {
                         {vendorStatus(lead) === 'review' && (
                           <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Review required</span>
                         )}
+                        <HiringTypeTag lead={lead} />
                       </div>
                       {verifiedView && (
                         <div className="mt-2 rounded-md border border-gray-200 bg-white px-2.5 py-2">
@@ -1402,11 +1404,14 @@ export default function DashboardPage() {
                         <span>
                           {source.type} · {new Date(lead.discoveredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                         </span>
-                        <span className="flex items-center gap-3" onClick={(event) => event.stopPropagation()}>
-                          <span className="flex items-center gap-1">
-                            <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} /> Verified
+                        {/* No Verified box in the Not relevant list (user, 2026-12-11). */}
+                        {!notRelevantView && (
+                          <span className="flex items-center gap-3" onClick={(event) => event.stopPropagation()}>
+                            <span className="flex items-center gap-1">
+                              <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} /> Verified
+                            </span>
                           </span>
-                        </span>
+                        )}
                       </div>
                     </li>
                   );
@@ -1416,7 +1421,7 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : notRelevantView ? 'min-w-[1270px]' : 'min-w-[1050px]'}`}>
+                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : notRelevantView ? 'min-w-[1190px]' : 'min-w-[1050px]'}`}>
                   {verifiedView ? (
                     // Verified list: one width per column, in column order (it has Follow-up stage,
                     // Lead status and Notes). Company takes the free width.
@@ -1434,9 +1439,8 @@ export default function DashboardPage() {
                       <col style={{ width: '92px' }} />
                     </colgroup>
                   ) : notRelevantView ? (
-                    // Not relevant list: the usual columns plus Reason after Company (user, 2026-12-11).
+                    // Not relevant list: no Verified column, and Reason after Company (user, 2026-12-11).
                     <colgroup>
-                      <col style={{ width: '80px' }} />
                       <col />
                       <col style={{ width: '224px' }} />
                       <col style={{ width: '136px' }} />
@@ -1460,10 +1464,13 @@ export default function DashboardPage() {
                   )}
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50">
-                      <th className="pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Verified by marketing">
-                        Verified
-                      </th>
-                      <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Company</th>
+                      {/* No Verified column in the Not relevant list (user, 2026-12-11). */}
+                      {!notRelevantView && (
+                        <th className="pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Verified by marketing">
+                          Verified
+                        </th>
+                      )}
+                      <th className={`${notRelevantView ? 'pl-4' : 'px-3'} pr-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap`}>Company</th>
                       {verifiedView && (
                         <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Primary email sent, and who the call is scheduled with">
                           Follow-up stage
@@ -1501,10 +1508,12 @@ export default function DashboardPage() {
                         onAuxClick={(event) => middleClickLead(event, lead)}
                         className={`border-b border-gray-200 cursor-pointer transition-colors ${lead.signals?.workflow?.verified ? 'bg-green-50/60 hover:bg-green-50' : 'hover:bg-gray-50'}`}
                       >
-                        <td className="pl-4 pr-1 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                          <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
-                        </td>
-                        <td className="px-3 py-3 align-middle text-sm">
+                        {!notRelevantView && (
+                          <td className="pl-4 pr-1 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
+                            <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
+                          </td>
+                        )}
+                        <td className={`${notRelevantView ? 'pl-4' : 'px-3'} pr-3 py-3 align-middle text-sm`}>
                           <div className="font-medium text-gray-900">
                             {leadLink(lead)}
                             {lead.isNew && <NewTag />}
@@ -1604,10 +1613,12 @@ export default function DashboardPage() {
                             <SidebarIcon name="energy" className="w-3.5 h-3.5 mt-px shrink-0 text-amber-500" />
                             <span className="line-clamp-2">{lead.intentSignal || 'N/A'}</span>
                           </span>
-                          {(lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review') && (
+                          {(lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review' || (lead.lob === 'Staffing' && lead.signals?.hiringType)) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {/* Eligibility agent's verdict: can Amzur apply / reach out. */}
                               <EligibilityBadge eligibility={lead.eligibility} />
+                              {/* IT Staffing: how the company is filling the role (2026-12-11). */}
+                              <HiringTypeTag lead={lead} />
                               {lead.signals?.netsuiteHiring && (
                                 <span
                                   className="inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"

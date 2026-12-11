@@ -100,9 +100,15 @@ function intentPoints(lead, signals) {
     return jobOutsideHelp(lead, signals) ? [15, 'NetSuite hire with a sign of outside help'] : [10, 'One NetSuite hire (a potential need, not a confirmed buyer)'];
   }
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {
-    // IT Staffing: supplying the people a company is hiring IS the service,
-    // so a contract hire is real intent (IT Staffing is contract roles only, 2026-12-10).
-    if (lead.lob === 'Staffing') return [20, 'Hiring IT roles that IT Staffing can fill'];
+    // IT Staffing: a contract job isn't by itself a staffing opportunity
+    // (user, 2026-12-11): the hiring type (lib/hiringType.js) decides the intent.
+    if (lead.lob === 'Staffing') {
+      const type = signals.hiringType?.type;
+      if (type === 'external_staffing') return [30, 'Engages staffing vendors for this role'];
+      if (type === 'direct_contract') return [5, 'Direct contract hire: the company employs the contractor itself'];
+      if (type === 'unclear') return [12, 'Contract IT role; vendor intent unverified'];
+      return [20, 'Hiring IT roles that IT Staffing can fill'];
+    }
     const hint = jobOutsideHelp(lead, signals);
     return hint ? [20, `Hiring with a sign of outside help (${hint})`] : [10, 'Hiring an employee (no sign they want outside help)'];
   }

@@ -147,6 +147,11 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
           {company} is <B>hiring {role ? `${article(role)} ${role}` : 'for an IT role'}</B>
           {place ? ` in ${place}` : ''}
           {others}. Until the role is filled the work waits, and a vetted engineer can start sooner than a new hire.
+          {/* A contract job isn't by itself a staffing need (hiring type, 2026-12-11). */}
+          {s.hiringType?.type === 'external_staffing' && ' The posting shows they engage staffing vendors for this role.'}
+          {s.hiringType?.type === 'unclear' && ' The posting doesn’t say whether they use staffing vendors: confirm that before pitching.'}
+          {s.hiringType?.type === 'direct_contract' &&
+            ' They hire this contractor directly (as their own employee), so it is not a confirmed staffing need: ask whether they also use staffing vendors.'}
         </>
       );
     } else {

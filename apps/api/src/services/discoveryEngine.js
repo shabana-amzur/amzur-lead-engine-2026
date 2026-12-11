@@ -16,6 +16,7 @@ import { buyerFromBidPage, isPrimeSubcontract } from '../lib/bidPages';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
+import { classifyHiring } from '../lib/hiringType';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
@@ -2505,16 +2506,22 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // IT Staffing is technical roles on contract only (2026-12-10: "no more
         // full time jobs"): any other posting is no IT Staffing lead, however
         // it was filed (US Forward Deployed Engineers are filed as IT Staffing).
+        // How the company is filling the role (lib/hiringType.js, user, 2026-12-11):
+        // a contract job isn't by itself an IT Staffing opportunity. Direct
+        // contract hires are kept, labelled, with a low score (user's choice).
+        let hiringType = null;
         if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
           const posting = {
             title: requirement?.headline || result.title || '',
             facts: requirement?.facts,
-            text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])]))].filter(Boolean).join('\n'),
+            text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])])), requirement?.fullText].filter(Boolean).join('\n'),
           };
           if (!staffingPosting(posting)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not a contract IT role: IT Staffing is contract roles only)`);
             return;
           }
+          hiringType = { ...classifyHiring({ title: posting.title, text: posting.text, contract: true, source: requirement?.from || '' }), checkedAt: new Date().toISOString() };
+          console.log(`   🏷️  Hiring type: ${hiringType.label} (${hiringType.confidence})`);
         }
         // Ideal customer profile for the lead's service (lib/icp.js), established business.
         const icp = checkIcp({
@@ -2637,6 +2644,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
               tavilyUrl: result.url,
               ...(itOpen ? { openItRoles: { ...itOpen, checkedAt: new Date().toISOString() } } : {}),
               ...(netsuiteHiring ? { netsuiteHiring } : {}),
+              ...(hiringType ? { hiringType } : {}),
               postedAt: published ? published.date : null,
               postedAtSource: published ? published.method : null,
               postedAtChecked: true,

@@ -105,6 +105,15 @@ function pickJobContent(sections, companyName) {
   return { summary, sections: groups };
 }
 
+// The whole posting as plain text (benefits, pay, how the role is filled), for
+// the IT Staffing hiring-type check (lib/hiringType.js, 2026-12-11). Not
+// enumerable, so it is used during the scan but never saved with the lead.
+function withFullText(details, html) {
+  const text = decodeEntities(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 30000);
+  Object.defineProperty(details, 'fullText', { value: text, enumerable: false });
+  return details;
+}
+
 // ---- per-source extractors ----
 
 async function fromLever(url, companyName) {
@@ -128,7 +137,7 @@ async function fromLever(url, companyName) {
     categories.team && { label: 'Team', value: categories.team },
   ].filter(Boolean);
 
-  return { kind: 'job', headline: data.text, facts, summary, sections, stack: postingStack(html), from: 'Lever job posting' };
+  return withFullText({ kind: 'job', headline: data.text, facts, summary, sections, stack: postingStack(html), from: 'Lever job posting' }, html);
 }
 
 async function fromGreenhouse(url, companyName) {
@@ -146,7 +155,7 @@ async function fromGreenhouse(url, companyName) {
     data.location?.name && { label: 'Location', value: data.location.name },
     department && { label: 'Team', value: department },
   ].filter(Boolean);
-  return { kind: 'job', headline: data.title, facts, summary, sections, stack: postingStack(content), from: 'Greenhouse job posting' };
+  return withFullText({ kind: 'job', headline: data.title, facts, summary, sections, stack: postingStack(content), from: 'Greenhouse job posting' }, content);
 }
 
 async function fromAshby(url, companyName) {
@@ -159,7 +168,7 @@ async function fromAshby(url, companyName) {
     posting.employmentType && { label: 'Type', value: posting.employmentType.replace(/([a-z])([A-Z])/g, '$1-$2') },
     (posting.team || posting.department) && { label: 'Team', value: posting.team || posting.department },
   ].filter(Boolean);
-  return { kind: 'job', headline: posting.title, facts, summary, sections, stack: postingStack(posting.descriptionHtml), from: 'Ashby job posting' };
+  return withFullText({ kind: 'job', headline: posting.title, facts, summary, sections, stack: postingStack(posting.descriptionHtml), from: 'Ashby job posting' }, posting.descriptionHtml || '');
 }
 
 // Press releases and other articles: headline plus the opening paragraph.
@@ -172,7 +181,7 @@ async function fromAts(url, companyName) {
     posting.location && { label: 'Location', value: posting.location },
     posting.employmentType && { label: 'Type', value: posting.employmentType },
   ].filter(Boolean);
-  return { kind: 'job', headline: posting.title, facts, summary, sections, stack: postingStack(posting.descriptionHtml || ''), from: posting.from };
+  return withFullText({ kind: 'job', headline: posting.title, facts, summary, sections, stack: postingStack(posting.descriptionHtml || ''), from: posting.from }, posting.descriptionHtml || '');
 }
 
 async function fromArticle(url, companyName) {
