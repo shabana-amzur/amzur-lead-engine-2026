@@ -18,6 +18,14 @@ export const HIRING_TYPE_SHORT: Record<string, string> = {
   direct_permanent: 'Direct permanent',
 };
 
+// What the team should do next, per hiring type.
+const NEXT_STEP: Record<string, string> = {
+  external_staffing: 'Offer to supply candidates for this role.',
+  unclear: 'Ask whether they use staffing vendors for contract roles before pitching.',
+  direct_contract: 'Low priority: they hire contractors themselves. Pitch only if they say they also use vendors.',
+  direct_permanent: 'Not a staffing opportunity unless they also hire contractors.',
+};
+
 export function hiringTypeTone(type: string) {
   return TONE[type] || TONE.unclear;
 }
@@ -51,13 +59,13 @@ export default function HiringTypePanel({ lead }: { lead: any }) {
           <dd className="inline text-gray-800">{list(h.benefits)}</dd>
         </div>
         <div>
-          <dt className="inline text-gray-500">Vendor engagement signals: </dt>
+          <dt className="inline text-gray-500">Staffing vendor wording: </dt>
           <dd className="inline text-gray-800">{list(h.vendorSignals)}</dd>
         </div>
       </dl>
       {(h.evidence || []).length > 0 && (
         <div className="mt-2">
-          <div className="text-xs font-medium text-gray-500">Evidence</div>
+          <div className="text-xs font-medium text-gray-500">From the posting</div>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-gray-700">
             {h.evidence.map((line: string, i: number) => (
               <li key={i} className="break-words">{line}</li>
@@ -65,9 +73,12 @@ export default function HiringTypePanel({ lead }: { lead: any }) {
           </ul>
         </div>
       )}
-      <p className="mt-2 text-[11px] text-gray-400">
-        A contract job alone isn&apos;t a staffing opportunity: confirm the company works with staffing vendors before pitching.
-      </p>
+      {NEXT_STEP[h.type] && (
+        <p className="mt-2 text-sm text-gray-800">
+          <span className="font-medium">Next step: </span>
+          {NEXT_STEP[h.type]}
+        </p>
+      )}
     </div>
   );
 }

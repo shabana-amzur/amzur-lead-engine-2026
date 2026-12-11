@@ -25,8 +25,8 @@ test('ITF Therapeutics: contract, no benefits, no vendor wording is Unclear (man
   assert.deepEqual(result.benefits, []); // "Medical Affairs" is not a benefit
   assert.deepEqual(result.vendorSignals, []);
   // The person hired is the company's face to its vendors: shown as a job duty.
-  assert.match(result.reason, /duties of the job/);
-  assert.ok(result.evidence.some((line) => /job duty/.test(line) && /Vendor & Managed Service Provider Management/.test(line)));
+  assert.match(result.reason, /about the job itself/);
+  assert.ok(result.evidence.some((line) => /Job duty/.test(line) && /Vendor & Managed Service Provider Management/.test(line)));
 });
 
 test('explicit staffing-vendor wording is External Staffing', () => {

@@ -94,7 +94,7 @@ function found(list, text) {
  *   evidence: string[], benefits: string[], vendorSignals: string[], directSignals: string[] }}
  */
 function classifyHiring({ title = '', text = '', contract, source = '' } = {}) {
-  const value = `${title}. ${String(text || '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ')}`;
+  const value = `${title}. ${String(text || '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')}`;
   // "Not eligible for benefits" isn't a benefit: read benefits without it.
   const benefits = found(BENEFITS, value.replace(new RegExp(NO_BENEFITS.source, 'gi'), ' '));
   const direct = found(DIRECT, value);
@@ -104,13 +104,13 @@ function classifyHiring({ title = '', text = '', contract, source = '' } = {}) {
   const vendorDuty = VENDOR_DUTY.exec(value);
 
   const evidence = [];
-  for (const hit of vendor) evidence.push(`Vendor signal (${hit.label}): "${hit.quote}"`);
-  for (const hit of direct) evidence.push(`Direct-hire signal (${hit.label}): "${hit.quote}"`);
+  for (const hit of vendor) evidence.push(`Staffing vendor wording (${hit.label}): "${hit.quote}"`);
+  for (const hit of direct) evidence.push(`Direct hiring wording (${hit.label}): "${hit.quote}"`);
   if (benefits.length) evidence.push(`Employee benefits (${benefits.map((b) => b.label).join(', ')}): "${benefits[0].quote}"`);
-  if (noBenefits) evidence.push(`No employee benefits: "${sentence(value, noBenefits.index, noBenefits[0].length)}" (doesn't show vendor hiring by itself)`);
-  if (vendorDuty && !vendor.length) evidence.push(`Vendor wording is a job duty, not how the role is filled: the person hired works with the company's vendors: "${sentence(value, vendorDuty.index, vendorDuty[0].length)}"`);
-  if (terms) evidence.push(`Contract terms (don't decide the type): "${sentence(value, terms.index, terms[0].length)}"`);
-  if (source) evidence.push(`Posted on the company's own careers site (${source}): applications go to the company (supporting only)`);
+  if (noBenefits) evidence.push(`No employee benefits (not proof they use vendors): "${sentence(value, noBenefits.index, noBenefits[0].length)}"`);
+  if (vendorDuty && !vendor.length) evidence.push(`Job duty, not a hiring signal (the person hired manages vendors): "${sentence(value, vendorDuty.index, vendorDuty[0].length)}"`);
+  if (terms) evidence.push(`Contract terms: "${sentence(value, terms.index, terms[0].length)}"`);
+  if (source) evidence.push(`Posted on their own careers site (${source.replace(/ job posting$/i, '')}), so applications go to the company`);
 
   let type;
   let confidence;
@@ -118,12 +118,12 @@ function classifyHiring({ title = '', text = '', contract, source = '' } = {}) {
   if (!contract) {
     type = 'direct_permanent';
     confidence = 'high';
-    reason = 'A full-time role: the company is hiring an employee, not a contractor.';
+    reason = "A full-time job: they're hiring an employee, not a contractor.";
   } else if (vendor.length) {
     type = 'external_staffing';
     confidence = benefits.length || direct.length ? 'medium' : 'high';
-    reason = `The posting shows the company engages staffing vendors / third-party contractors for this role (${vendor.map((v) => v.label).join(', ')}).${
-      benefits.length || direct.length ? ' It also mentions employee benefits or direct employment, so confirm with the company.' : ''
+    reason = `They fill this role through staffing vendors (${vendor.map((v) => v.label.toLowerCase()).join(', ')}).${
+      benefits.length || direct.length ? ' The posting also mentions employee benefits or direct employment, so check with them.' : ''
     }`;
   } else if (benefits.length || direct.length) {
     type = 'direct_contract';
@@ -131,12 +131,12 @@ function classifyHiring({ title = '', text = '', contract, source = '' } = {}) {
     const what = [direct.length ? direct.map((d) => d.label.toLowerCase()).join(', ') : '', benefits.length ? `benefits (${benefits.map((b) => b.label).join(', ')})` : '']
       .filter(Boolean)
       .join('; ');
-    reason = `The company hires this contractor directly (${what}), with no sign it uses staffing vendors: direct contract hiring, not a confirmed IT Staffing opportunity.`;
+    reason = `They hire this contractor themselves (${what}). No sign they use staffing vendors, so this isn't a confirmed staffing opportunity.`;
   } else {
     type = 'unclear';
     confidence = 'low';
-    reason = 'A contract role, but the posting neither shows direct employment (benefits, employee of the company) nor asks for staffing vendors: vendor intent unverified.';
-    if (vendorDuty) reason += ' Its vendor mentions are duties of the job (the person hired manages the company\'s vendors), not a sign the role is filled through one.';
+    reason = "A contract role, but the posting doesn't say whether they hire contractors themselves or through staffing vendors.";
+    if (vendorDuty) reason += " Its vendor mentions are about the job itself: the person hired will manage the company's vendors.";
   }
 
   return {
