@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { scanAPI } from '@/lib/api';
-import { LOB_OPTIONS, lobLabel } from '@/lib/lobs';
+import { LOB_DROPDOWN_OPTIONS, lobLabel } from '@/lib/lobs';
 import { useMarketingUser } from '@/lib/marketingUser';
 import GoogleSignIn from '@/components/GoogleSignIn';
 
@@ -84,7 +84,7 @@ function SearchForm({ initial, editing, onSave, onCancel }: { initial: FormValue
           Service
           <select value={values.lob} onChange={(e) => set('lob', e.target.value)} className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm">
             <option value="auto">Service from the text</option>
-            {LOB_OPTIONS.map((option) => (
+            {LOB_DROPDOWN_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>

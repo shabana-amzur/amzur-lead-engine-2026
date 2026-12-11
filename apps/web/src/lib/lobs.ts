@@ -19,6 +19,12 @@ export const LOB_OPTIONS = [
 
 export const LOBS = LOB_OPTIONS.map((option) => option.value);
 
+// The services offered in dropdowns (dashboard filters, Searches page). Offshore
+// Extended Team is left out (user, 2026-12-11: "remove offshore extended team
+// service category from drop down"; off the sidebar since 2026-12-07); it stays
+// in LOB_OPTIONS so any lead filed under it still shows its label and badge.
+export const LOB_DROPDOWN_OPTIONS = LOB_OPTIONS.filter((option) => option.value !== 'Offshore');
+
 export const lobLabel = (lob: string) => LOB_OPTIONS.find((option) => option.value === lob)?.label ?? lob;
 
 export const lobBadge = (lob: string) =>

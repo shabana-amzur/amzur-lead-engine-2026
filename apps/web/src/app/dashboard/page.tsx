@@ -2,7 +2,7 @@
 
 import useSWR from 'swr';
 import { activityAPI, authAPI, leadsAPI, scanAPI } from '@/lib/api';
-import { LOB_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '@/lib/lobs';
+import { LOB_DROPDOWN_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '@/lib/lobs';
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isLinkedInLead, leadSource } from '@/lib/sources';
 import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
@@ -879,7 +879,7 @@ export default function DashboardPage() {
                   'Services',
                   <>
                     {/* Offshore Extended Team taken off the sidebar (user, 2026-12-07). */}
-                    {LOB_OPTIONS.filter(({ value }) => value !== 'Offshore').map(({ value: lob, label }) =>
+                    {LOB_DROPDOWN_OPTIONS.map(({ value: lob, label }) =>
                       item({
                         id: `lob-${lob}`,
                         icon: SERVICE_ICONS[lob] || 'list',
@@ -1146,7 +1146,7 @@ export default function DashboardPage() {
               { key: 'source', label: 'Source', options: SOURCE_TYPES.map((type) => ({ value: type, label: type, count: countWith('source', type) })) },
               { key: 'signal', label: 'Signal', options: SIGNAL_TYPES.map(({ value, label }) => ({ value, label, count: countWith('signal', value) })) },
               { key: 'status', label: 'Status', options: VENDOR_STATUS_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('status', value) })) },
-              { key: 'service', label: 'Service', options: LOB_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('service', value) })) },
+              { key: 'service', label: 'Service', options: LOB_DROPDOWN_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('service', value) })) },
               {
                 key: 'industry',
                 label: 'Industry',
@@ -1461,7 +1461,7 @@ export default function DashboardPage() {
                         </th>
                       )}
                       {headerFilter('industry', 'Industry', INDUSTRY_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
-                      {headerFilter('service', 'LOB', LOB_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
+                      {headerFilter('service', 'LOB', LOB_DROPDOWN_OPTIONS.map((o) => ({ value: o.value, label: o.label })), '112px')}
                       {/* The Delivery column was removed (user, 2026-12-09); the lead page still shows delivery options. */}
                       <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">Intent Signal</th>
                       {headerFilter('score', 'Score', SCORE_OPTIONS, '96px')}
