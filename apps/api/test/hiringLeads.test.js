@@ -255,3 +255,37 @@ test('Microsoft Fabric roles on contract are IT Staffing (2026-12-09; contract o
   assert.equal(staffingPosting({ title: 'Fabric Technologist', facts: contract }), false);
   assert.equal(staffingPosting({ title: 'Director, Data Platform (Microsoft Fabric)', facts: contract }), false);
 });
+
+test('IT Staffing slide skill families on contract: Databricks, data platforms, integration, enterprise apps; not SAP (user, 2026-12-11)', () => {
+  const { staffingPosting, isItRole } = require('../src/lib/staffing');
+  for (const title of [
+    'Databricks Engineer (Contract)',
+    'Snowflake Developer - Contract',
+    'ETL Developer (Contract-to-Hire)',
+    'Power BI Developer (Contract)',
+    'Data Architect (Contract)',
+    'MuleSoft Developer (Contract)',
+    'Boomi Integration Engineer (Contract)',
+    'Dynamics 365 Developer (Contract)',
+    'D365 Finance Consultant (Contract)',
+    'Workday Integration Specialist (Contract)',
+    'Oracle Fusion Developer (Contract)',
+    'Oracle EBS Technical Consultant (Contract)',
+  ]) {
+    assert.equal(staffingPosting({ title }), true, title);
+  }
+  // Contract-to-hire said only in the text.
+  assert.equal(staffingPosting({ title: 'Senior Tableau Developer', text: 'This is a 6 month contract-to-hire role.' }), true);
+  // Not SAP, not full-time, not non-IT roles.
+  assert.equal(staffingPosting({ title: 'SAP ABAP Developer (Contract)' }), false);
+  assert.equal(staffingPosting({ title: 'Databricks Engineer', facts: [{ label: 'Type', value: 'Full-time' }] }), false);
+  for (const title of ['Finance Manager', 'Financial Analyst', 'Workday Recruiter', 'Marketing Analyst', 'Oracle Sales Account Executive']) {
+    assert.equal(isItRole(title), false, title);
+  }
+});
+
+test('FP&A analysts are finance, not IT, whatever tools the posting names (WalkMe, 2026-12-11)', () => {
+  const { isItRole } = require('../src/lib/staffing');
+  assert.equal(isItRole('FP&A Analyst - Contract', 'Work with our SaaS platform, ERP and CRM systems and cloud tools.'), false);
+  assert.equal(isItRole('Financial Planning Analyst (Contract)', 'SaaS platform, ERP, CRM, cloud'), false);
+});

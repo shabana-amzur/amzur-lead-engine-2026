@@ -178,20 +178,20 @@ const SEARCHES = [
   // searches (2026-12-09), so these stay on Google. Two searches a day for
   // the platforms (the stack searches are below).
   {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") (Salesforce OR ServiceNow OR "Microsoft Fabric")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") (Salesforce OR ServiceNow OR "Microsoft Fabric" OR Databricks)',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow / Fabric contractors (Greenhouse, Lever, Ashby)',
+    intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Greenhouse, Lever, Ashby)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
     recentDays: 7,
   },
   {
-    query: 'site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:apply.workable.com OR site:icims.com OR site:jobs.jobvite.com OR site:breezy.hr OR site:applytojob.com (intitle:contract OR intitle:contractor OR "contract-to-hire") ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "Microsoft Fabric")',
+    query: 'site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:apply.workable.com OR site:icims.com OR site:jobs.jobvite.com OR site:breezy.hr OR site:applytojob.com (intitle:contract OR intitle:contractor OR "contract-to-hire") ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "Microsoft Fabric" OR Databricks)',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow / Fabric contractors (Workday and other job sites)',
+    intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Workday and other job sites)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
@@ -244,6 +244,36 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (DevOps, AWS / Azure, Kubernetes, databases, BA / PM)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  // The rest of the IT Staffing slide's skill families (user, 2026-12-11, "we
+  // can add all the tech roles which are hiring for contract and contract to
+  // hire staffing", with the slide "Focused expertise, not a claim to cover
+  // everything"): data platforms, integration, and enterprise application
+  // specialists (Dynamics 365, Workday, Oracle; not SAP). Databricks joined the
+  // Fabric searches above. Two searches a day, about 60 Serper credits a month.
+  // Tested 2026-12-11: contract integration / enterprise-app roles from end
+  // clients are rare (the longer query returned 0; on Workday / SmartRecruiters
+  // the hits were Lifted, an Upwork company, and staffing firms), so prune the
+  // second search if it still finds nothing.
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire" OR "contract to hire") (Snowflake OR "ETL Developer" OR "BI Developer" OR "Power BI" OR Tableau OR "Data Architect" OR "Analytics Engineer" OR dbt)',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring technical contractors (data platforms: Snowflake, ETL, BI / Power BI, data architects)',
+    requireRegion: 'USA', // IT Staffing is USA only
+    allowUnknownRegion: true,
+    prefer: 'serper',
+    recentDays: 7,
+  },
+  {
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com (intitle:contract OR intitle:contractor OR "contract-to-hire") ("Integration Engineer" OR "Integration Developer" OR MuleSoft OR Boomi OR "Dynamics 365" OR Workday OR "Oracle Fusion")',
+    lob: 'Staffing',
+    service: 'IT Staffing',
+    intent: 'Hiring technical contractors (integration, Dynamics 365, Workday, Oracle)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',

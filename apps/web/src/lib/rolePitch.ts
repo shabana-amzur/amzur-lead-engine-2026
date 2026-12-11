@@ -14,7 +14,7 @@ export type RolePitch = { service: string | null; note?: string };
 const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
   // Amzur doesn't do SAP (2026-12-07); new counts leave these roles out.
   { pattern: /\b(sap|s\/?4 ?hana|abap|successfactors|ariba)\b/i, pitch: { service: null, note: 'SAP: not an Amzur service' } },
-  { pattern: /\b(netsuite|suitescript|suitecloud|erp|dynamics 365|workday)\b/i, pitch: { service: null } },
+  { pattern: /\b(netsuite|suitescript|suitecloud|erp|dynamics 365|d365|workday)\b/i, pitch: { service: null } },
   // Executives aren't staffed ("Global Field CTO").
   { pattern: /\b(cto|cio|ciso|cdo|chief|vp|vice president|head of)\b/i, pitch: { service: null, note: 'Leadership role: not staffed' } },
   // Forward Deployed Engineers: an Extended Team (IT Staffing is contract
@@ -45,7 +45,10 @@ const RULES: { pattern: RegExp; pitch: RolePitch }[] = [
 
 // Salesforce, ServiceNow and Microsoft Fabric roles (user, 2026-12-09); not
 // textile "Fabric Technologist" jobs.
-const STAFFING_PLATFORM = /\b(salesforce|sfdc|servicenow|service now|microsoft fabric|ms fabric|fabric (data )?(engineer|developer|architect|consultant|analyst|administrator|admin|specialist))\b/i;
+// Databricks too, and the slide's enterprise application specialists: Dynamics
+// 365, Workday, Oracle Fusion / EBS (user, 2026-12-11; not SAP, and NetSuite
+// stays its own lead type).
+const STAFFING_PLATFORM = /\b(salesforce|sfdc|servicenow|service now|microsoft fabric|ms fabric|fabric (data )?(engineer|developer|architect|consultant|analyst|administrator|admin|specialist)|databricks|dynamics 365|d365|workday|oracle (fusion|ebs|e-business suite|cloud|hcm|erp))\b/i;
 
 // A contract role by its title ("Sr. Software Engineer, Platform (Contract)"),
 // as isContractRole in the API's lib/staffing.js.
@@ -66,7 +69,7 @@ export function rolePitch(title: string, region = 'USA'): RolePitch {
   const value = String(title || '');
   const inUsa = region === 'USA' || region === 'Unknown';
   if (STAFFING_PLATFORM.test(value) && !/\b(cto|cio|chief|vp|vice president|head of)\b/i.test(value)) {
-    if (!inUsa) return { service: null, note: 'Salesforce / ServiceNow / Fabric: IT Staffing is USA only' };
+    if (!inUsa) return { service: null, note: 'Salesforce / ServiceNow / Fabric / enterprise apps: IT Staffing is USA only' };
     if (isContractTitle(value)) return { service: 'IT Staffing' };
     if (SALESFORCE_SERVICENOW.test(value)) return { service: null, note: 'Not on contract: IT Staffing is contract roles only' };
   }

@@ -32,9 +32,15 @@ const IT_TITLE =
 // them with an engineering role is an IT role ("Node.js Engineer", ".NET
 // Engineer", "LLM Engineer", "Kubernetes Engineer", "Playwright Automation
 // Engineer"). "\b.net" needs no word before the dot, so it is matched apart.
+// The IT Staffing skill families (Amzur IT Staffing slide "Focused expertise,
+// not a claim to cover everything", user, 2026-12-11): Microsoft Fabric /
+// Databricks, data engineering and platforms (Snowflake, Spark, dbt, ETL,
+// Power BI, Tableau, Informatica), integration (MuleSoft, Boomi, APIs) and
+// enterprise application specialists (Dynamics 365, Workday, Oracle Fusion /
+// EBS; SAP stays out, NetSuite roles stay ERP hiring signals).
 const STACK_WORD =
-  /(^|[^\w])(\.net|asp\.net)\b|\b(react(\.?js)?|next\.?js|node(\.?js)?|typescript|javascript|python|java|aws|azure|kubernetes|k8s|docker|postgres(ql)?|mongo(db)?|openai|gemini|claude|llm|genai|gen ai|generative ai|rag|agentic ai|ai agents?|copilot|playwright|selenium|cypress)\b/i;
-const STACK_ROLE = /\b(engineer|developer|programmer|architect|administrator|admin|dba|specialist|consultant|lead|sdet)\b/i;
+  /(^|[^\w])(\.net|asp\.net)\b|\b(react(\.?js)?|next\.?js|node(\.?js)?|typescript|javascript|python|java|aws|azure|kubernetes|k8s|docker|postgres(ql)?|mongo(db)?|openai|gemini|claude|llm|genai|gen ai|generative ai|rag|agentic ai|ai agents?|copilot|playwright|selenium|cypress|databricks|snowflake|spark|pyspark|dbt|etl|elt|power ?bi|tableau|informatica|bi|business intelligence|data warehouse|mule ?soft|boomi|api|integrations?|dynamics( 365)?|d365|workday|oracle( (fusion|ebs|e-business suite|cloud|hcm|erp|apex|pl\/sql))?|pl\/sql)\b/i;
+const STACK_ROLE = /\b(engineer|developer|programmer|architect|administrator|admin|dba|specialist|consultant|lead|sdet|analyst)\b/i;
 const stackRole = (title) => STACK_WORD.test(title) && STACK_ROLE.test(title);
 // Office tools a job uses, not IT work it does.
 const TOOL_USE =
@@ -85,7 +91,7 @@ const CAD_CAM_TITLE =
 const NOT_IT_ENGINEERING_TITLE =
   /\b((application|infrastructure|information|cyber|network|cloud|product|offensive|corporate|enterprise) ?security (engineer|analyst|architect|specialist|lead)|security (engineer|analyst|architect|operations)|appsec|infosec|cyber ?security|penetration tester|pen ?tester|soc analyst|(?<!cloud )network (engineer|administrator|technician|architect)|integrated test|integration (and|&) test|i&t|hardware[- ]in[- ]the[- ]loop|hil|test (technician|operator)|power (infrastructure|systems|electronics|engineer|plant|generation)|substation|high[- ]voltage|control systems? (engineer|architect|lead)|plant control|controls? and integration|i&c|ic&e|instrumentation|scada|plc|embedded (engineer|systems engineer|software engineer|developer)|firmware( design| qa| test)? (engineer|developer)|fpga|controls? software engineer|robotics(?! process)|ciso|information security|application security|detection (&|and) response|(head of |director,? |manager,? )?security (lead|manager|director)|head of security|(cpu|gpu|silicon|chip|asic|soc) (software )?(validation|verification)|(pre|post)[- ]silicon|asic|rtl (design|engineer)|verilog|physical design)\b/i;
 const NOT_IT_TITLE =
-  /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|finance|financial|accountant|accounting|payroll specialist|legal|counsel|attorney|paralegal|(?<!(engineer|developer),? )(customer|partner|client) success|customer support|product manager|developer relations|devrel|developer advocate|media (lead|manager|producer|specialist)|auditor|audit (manager|lead|senior|associate)|product (specialist|consultant|lead)\b(?! engineer)|e-?learning|instructional design|learning (experience|content) (designer|developer)|product marketing|program manager|designer|design lead|ux researcher|user research|field cto|crm\s*(&|and|\+)?\s*lifecycle|crm (category|campaign|marketing)|lifecycle (marketing|manager)|(manager|director|head),? (of )?crm|electrical|mechanical|hardware|manufacturing(?! (systems|software|execution|it|data))|technician|controls engineer|field engineer)\b/i;
+  /\b(sales|account (executive|manager|director)|business development|partnerships?|marketing|growth|recruit(er|ing)|talent|people (partner|operations)|hr|human resources|(?<!(dynamics 365|dynamics|d365|oracle|oracle fusion|workday) )finance|financial|accountant|accounting|payroll specialist|fp&a|fp and a|financial planning|legal|counsel|attorney|paralegal|(?<!(engineer|developer),? )(customer|partner|client) success|customer support|product manager|developer relations|devrel|developer advocate|media (lead|manager|producer|specialist)|auditor|audit (manager|lead|senior|associate)|product (specialist|consultant|lead)\b(?! engineer)|e-?learning|instructional design|learning (experience|content) (designer|developer)|product marketing|program manager|designer|design lead|ux researcher|user research|field cto|crm\s*(&|and|\+)?\s*lifecycle|crm (category|campaign|marketing)|lifecycle (marketing|manager)|(manager|director|head),? (of )?crm|electrical|mechanical|hardware|manufacturing(?! (systems|software|execution|it|data))|technician|controls engineer|field engineer)\b/i;
 
 // "Systems Engineer" and "Test Engineer" with nothing saying software, QA, IT or
 // cloud mean different jobs: at a fusion, nuclear, space or plant-automation
@@ -168,11 +174,12 @@ function contractPosting({ title, facts, text } = {}) {
 // Textile "Fabric Technologist" jobs don't match: only Microsoft Fabric and
 // Fabric engineering titles do.
 const FABRIC_TITLE = /\b(microsoft fabric|ms fabric|fabric (data )?(engineer|developer|architect|consultant|analyst|administrator|admin|specialist))\b/i;
-const STAFFING_PLATFORM_TITLE = /\b(salesforce|sfdc|servicenow|service now|(service|sales|marketing|commerce|experience) cloud|pardot|apex developer|itsm developer)\b/i;
-const STAFFING_PLATFORMS = [/\b(salesforce|servicenow|service now)\b/gi, /\b(microsoft fabric|ms fabric)\b/gi];
+// Databricks sits with Microsoft Fabric on the IT Staffing slide (user, 2026-12-11).
+const STAFFING_PLATFORM_TITLE = /\b(salesforce|sfdc|servicenow|service now|(service|sales|marketing|commerce|experience) cloud|pardot|apex developer|itsm developer|databricks)\b/i;
+const STAFFING_PLATFORMS = [/\b(salesforce|servicenow|service now)\b/gi, /\b(microsoft fabric|ms fabric|databricks)\b/gi];
 const LEADERSHIP_TITLE = /\b(director|vp|vice president|head of|chief|cto|cio)\b/i;
 
-/** True when a job posting is a Salesforce, ServiceNow or Microsoft Fabric role. */
+/** True when a job posting is a Salesforce, ServiceNow, Microsoft Fabric or Databricks role. */
 function staffingPlatformRole({ title, text } = {}) {
   const heading = String(title || '');
   // Leaders aren't staffed (Aledade's "Director, GTM Automation & AI Effectiveness").
@@ -186,8 +193,12 @@ function staffingPlatformRole({ title, text } = {}) {
  * (user, 2026-12-10: "no more full time jobs"), Salesforce / ServiceNow /
  * Microsoft Fabric or any other IT role.
  */
+// SAP roles aren't staffed (SAP is not offered, user's choice on 2026-12-11 for
+// the slide's "enterprise application specialists": Dynamics 365, Workday, Oracle).
+const SAP_TITLE = /\bsap\b/i;
 function staffingPosting(posting = {}) {
   if (!contractPosting(posting) || LEADERSHIP_TITLE.test(String(posting.title || ''))) return false;
+  if (SAP_TITLE.test(String(posting.title || ''))) return false;
   return staffingPlatformRole(posting) || isItRole(posting.title, posting.text);
 }
 
