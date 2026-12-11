@@ -71,3 +71,24 @@ test('Workday entity codes are dropped from the employer name', () => {
   assert.equal(workdayCompany('3M Company'), '3M Company');
   assert.equal(workdayCompany(null), null);
 });
+
+// Rippling and Oracle Recruiting Cloud (user, 2026-12-11).
+test('Rippling and Oracle Recruiting Cloud job links are recognised and checked', () => {
+  const rippling = 'https://ats.rippling.com/agentsync-careers/jobs/afb0ced2-5fc1-486e-84a7-dd79acbd38b7';
+  const oracle = 'https://egjd.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/1657';
+  for (const url of [rippling, oracle]) {
+    assert.equal(isAtsUrl(url), true, url);
+    assert.equal(ATS_HOST.test(new URL(url).hostname), true, url);
+  }
+  assert.equal(atsJobApiUrl(rippling), 'https://api.rippling.com/platform/api/ats/v1/board/agentsync-careers/jobs/afb0ced2-5fc1-486e-84a7-dd79acbd38b7');
+  // Rippling's own site and Oracle's marketing pages aren't job postings.
+  assert.equal(isAtsUrl('https://www.rippling.com/careers'), false);
+  assert.equal(isAtsUrl('https://www.oracle.com/careers/'), false);
+});
+
+test('the Oracle careers site name gives the employer', () => {
+  const { oracleCompany } = require('../src/lib/atsPostings');
+  assert.equal(oracleCompany('Safaricom Candidate Experience site'), 'Safaricom');
+  assert.equal(oracleCompany('Acme Corp Careers'), 'Acme Corp');
+  assert.equal(oracleCompany(''), null);
+});

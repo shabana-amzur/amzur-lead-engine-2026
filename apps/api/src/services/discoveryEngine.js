@@ -188,11 +188,16 @@ const SEARCHES = [
     prefer: 'serper',
     recentDays: 7,
   },
+  // Rippling and Oracle Recruiting Cloud joined this search (user, 2026-12-11,
+  // approved adding them): on their own, a month of Google results held 0
+  // Rippling and 1 Oracle contract posting (non-IT, Kenya), not worth a paid
+  // search, so they share this one at no extra cost. BambooHR: Google lists
+  // almost no company BambooHR job pages, so it isn't searched.
   {
-    query: 'site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:apply.workable.com OR site:icims.com OR site:jobs.jobvite.com OR site:breezy.hr OR site:applytojob.com (intitle:contract OR intitle:contractor OR "contract-to-hire") ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "Microsoft Fabric" OR Databricks)',
+    query: 'site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:apply.workable.com OR site:icims.com OR site:jobs.jobvite.com OR site:breezy.hr OR site:applytojob.com OR site:ats.rippling.com OR site:oraclecloud.com (intitle:contract OR intitle:contractor OR "contract-to-hire") ("Salesforce Developer" OR "Salesforce Administrator" OR "Salesforce Engineer" OR "Salesforce Architect" OR "ServiceNow Developer" OR "ServiceNow Administrator" OR "ServiceNow Engineer" OR "Microsoft Fabric" OR Databricks)',
     lob: 'Staffing',
     service: 'IT Staffing',
-    intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Workday and other job sites)',
+    intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Workday, Rippling, Oracle and other job sites)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
     prefer: 'serper',
