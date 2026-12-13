@@ -1,0 +1,43 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { growthFromHeadline } = require('../src/lib/growthEvents');
+const { fundingFromHeadline } = require('../src/lib/fundedCompanies');
+const { scoreLead } = require('../src/lib/leadScore');
+
+const kind = (title) => (growthFromHeadline(title) || {}).kind || null;
+const company = (title) => (growthFromHeadline(title) || {}).company || null;
+
+test('growth headlines: the company and the kind of growth', () => {
+  assert.equal(kind('Acme expands engineering team in Austin'), 'team_expansion');
+  assert.equal(company('CD Projekt RED to Grow Development Team by Over 20 Percent by 2027 End'), 'CD Projekt RED');
+  assert.equal(company('Fintech startup Ramp plans to hire 200 engineers'), 'Ramp');
+  assert.equal(kind('Fintech startup Ramp plans to hire 200 engineers'), 'hiring_plan');
+  assert.equal(kind('Datadog opens new engineering hub in Lisbon'), 'tech_hub');
+  assert.equal(company('UK insurtech Zego expands into the US market'), 'Zego');
+  assert.equal(kind('UK insurtech Zego expands into the US market'), 'market_expansion');
+  assert.equal(kind('Acme Health launches digital transformation program'), 'digital_transformation');
+  assert.equal(kind('Healthtech startup Nomi Health launches new AI-powered platform for employers'), 'product_launch');
+  assert.equal(kind('Acme Logistics adopts generative AI across its operations'), 'tech_adoption');
+});
+
+test('not growth: cuts, closures and articles that name no company', () => {
+  assert.equal(growthFromHeadline('Acme lays off 200 engineers'), null);
+  assert.equal(growthFromHeadline('Acme closes engineering hub in Berlin'), null);
+  assert.equal(growthFromHeadline('Why companies expand engineering teams'), null);
+  assert.equal(growthFromHeadline('How to launch a new platform'), null);
+});
+
+test('funding headlines still parse after sharing the name reader', () => {
+  assert.deepEqual(fundingFromHeadline('Quantum software startup Q-CTRL raises $50M Series B'), { company: 'Q-CTRL', round: 'Series B', amount: '$50M' });
+});
+
+test('a growth opportunity scores its news on top of the hiring pattern', () => {
+  const lead = (extra) => ({
+    lob: 'Extended',
+    intentSignal: 'Expanding its engineering / technology team · hiring 5 IT roles',
+    signals: { leadType: 'growth_hiring', geography: 'USA', growth: { label: 'Expanding its engineering / technology team' }, openItRoles: { itRoles: 5 }, ...extra },
+  });
+  const intent = scoreLead(lead()).breakdown[0];
+  assert.equal(intent.points, 23); // 5-9 roles 20 + news 3
+  assert.match(intent.label, /Expanding its engineering/);
+});

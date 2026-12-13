@@ -68,8 +68,20 @@ function fundingFromHeadline(title) {
   if (!round && !amount && !/\bfunding\b/i.test(after)) return null;
   if (FUND_RAISE.test(after) || /\b(ipo|debt|loan|credit facility|grant)\b/i.test(after)) return null;
 
-  let name = headline
-    .slice(0, verb.index)
+  const name = companyBeforeVerb(headline, verb.index);
+  if (!name) return null;
+  return { company: name, round, amount };
+}
+
+/**
+ * The company named before a headline's verb ("AI startup Acme raises ..." ->
+ * "Acme"), or null when the words before it aren't a company name.
+ * @param {string} headline
+ * @param {number} index where the verb starts
+ */
+function companyBeforeVerb(headline, index) {
+  let name = String(headline || '')
+    .slice(0, index)
     .replace(/^(exclusive|breaking|funding|scoop|update|report)\s*[:|-]\s*/i, '')
     .replace(/^.*?:\s+/, '') // "Funding roundup: Acme" -> "Acme"
     .replace(/\s*\([^)]*\)\s*/g, ' ') // "Acme (YC W24)" -> "Acme"
@@ -96,7 +108,7 @@ function fundingFromHeadline(title) {
   if (!name || !/^[A-Z0-9]/.test(name) || name.split(/\s+/).length > 5) return null;
   // Sentences and plurals, not names: "Startups", "Three AI companies".
   if (/^(startups?|companies|firms|investors?|vcs?|the|this|these|how|why|what|\d+)\b/i.test(name)) return null;
-  return { company: name, round, amount };
+  return name;
 }
 
 // Skills and platforms named in IT job titles / descriptions, and the Amzur
@@ -205,6 +217,7 @@ function itJobs(jobs, { distinct = true } = {}) {
 module.exports = {
   MIN_FUNDED_IT_ROLES,
   fundingFromHeadline,
+  companyBeforeVerb,
   fundingAmount,
   fundingRound,
   skillsFromJobs,

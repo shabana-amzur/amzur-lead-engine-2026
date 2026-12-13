@@ -8,6 +8,7 @@
 //                                  Extended Team job post (teamIntent): one role for 3+ people 24,
 //                                  10+ distinct IT roles 22, 5-9 20, 3-4 18; + urgent wording 3,
 //                                  roles open 90+ days 3, 3+ locations 2, headcount growth 3 (max 30),
+//                                  growth news + a team of IT roles: the same + 3 (max 30),
 //                                  other announcement 10, review required 5
 //   ICP                  up to 25  match 25, unverified 10
 //   Fit with Amzur       up to 15  5 per Amzur service area named in the need
@@ -115,6 +116,13 @@ function intentPoints(lead, signals) {
   if (signals.leadType === 'funded_hiring') {
     const roles = (signals.openItRoles && signals.openItRoles.itRoles) || 0;
     return roles >= 3 ? [25, `Recently funded and hiring ${roles} IT roles`] : [20, `Recently funded and hiring ${roles} IT roles`];
+  }
+  // Growth news + a team's worth of IT roles (discoveryEngine discoverGrowthLeads,
+  // 2026-12-13): the hiring pattern's points, plus 3 for the company's own news.
+  if (signals.leadType === 'growth_hiring') {
+    const team = teamIntent(signals) || [12, `${(signals.openItRoles && signals.openItRoles.itRoles) || 0} open IT roles`];
+    const event = (signals.growth && signals.growth.label) || 'Company growth news';
+    return [Math.min(30, team[0] + 3), `${event} · ${team[1]}`];
   }
   if (signals.vendorStatus === 'review') return [5, 'Vendor status unclear (review required)'];
   if (signals.leadType === 'linkedin_post') return [30, 'Asked publicly for a provider'];
