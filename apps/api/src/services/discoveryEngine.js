@@ -1005,6 +1005,16 @@ function companyDefenseReason(name, company, title = '', publisher = null, jobTe
   });
 }
 
+// A job posting as lib/staffing.js and lib/hiringType.js read it: title, facts
+// and the whole text (search snippet, summary, sections, full page).
+function staffingJobPosting(result, requirement) {
+  return {
+    title: requirement?.headline || result.title || '',
+    facts: requirement?.facts,
+    text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])])), requirement?.fullText].filter(Boolean).join('\n'),
+  };
+}
+
 async function withAiIndustry(name, profile, context = '') {
   if (profile?.aiIndustry) return profile;
   // An IT services LinkedIn industry already decides it (lib/techCompany.js).
@@ -2389,6 +2399,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;
         }
+        // A direct contract hire is no IT Staffing opportunity (below): skipped as
+        // soon as the job page is read, before the industry lookup and AI checks.
+        if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
+          const posting = staffingJobPosting(result, requirement);
+          if (classifyHiring({ title: posting.title, text: posting.text, contract: true }).type === 'direct_contract') {
+            console.log(`   ⏭️  Skipped: ${companyName} (direct contract hire: they employ the contractor themselves, no staffing vendor)`);
+            return;
+          }
+        }
         const bodyRegion = fromTender ? result.region || 'Europe' : leadGeography({ requirement, profile, text: `${result.title || ''} ${result.content || ''}` }).region;
         const publicByProfile = publicSectorReason({ name: companyName, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website, location: texasLocation, title: result.title || '', tender: fromTender, lob, region: bodyRegion, url: result.url });
         publicBody = publicBody || publicByProfile;
@@ -2513,20 +2532,23 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // it was filed (US Forward Deployed Engineers are filed as IT Staffing).
         // How the company is filling the role (lib/hiringType.js, user, 2026-12-11):
         // a contract job isn't by itself an IT Staffing opportunity. Direct
-        // contract hires are kept, labelled, with a low score (user's choice).
+        // contract hires (the company employs the contractor itself) are skipped
+        // before they're saved, so they cost no Apollo lookup or AI check (user,
+        // 2026-12-13: "Why we are fetching direct contracts. its waste of
+        // credits"; until then they were kept, labelled, with a low score).
         let hiringType = null;
         if (lob === 'Staffing' && (isJobBoard(domain) || requirement?.kind === 'job') && !netsuiteHire) {
-          const posting = {
-            title: requirement?.headline || result.title || '',
-            facts: requirement?.facts,
-            text: [result.content, requirement?.summary, ...((requirement?.sections || []).flatMap((s) => [s.title, ...(s.bullets || [])])), requirement?.fullText].filter(Boolean).join('\n'),
-          };
+          const posting = staffingJobPosting(result, requirement);
           if (!staffingPosting(posting)) {
             console.log(`   ⏭️  Skipped: ${companyName} (not a contract IT role: IT Staffing is contract roles only)`);
             return;
           }
           hiringType = { ...classifyHiring({ title: posting.title, text: posting.text, contract: true, source: requirement?.from || '' }), checkedAt: new Date().toISOString() };
           console.log(`   🏷️  Hiring type: ${hiringType.label} (${hiringType.confidence})`);
+          if (hiringType.type === 'direct_contract') {
+            console.log(`   ⏭️  Skipped: ${companyName} (direct contract hire: they employ the contractor themselves, no staffing vendor)`);
+            return;
+          }
         }
         // Ideal customer profile for the lead's service (lib/icp.js), established business.
         const icp = checkIcp({
