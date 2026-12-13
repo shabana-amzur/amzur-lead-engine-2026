@@ -123,4 +123,22 @@ function teamOutsideHelp(counted) {
   return null;
 }
 
-module.exports = { statedVacancies, urgentWording, daysOpen, rolePositions, boardHiringSignals, teamQualifies, teamOutsideHelp, LONG_OPEN_DAYS };
+/**
+ * An IT Staffing company that's also an Extended Team prospect (user, 2026-12-13):
+ * 3+ distinct IT roles (or one role for 3+ people) on its board, outside help
+ * (contract roles that aren't Direct Contract, or staffing-vendor wording) and not
+ * a software / SaaS company. Null otherwise.
+ * @param {{ itRoles?: number, sameRole?: { positions: number } | null, contractRoles?: number, vendorRoles?: number, outsideHelp?: string | null } | null} counted
+ * @param {string | null} [softwareReason] lib/techCompany.js softwareCompanyReason()
+ */
+function extendedProspect(counted, softwareReason) {
+  if (!counted || softwareReason || !teamQualifies(counted, 3)) return null;
+  const help = teamOutsideHelp(counted);
+  if (!help) return null;
+  const itRoles = counted.itRoles || 0;
+  const sameRole = (counted.sameRole && counted.sameRole.positions) || 0;
+  const team = itRoles >= 3 ? `${itRoles} IT roles open` : `one role for ${sameRole} people`;
+  return { reason: `${team} · ${help}`, itRoles, outsideHelp: help };
+}
+
+module.exports = { statedVacancies, urgentWording, daysOpen, rolePositions, boardHiringSignals, teamQualifies, teamOutsideHelp, extendedProspect, LONG_OPEN_DAYS };

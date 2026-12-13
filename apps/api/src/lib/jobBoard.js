@@ -255,7 +255,11 @@ async function openItRoles(url) {
   let outsideHelp = null;
   for (const role of distinct) {
     const postings = postingsOf.get(role.key) || [];
-    if (postings.some((job) => contractPosting({ title: job.title, text: job.text }))) contractRoles++;
+    // A contract role the company employs itself (benefits, "employee of": Direct
+    // Contract) isn't outside help: Sony's benefit-paying contracts were marked
+    // Not relevant by the team ("they will not hire through a vendor like Amzur").
+    const contracts = postings.filter((job) => contractPosting({ title: job.title, text: job.text }));
+    if (contracts.some((job) => classifyHiring({ title: job.title, text: job.text, contract: true }).type !== 'direct_contract')) contractRoles++;
     const vendor = postings.map((job) => classifyHiring({ title: job.title, text: job.text, contract: true })).find((h) => h.vendorSignals.length);
     if (vendor) {
       vendorRoles++;
@@ -281,7 +285,7 @@ async function openItRoles(url) {
     contractRoles,
     vendorRoles,
     outsideHelp,
-    signalsRule: 'positions-v2',
+    signalsRule: 'positions-v3',
     salesforceRoles: distinctRoles(salesforceJobs).length,
     sapRoles: distinctRoles(sap).length,
     salesforceRule: 'title',

@@ -17,7 +17,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { classifyHiring } from '../lib/hiringType';
-import { teamQualifies, teamOutsideHelp } from '../lib/hiringSignals';
+import { teamQualifies, teamOutsideHelp, extendedProspect } from '../lib/hiringSignals';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
@@ -2539,6 +2539,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             return;
           }
         }
+        // An IT Staffing company with a team's worth of IT roles and outside help is
+        // also an Extended Team prospect (user, 2026-12-13): flagged, still IT Staffing.
+        const extendedTeam = lob === 'Staffing' && hiringType && itOpen ? extendedProspect(itOpen, softwareCompanyReason({ signals: { company: companyInfo } })) : null;
+        if (extendedTeam) console.log(`   ➕ Also an Extended Team prospect: ${extendedTeam.reason}`);
         // Ideal customer profile for the lead's service (lib/icp.js), established business.
         const icp = checkIcp({
           companyName,
@@ -2641,6 +2645,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
               whyThisLead: [
                 intentSignal,
                 ...(vendorCheck ? [needsReview ? `Review required: ${vendorCheck.reason}` : vendorCheck.reason] : []),
+                ...(extendedTeam ? [`Also an Extended Team prospect: ${extendedTeam.reason}`] : []),
                 `Found via ${lob} search`,
                 `Source: ${domain}`,
               ],
@@ -2661,6 +2666,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
               ...(itOpen ? { openItRoles: { ...itOpen, checkedAt: new Date().toISOString() } } : {}),
               ...(netsuiteHiring ? { netsuiteHiring } : {}),
               ...(hiringType ? { hiringType } : {}),
+              ...(extendedTeam ? { extendedProspect: { ...extendedTeam, checkedAt: new Date().toISOString() } } : {}),
               postedAt: published ? published.date : null,
               postedAtSource: published ? published.method : null,
               postedAtChecked: true,

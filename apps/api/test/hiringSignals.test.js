@@ -117,3 +117,19 @@ test('Extended Team needs outside help: contract roles or vendor wording, not lo
   assert.match(teamOutsideHelp({ itRoles: 4, contractRoles: 0, vendorRoles: 1, outsideHelp: 'C2C accepted' }), /C2C accepted/);
   assert.equal(teamOutsideHelp(null), null);
 });
+
+const { extendedProspect } = require('../src/lib/hiringSignals');
+
+test('an IT Staffing company with a team of IT roles and outside help is also an Extended Team prospect (2026-12-13)', () => {
+  assert.deepEqual(extendedProspect({ itRoles: 5, contractRoles: 2, vendorRoles: 0 }, null), {
+    reason: '5 IT roles open · 2 contract IT roles',
+    itRoles: 5,
+    outsideHelp: '2 contract IT roles',
+  });
+  assert.equal(extendedProspect({ itRoles: 1, sameRole: { title: 'QA Engineer', positions: 4 }, contractRoles: 1 }, null).reason, 'one role for 4 people · 1 contract IT role');
+  // Too few roles, direct hires only, or a software company: not a prospect.
+  assert.equal(extendedProspect({ itRoles: 2, contractRoles: 2 }, null), null);
+  assert.equal(extendedProspect({ itRoles: 8, contractRoles: 0, vendorRoles: 0 }, null), null);
+  assert.equal(extendedProspect({ itRoles: 8, contractRoles: 3 }, 'software / SaaS company ("payment platform")'), null);
+  assert.equal(extendedProspect(null, null), null);
+});

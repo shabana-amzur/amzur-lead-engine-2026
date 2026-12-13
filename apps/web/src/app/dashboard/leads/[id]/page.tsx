@@ -656,6 +656,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 {!fundedView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
                 {/* IT Staffing: how the company is filling the role (API lib/hiringType.js, 2026-12-11). */}
                 <HiringTypePanel lead={lead} />
+                {/* IT Staffing company that's also an Extended Team prospect (API lib/hiringSignals.js extendedProspect, 2026-12-13). */}
+                {lead.lob === 'Staffing' && signals.extendedProspect?.reason && (
+                  <p className="mt-3 text-xs text-indigo-800 bg-indigo-50 border border-indigo-200 rounded px-2 py-1 inline-block">
+                    Also an Extended Team prospect: {signals.extendedProspect.reason}
+                  </p>
+                )}
 
                 {teamView || fundedView ? null : needSummary ? (
                   <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>

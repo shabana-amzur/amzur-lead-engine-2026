@@ -16,7 +16,8 @@
 // 'agency': also reads the posting's refusal of outside staffing firms (agencyNotice).
 // signalsRule 'positions-v1' (2026-12-13): estimated positions per role, the same
 // role for several people, urgent wording and roles open 90+ days (lib/hiringSignals.js);
-// 'positions-v2' adds contract and staffing-vendor role counts (outside help, 2026-12-13).
+// 'positions-v2' adds contract and staffing-vendor role counts (outside help, 2026-12-13); 'positions-v3' leaves out Direct Contract roles
+// and flags IT Staffing leads that are also Extended Team prospects (signals.extendedProspect).
 // Extended Team job leads in the USA with fewer than 3 distinct IT roles become
 // IT Staffing leads (lib/teamThreshold.js, 2026-12-08); they are recounted on
 // every run until they do.
@@ -29,6 +30,8 @@ const { itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } = requir
 const { LOB_SERVICES } = require('../src/config/lobServices');
 const { hiringIntent } = require('../src/lib/jobIntent');
 const { staffingInstead } = require('../src/lib/teamThreshold');
+const { extendedProspect } = require('../src/lib/hiringSignals');
+const { softwareCompanyReason } = require('../src/lib/techCompany');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -84,7 +87,7 @@ async function main() {
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
     if (!boardLink(s)) return false;
     if (s.openItRoles && staffingInstead(lead, s.openItRoles.itRoles, s.openItRoles.roles, s.openItRoles.sameRole)) return true;
-    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'funded-review' || s.openItRoles.countRule !== 'distinct-title' || s.openItRoles.signalsRule !== 'positions-v2';
+    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'funded-review' || s.openItRoles.countRule !== 'distinct-title' || s.openItRoles.signalsRule !== 'positions-v3';
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {
@@ -121,15 +124,23 @@ async function main() {
           : teamIntent
             ? hiringIntent({ title, company: lead.companyName, lob: 'Extended', itRoles: counted.itRoles, roles: counted.roles, sameRole: counted.sameRole })
             : counted.itRoles >= 3 ? `${base} · ${counted.itRoles} open IT roles` : base;
+        // IT Staffing companies with a team of IT roles and outside help are also
+        // Extended Team prospects (2026-12-13); recomputed on every recount.
+        const prospect = lead.lob === 'Staffing' || toStaffing ? extendedProspect(counted, softwareCompanyReason(lead)) : null;
+        const { extendedProspect: _oldProspect, ...rest } = s;
         const before = s.openItRoles ? s.openItRoles.itRoles : '-';
-        console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce and ${counted.sapRoles} SAP left out (${counted.boardUrl}) | ${intentSignal}${toStaffing ? ' | Extended Team -> IT Staffing (fewer than 3 IT roles)' : ''}${dryRun ? ' (DRY RUN)' : ''}`);
+        console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce and ${counted.sapRoles} SAP left out (${counted.boardUrl}) | ${intentSignal}${toStaffing ? ' | Extended Team -> IT Staffing (fewer than 3 IT roles)' : ''}${prospect ? ` | also an Extended Team prospect: ${prospect.reason}` : ''}${dryRun ? ' (DRY RUN)' : ''}`);
         if (dryRun) return;
         await prisma.lead.update({
           where: { id: lead.id },
           data: {
             intentSignal,
             ...(toStaffing ? { lob: 'Staffing', recommendedService: LOB_SERVICES.Staffing } : {}),
-            signals: { ...s, openItRoles: { ...counted, checkedAt: new Date().toISOString() } },
+            signals: {
+              ...rest,
+              openItRoles: { ...counted, checkedAt: new Date().toISOString() },
+              ...(prospect ? { extendedProspect: { ...prospect, checkedAt: new Date().toISOString() } } : {}),
+            },
           },
         });
         updated++;
