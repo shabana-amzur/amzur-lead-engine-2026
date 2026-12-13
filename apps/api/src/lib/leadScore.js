@@ -5,6 +5,9 @@
 //   Buying intent        up to 30  website enquiry / open RFP / LinkedIn ask 30, new tech /
 //                                  finance leader or acquisition 15,
 //                                  job post 20 with a sign of outside help (contract, rollout, partners) else 10,
+//                                  Extended Team job post (teamIntent): one role for 3+ people 24,
+//                                  10+ distinct IT roles 22, 5-9 20, 3-4 18; + urgent wording 3,
+//                                  roles open 90+ days 3, 3+ locations 2, headcount growth 3 (max 30),
 //                                  other announcement 10, review required 5
 //   ICP                  up to 25  match 25, unverified 10
 //   Fit with Amzur       up to 15  5 per Amzur service area named in the need
@@ -64,6 +67,34 @@ function jobOutsideHelp(lead, signals) {
   return found ? found[1] : null;
 }
 
+// Extended Team job leads (user's Extended Team pointers, 2026-12-13): the
+// hiring pattern decides the strength. One role for several people is strong,
+// many different roles moderate to strong; urgent wording, roles left open a
+// long time, hiring in several places and a growing headcount add to it.
+const TEAM_LOBS = new Set(['Extended', 'Offshore']);
+function teamIntent(signals) {
+  const o = signals.openItRoles || {};
+  const roles = o.itRoles || 0;
+  const same = o.sameRole && o.sameRole.positions >= 3 ? o.sameRole : null;
+  const positions = o.estimatedPositions > roles ? ` (${o.estimatedPositions} positions)` : '';
+  let points;
+  let why;
+  if (same) [points, why] = [24, `Hiring ${same.positions} × ${same.title} (same role)${roles >= 3 ? `, ${roles} IT roles in all` : ''}`];
+  else if (roles >= 10) [points, why] = [22, `${roles} distinct IT roles open${positions}`];
+  else if (roles >= 5) [points, why] = [20, `${roles} distinct IT roles open${positions}`];
+  else if (roles >= 3) [points, why] = [18, `${roles} distinct IT roles open${positions}`];
+  else return null;
+  const extras = [];
+  if (o.urgentRoles > 0) extras.push([3, `urgent hiring wording ("${o.urgentWording}")`]);
+  if (o.longOpenRoles > 0) extras.push([3, `${o.longOpenRoles} role${o.longOpenRoles === 1 ? '' : 's'} open ${o.longOpenDays || 90}+ days`]);
+  if (o.itLocations >= 3) extras.push([2, `hiring in ${o.itLocations} locations`]);
+  const growth = (signals.apollo && signals.apollo.company && signals.apollo.company.growth) || {};
+  if (growth.twelveMonths >= 10) extras.push([3, `headcount up ${growth.twelveMonths}% in 12 months`]);
+  else if (growth.sixMonths >= 5) extras.push([3, `headcount up ${growth.sixMonths}% in 6 months`]);
+  for (const [extra] of extras) points += extra;
+  return [Math.min(30, points), [why, ...extras.map(([, text]) => text)].join(' · ')];
+}
+
 function intentPoints(lead, signals) {
   // A website enquiry is someone contacting Amzur directly: whether a vendor
   // was already chosen (a check for news and announcements) doesn't apply.
@@ -109,6 +140,8 @@ function intentPoints(lead, signals) {
       if (type === 'unclear') return [12, 'Contract IT role; vendor intent unverified'];
       return [20, 'Hiring IT roles that IT Staffing can fill'];
     }
+    const team = TEAM_LOBS.has(lead.lob) && signals.leadType !== 'funded_hiring' ? teamIntent(signals) : null;
+    if (team) return team;
     const hint = jobOutsideHelp(lead, signals);
     return hint ? [20, `Hiring with a sign of outside help (${hint})`] : [10, 'Hiring an employee (no sign they want outside help)'];
   }

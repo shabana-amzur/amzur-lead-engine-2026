@@ -14,6 +14,8 @@
 // 'manufacturing': controls software, robotics, security leadership, CRM marketing;
 // 'healthcare': firmware QA (Eko's medical-device testing);
 // 'agency': also reads the posting's refusal of outside staffing firms (agencyNotice).
+// signalsRule 'positions-v1' (2026-12-13): estimated positions per role, the same
+// role for several people, urgent wording and roles open 90+ days (lib/hiringSignals.js).
 // Extended Team job leads in the USA with fewer than 3 distinct IT roles become
 // IT Staffing leads (lib/teamThreshold.js, 2026-12-08); they are recounted on
 // every run until they do.
@@ -80,8 +82,8 @@ async function main() {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
     if (!boardLink(s)) return false;
-    if (s.openItRoles && staffingInstead(lead, s.openItRoles.itRoles, s.openItRoles.roles)) return true;
-    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'funded-review' || s.openItRoles.countRule !== 'distinct-title';
+    if (s.openItRoles && staffingInstead(lead, s.openItRoles.itRoles, s.openItRoles.roles, s.openItRoles.sameRole)) return true;
+    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'funded-review' || s.openItRoles.countRule !== 'distinct-title' || s.openItRoles.signalsRule !== 'positions-v1';
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {
@@ -110,13 +112,13 @@ async function main() {
         // Extended Team job leads: "Hiring 23 IT roles (7 FDE)" (lib/jobIntent.js); others keep the job title.
         const title = s.sourceTitle || (s.requirement && s.requirement.headline);
         // Too few roles for a team: an IT Staffing lead for the posting's own role.
-        const toStaffing = !!title && staffingInstead(lead, counted.itRoles, counted.roles);
+        const toStaffing = !!title && staffingInstead(lead, counted.itRoles, counted.roles, counted.sameRole);
         const teamIntent = lead.lob === 'Extended' && /^Hiring /.test(lead.intentSignal || '') && title;
         const base = (lead.intentSignal || '').replace(ROLES_PART, '');
         const intentSignal = toStaffing
           ? hiringIntent({ title, company: lead.companyName, lob: 'Staffing', itRoles: counted.itRoles, roles: counted.roles })
           : teamIntent
-            ? hiringIntent({ title, company: lead.companyName, lob: 'Extended', itRoles: counted.itRoles, roles: counted.roles })
+            ? hiringIntent({ title, company: lead.companyName, lob: 'Extended', itRoles: counted.itRoles, roles: counted.roles, sameRole: counted.sameRole })
             : counted.itRoles >= 3 ? `${base} · ${counted.itRoles} open IT roles` : base;
         const before = s.openItRoles ? s.openItRoles.itRoles : '-';
         console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce and ${counted.sapRoles} SAP left out (${counted.boardUrl}) | ${intentSignal}${toStaffing ? ' | Extended Team -> IT Staffing (fewer than 3 IT roles)' : ''}${dryRun ? ' (DRY RUN)' : ''}`);

@@ -32,6 +32,8 @@ const BENEFITS = [
   ['Paid time off', /\b(paid time off|pto|paid (sick )?leave|paid holidays|vacation (days|time))\b/i],
   ['Life / disability insurance', /\b(life|disability) insurance\b/i],
   ['Parental leave', /\b(parental|maternity|paternity) leave\b/i],
+  // Added 2026-12-13 (user's job-posting pointers: "Employee stock options").
+  ['Stock options / equity', /\b(stock options?|employee stock (purchase|ownership)( plan)?|espp|rsus?|equity (grants?|packages?|compensation|awards?)|(meaningful|competitive|generous) equity)\b/i],
   ['Benefits eligibility', /\b(eligible|eligibility) for (our |the |company |full |a )?(comprehensive )?(benefits?|benefit offerings|medical)\b|\bbenefit offerings\b|\bbenefits (package|program)\b/i],
 ];
 // "Contractors are not eligible for benefits": no benefits (doesn't mean vendor).
@@ -41,6 +43,8 @@ const DIRECT = [
   ['Employed by the company', /\b(temporary|fixed[- ]term|contract|seasonal) employees? of\b|\b(you will be|will be|are) (employed|hired) (directly )?by (the company|us|our company)\b|\bemployed directly\b|\bhired directly\b/i],
   ['On the company payroll', /\b(on our payroll|our (own )?payroll|company payroll)\b/i],
   ['W-2 with the company', /\bw-?2 (employee|position|basis|only|contract(or)?)\b|\bas a w-?2\b/i],
+  // "Direct hire only", "must be a direct employee", "full-time permanent employee" (2026-12-13).
+  ['Direct hire only', /\bdirect[- ]hire (only|position|role|opportunity)\b|\bmust be (a )?direct (employee|hire)\b|\b(full[- ]time,? )?permanent employee\b/i],
   ['Fixed-term employment', /\bfixed[- ]term (employment|employee|contract of employment)\b/i],
 ];
 

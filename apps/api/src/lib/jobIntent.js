@@ -54,15 +54,19 @@ function fdeRoleCount(roles) {
 const CONTRACT = /\b(contract(-to-hire)?|contractor|c2h|fixed[- ]term|temporary|freelance)\b/i;
 
 /**
- * @param {{ title: string, company?: string, lob: string, itRoles?: number | null, roles?: Array<string | { title: string }> }} job
+ * @param {{ title: string, company?: string, lob: string, itRoles?: number | null, roles?: Array<string | { title: string }>, sameRole?: { title: string, positions: number } | null }} job
  * @returns {string}
  */
-function hiringIntent({ title, company = '', lob, itRoles = null, roles = [] }) {
+function hiringIntent({ title, company = '', lob, itRoles = null, roles = [], sameRole = null }) {
   const job = cleanJobTitle(title, company) || 'IT roles';
   const contract = lob === 'Staffing' && CONTRACT.test(job) ? '' : lob === 'Staffing' && CONTRACT.test(String(title || '')) ? ' (contract)' : '';
   // Extended Team leads are about the team, not one job (user, 2026-12-07:
   // "instead of talking about one role specifically, mention the number of IT
   // roles they are looking for ... only for extended team leads").
+  // One role for several people (lib/hiringSignals.js, 2026-12-13): "Hiring 3 × Python Developer".
+  if (lob === 'Extended' && sameRole && sameRole.positions >= 3 && !(typeof itRoles === 'number' && itRoles >= 3)) {
+    return `Hiring ${sameRole.positions} × ${cleanJobTitle(sameRole.title, company) || sameRole.title}`;
+  }
   if (lob === 'Extended' && typeof itRoles === 'number' && itRoles >= 2) {
     const fde = fdeRoleCount(roles);
     return `Hiring ${itRoles} IT roles${fde >= 2 ? ` (${fde} FDE)` : ''}`;

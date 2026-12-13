@@ -9,6 +9,7 @@ const { salesforceRole, sapRole } = require('./linkedinFilters');
 const { noAgencyNotice } = require('./agencyNotice');
 const { clearanceRequirement } = require('./clearance');
 const { roleKey, distinctRoles } = require('./distinctRoles');
+const { boardHiringSignals } = require('./hiringSignals');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -51,7 +52,9 @@ const plain = (html) =>
  * @param {'greenhouse' | 'lever' | 'ashby'} kind
  * @param {string} slug
  * @param {{ withText?: boolean, timeout?: number }} [options] withText: include job descriptions (for skills).
- * @returns {Promise<{ title: string, location: string, text: string, url: string | null }[] | null>}
+ * @returns {Promise<{ title: string, location: string, text: string, url: string | null, postedAt: string | null, requisition: string | null }[] | null>}
+ *   postedAt: when the posting went up (for long-open roles); requisition: Greenhouse's
+ *   requisition id (two postings with one id are one vacancy), else null.
  */
 function boardJobs(kind, slug, { withText = false, timeout = TIMEOUT_MS } = {}) {
   const key = `${kind}:${String(slug).toLowerCase()}:${withText ? 'text' : 'titles'}`;
@@ -62,7 +65,14 @@ function boardJobs(kind, slug, { withText = false, timeout = TIMEOUT_MS } = {}) 
           const { data } = await axios.get(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs${withText ? '?content=true' : ''}`, { timeout });
           if (!data || !Array.isArray(data.jobs)) return null;
           // The standard Greenhouse link, not the company's own careers-page URL.
-          return data.jobs.map((job) => ({ title: job.title || '', location: job.location?.name || '', text: withText ? plain(plain(job.content)) : '', url: job.id ? `https://job-boards.greenhouse.io/${slug}/jobs/${job.id}` : null }));
+          return data.jobs.map((job) => ({
+            title: job.title || '',
+            location: job.location?.name || '',
+            text: withText ? plain(plain(job.content)) : '',
+            url: job.id ? `https://job-boards.greenhouse.io/${slug}/jobs/${job.id}` : null,
+            postedAt: job.first_published || job.updated_at || null,
+            requisition: job.requisition_id || job.internal_job_id ? String(job.requisition_id || job.internal_job_id) : null,
+          }));
         }
         if (kind === 'lever') {
           const { data } = await axios.get(`https://api.lever.co/v0/postings/${slug}?mode=json`, { timeout });
@@ -72,12 +82,21 @@ function boardJobs(kind, slug, { withText = false, timeout = TIMEOUT_MS } = {}) 
             location: job.categories?.location || '',
             text: withText ? [job.descriptionPlain, ...(job.lists || []).map((list) => plain(list.content)), job.additionalPlain].filter(Boolean).join(' ') : '',
             url: job.hostedUrl || null,
+            postedAt: typeof job.createdAt === 'number' ? new Date(job.createdAt).toISOString() : null,
+            requisition: null,
           }));
         }
         if (kind === 'ashby') {
           const { data } = await axios.get(`https://api.ashbyhq.com/posting-api/job-board/${slug}`, { timeout });
           if (!data || !Array.isArray(data.jobs)) return null;
-          return data.jobs.map((job) => ({ title: job.title || '', location: job.location || '', text: withText ? job.descriptionPlain || plain(job.descriptionHtml) : '', url: job.jobUrl || null }));
+          return data.jobs.map((job) => ({
+            title: job.title || '',
+            location: job.location || '',
+            text: withText ? job.descriptionPlain || plain(job.descriptionHtml) : '',
+            url: job.jobUrl || null,
+            postedAt: job.publishedAt || null,
+            requisition: null,
+          }));
         }
         return null;
       } catch {
@@ -186,7 +205,7 @@ function itBoardJobs(jobs, { includeSalesforceSap = false } = {}) {
  * Open IT roles on the company's board, with the titles and the careers page
  * so the count can be checked.
  * @param {string} url A Greenhouse / Lever / Ashby job link.
- * @returns {Promise<{ itRoles: number, itPostings: number, itLocations: number, countRule: string, salesforceRoles: number, sapRoles: number, totalRoles: number, roles: { title: string, location: string | null, postings: number, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
+ * @returns {Promise<{ itRoles: number, itPostings: number, itLocations: number, estimatedPositions: number, sameRole: { title: string, positions: number } | null, urgentRoles: number, longOpenRoles: number, countRule: string, salesforceRoles: number, sapRoles: number, totalRoles: number, roles: { title: string, location: string | null, postings: number, url: string | null, stack: string[] }[], boardUrl: string, board: string } | null>}
  *   null when it isn't a job board link or the board can't be read.
  */
 async function openItRoles(url) {
@@ -219,6 +238,14 @@ async function openItRoles(url) {
   // locations are kept alongside.
   const distinct = distinctRoles(it);
   const firstJob = new Map(it.map((job) => [roleKey(job.title, job.location), job]).reverse());
+  // Positions per role, urgent wording and long-open roles (lib/hiringSignals.js, 2026-12-13).
+  const postingsOf = new Map();
+  for (const job of it) {
+    const key = roleKey(job.title, job.location);
+    if (!postingsOf.has(key)) postingsOf.set(key, []);
+    postingsOf.get(key).push(job);
+  }
+  const hiring = boardHiringSignals(distinct.map((role) => ({ title: role.title, postings: postingsOf.get(role.key) || [] })));
   const distinctNetsuite = distinctRoles(netsuite);
   const salesforceJobs = itAll.filter((job) => !it.includes(job) && !sap.includes(job));
   const itLocations = new Set(it.map((job) => String(job.location || '').trim().toLowerCase()).filter(Boolean));
@@ -227,6 +254,15 @@ async function openItRoles(url) {
     itPostings: it.length,
     itLocations: itLocations.size,
     countRule: 'distinct-title',
+    // Distinct titles and estimated positions are counted separately (2026-12-13):
+    // "3 distinct IT roles · 12 positions". sameRole: the role with the most positions (2+).
+    estimatedPositions: hiring.estimatedPositions,
+    sameRole: hiring.sameRole,
+    urgentRoles: hiring.urgentRoles,
+    urgentWording: hiring.urgentWording,
+    longOpenRoles: hiring.longOpenRoles,
+    longOpenDays: hiring.longOpenDays,
+    signalsRule: 'positions-v1',
     salesforceRoles: distinctRoles(salesforceJobs).length,
     sapRoles: distinctRoles(sap).length,
     salesforceRule: 'title',
@@ -242,14 +278,18 @@ async function openItRoles(url) {
     netsuitePostings: netsuite.length,
     netsuiteTitles: distinctNetsuite.slice(0, MAX_ROLES_KEPT).map((role) => role.title),
     totalRoles: jobs.length,
-    roles: distinct.slice(0, MAX_ROLES_KEPT).map((role) => {
+    roles: distinct.slice(0, MAX_ROLES_KEPT).map((role, index) => {
       const job = firstJob.get(role.key);
+      const signals = hiring.roles[index];
       return {
         title: role.title,
         location: role.locations.join('; ') || null,
         postings: role.postings,
         url: role.urls[0] || null,
         stack: stackOf(job),
+        positions: signals.positions,
+        daysOpen: signals.daysOpen,
+        ...(signals.urgent ? { urgent: signals.urgent } : {}),
       };
     }),
     boardUrl: boardUrl(board.kind, board.slug),

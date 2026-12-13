@@ -143,9 +143,10 @@ function isServicesFirm(industry) {
 // ("Contractor", "Temporary", "Fixed-term"), or its text names a contract
 // term ("contract-to-hire", "6-month contract", "W2 contract"). "Contract
 // role" alone isn't enough: "a full-time role, not a contract role".
-const CONTRACT_TYPE = /\b(contract|contractor|contract[- ]to[- ]hire|temporary|temp|fixed[- ]term|freelance)\b/i;
+// Project-based and consulting engagements count as contract work (2026-12-13).
+const CONTRACT_TYPE = /\b(contract|contractor|contract[- ]to[- ]hire|temporary|temp|fixed[- ]term|freelance|project[- ]based|consulting)\b/i;
 const CONTRACT_TERMS =
-  /\b(contract[- ]to[- ]hire|c2h|\d+\s*(-|to)?\s*(\d+\s*)?[- ]?months?\s+(contract|assignment|engagement)|contract (assignment|engagement)|(w-?2|1099|corp[- ]to[- ]corp|c2c) contract|temporary (assignment|role|position))\b/i;
+  /\b(contract[- ]to[- ]hire|c2h|\d+\s*(-|to)?\s*(\d+\s*)?[- ]?months?\s+(contract|assignment|engagement)|contract (assignment|engagement)|(w-?2|1099|corp[- ]to[- ]corp|c2c) contract|temporary (assignment|role|position)|freelance (role|position|contract|engagement|basis)|project[- ]based (role|position|contract|engagement|work|basis)|part[- ]time (contract|consulting|engagement)|consulting (engagement|contract|basis))\b/i;
 
 /**
  * True when a job posting is a contract role.

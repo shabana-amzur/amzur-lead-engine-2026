@@ -21,7 +21,15 @@ type Counted = {
   sapRoles?: number;
   // url and stack: each posting's link and the technologies it asks for (saved since 2026-12-07).
   // location: every place the role is posted in, joined with '; '; postings: how many postings it has.
-  roles?: { title: string; location?: string | null; postings?: number; url?: string | null; stack?: string[] }[];
+  // positions: estimated people the role is for; daysOpen: since the oldest posting; urgent: the wording found (2026-12-13).
+  roles?: { title: string; location?: string | null; postings?: number; url?: string | null; stack?: string[]; positions?: number; daysOpen?: number | null; urgent?: string }[];
+  // Distinct titles and estimated positions, counted separately (2026-12-13).
+  estimatedPositions?: number;
+  sameRole?: { title: string; positions: number } | null;
+  urgentRoles?: number;
+  urgentWording?: string | null;
+  longOpenRoles?: number;
+  longOpenDays?: number;
   boardUrl?: string;
   board?: string;
   checkedAt?: string;
@@ -84,6 +92,16 @@ export default function OpenItRoles({
   const checked = counted.checkedAt
     ? new Date(counted.checkedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
     : null;
+  // Same role for 3+ people qualifies a team as well (2026-12-13).
+  const sameRole = counted.sameRole && counted.sameRole.positions >= 3 ? counted.sameRole : null;
+  const qualifies = typeof threshold === 'number' && (counted.itRoles >= threshold || (!!sameRole && sameRole.positions >= threshold));
+  const hiringNotes = [
+    counted.sameRole && counted.sameRole.positions >= 2 ? `Same role, several hires: ${counted.sameRole.positions} × ${counted.sameRole.title}.` : '',
+    counted.urgentRoles ? `Urgent hiring: “${counted.urgentWording}”${counted.urgentRoles > 1 ? ` (${counted.urgentRoles} roles)` : ''}.` : '',
+    counted.longOpenRoles
+      ? `Hard to fill: ${counted.longOpenRoles} role${counted.longOpenRoles === 1 ? '' : 's'} open ${counted.longOpenDays || 90}+ days.`
+      : '',
+  ].filter(Boolean);
   if (others === 0) return null;
 
   return (
@@ -104,11 +122,17 @@ export default function OpenItRoles({
         {counted.countRule === 'distinct-title' && typeof counted.itPostings === 'number' &&
           ` (${counted.itPostings} posting${counted.itPostings === 1 ? '' : 's'}${counted.itLocations ? ` in ${counted.itLocations} location${counted.itLocations === 1 ? '' : 's'}` : ''})`}
         {typeof counted.totalRoles === 'number' && ` of ${counted.totalRoles} jobs`} on their public job board{checked ? `, counted on ${checked}` : ''}.
+        {typeof counted.estimatedPositions === 'number' && counted.estimatedPositions > counted.itRoles && (
+          <> About {counted.estimatedPositions} positions in all.</>
+        )}
         {pitching && ' Next to each role: the Amzur service to pitch for it.'}{' '}
         <details className="inline">
           <summary className="inline cursor-pointer text-blue-700 hover:text-blue-900">What counts as an IT role?</summary>
           <span className="mt-1 block text-gray-500">
-            {counted.countRule === 'distinct-title' && 'The same job posted in several cities counts as one role. '}Sales, marketing,
+            {counted.countRule === 'distinct-title' && 'The same job posted in several cities counts as one role. '}
+            {typeof counted.estimatedPositions === 'number' &&
+              'Positions: the vacancies a posting states (“hiring 3 developers”), or the same role posted more than once in one place; otherwise 1. '}
+            Sales, marketing,
             product-manager, HR, finance and hardware roles, internships, Salesforce roles{counted.salesforceRoles ? ` (${counted.salesforceRoles})` : ''} and SAP
             roles{counted.sapRoles ? ` (${counted.sapRoles})` : ''} are not counted: Salesforce and SAP aren&apos;t Amzur services. Under each role: the tech
             stack its posting asks for.
@@ -116,13 +140,22 @@ export default function OpenItRoles({
         </details>
       </div>
       {typeof threshold === 'number' && counted.countRule === 'distinct-title' && (
-        <p className={`mt-1.5 text-xs font-medium ${counted.itRoles >= threshold ? 'text-green-700' : 'text-amber-700'}`}>
+        <p className={`mt-1.5 text-xs font-medium ${qualifies ? 'text-green-700' : 'text-amber-700'}`}>
           {counted.itRoles >= threshold
             ? `Qualifies: ${counted.itRoles} distinct IT roles (needs ${threshold}+).`
-            : `Below the ${threshold}+ distinct IT roles this lead needs: ${counted.itRoles}${
+            : sameRole
+              ? `Qualifies: one role for ${sameRole.positions} people (${sameRole.title}).`
+              : `Below the ${threshold}+ distinct IT roles this lead needs: ${counted.itRoles}${
                 typeof counted.itPostings === 'number' && counted.itPostings > counted.itRoles ? ` (${counted.itPostings} postings, some the same role in different places)` : ''
               }. Kept for review.`}
         </p>
+      )}
+      {hiringNotes.length > 0 && (
+        <ul className="mt-1.5 space-y-0.5 text-xs font-medium text-gray-800">
+          {hiringNotes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       )}
       {fde.length >= 2 && (
         <p className="mt-1.5 text-xs font-medium text-gray-800">
@@ -145,7 +178,15 @@ export default function OpenItRoles({
                     role.title
                   )}
                   {role.location && <span className="text-gray-400"> · {places(role.location)}</span>}
-                  {(role.postings || 1) > 1 && <span className="text-xs text-gray-400"> ({role.postings} postings)</span>}
+                  {(role.positions || 1) > 1 ? (
+                    <span className="text-xs text-gray-500"> ({role.positions} positions)</span>
+                  ) : (
+                    (role.postings || 1) > 1 && <span className="text-xs text-gray-400"> ({role.postings} postings)</span>
+                  )}
+                  {typeof role.daysOpen === 'number' && role.daysOpen >= (counted.longOpenDays || 90) && (
+                    <span className="text-xs text-amber-700"> · open {role.daysOpen} days</span>
+                  )}
+                  {role.urgent && <span className="text-xs text-amber-700"> · urgent</span>}
                   {isLeadJob(role.title) && <span className="text-xs text-gray-400"> · the posting this lead was found through</span>}
                   {pitch?.service && <span className="text-xs font-medium text-blue-700"> → {pitch.service}</span>}
                   {pitch?.note && <span className="text-xs text-gray-400"> → {pitch.note}</span>}

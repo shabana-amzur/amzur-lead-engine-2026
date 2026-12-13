@@ -17,6 +17,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { classifyHiring } from '../lib/hiringType';
+import { teamQualifies } from '../lib/hiringSignals';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
@@ -2224,7 +2225,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // How many IT roles the company has open on its job board (free). 3+ is
       // the main Extended Teams trigger; searches can require a minimum.
       const itOpen = isJobBoard(domain) ? await openItRoles(result.url) : null;
-      if (search.requireOpenItRoles && (!itOpen || itOpen.itRoles < search.requireOpenItRoles)) {
+      // 3+ distinct IT roles, or one role for 3+ people ("3 Python developers,
+      // same role": strong, user's Extended Team pointers, 2026-12-13).
+      if (search.requireOpenItRoles && !teamQualifies(itOpen, search.requireOpenItRoles)) {
         console.log(`   ⏭️  Skipped: ${companyName} (${itOpen ? itOpen.itRoles : 'unknown'} open IT roles, need ${search.requireOpenItRoles}+)`);
         continue;
       }
@@ -2286,7 +2289,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       const netsuiteHire = isJobBoard(domain) && NETSUITE_TITLE.test(result.title || '');
       let lob = netsuiteHire
         ? 'ERP'
-        : search.teamFromOpenItRoles && itOpen && itOpen.itRoles >= search.teamFromOpenItRoles
+        : search.teamFromOpenItRoles && teamQualifies(itOpen, search.teamFromOpenItRoles)
           ? 'Extended'
           : search.lob === 'auto'
             ? result.lob || inferLob(sourceText)
@@ -2296,7 +2299,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // Job posts: the full job title and, for a team, the open IT roles
       // ("Hiring QA Automation Engineer · 9 open IT roles"), never the search's wording.
       if (netsuiteHire) intentSignal = netsuiteIntent(result.title || '', companyName, itOpen?.netsuiteRoles || 1);
-      else if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [] });
+      else if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [], sameRole: itOpen?.sameRole || null });
       // Every other job posting is only an IT Staffing / Extended Team lead (2026-12-03).
       if (isJobBoard(domain) && !HIRING_LOBS.has(lob) && !netsuiteHire) {
         console.log(`   ⏭️  Skipped: ${companyName} (job posting filed as ${lob}: hiring, not a requirement)`);
@@ -2525,7 +2528,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           const regional = search.regionLobs[region];
           if (regional && regional !== lob) {
             lob = regional;
-            if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [] });
+            if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [], sameRole: itOpen?.sameRole || null });
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
         }

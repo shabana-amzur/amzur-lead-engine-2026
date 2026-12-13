@@ -31,8 +31,9 @@ function ownRoleCounted(lead, roles) {
  * @param {object} lead the lead (lob, intentSignal, signals)
  * @param {number} itRoles distinct open IT roles
  * @param {{ title: string, location?: string }[]} roles the counted roles
+ * @param {{ positions: number } | null} [sameRole] one role for several people: 3+ is a team too (2026-12-13)
  */
-function staffingInstead(lead, itRoles, roles) {
+function staffingInstead(lead, itRoles, roles, sameRole = null) {
   const s = (lead && lead.signals) || {};
   return (
     lead.lob === 'Extended' &&
@@ -41,6 +42,7 @@ function staffingInstead(lead, itRoles, roles) {
     s.geography === 'USA' &&
     typeof itRoles === 'number' &&
     itRoles < MIN_TEAM_ROLES &&
+    !(sameRole && sameRole.positions >= MIN_TEAM_ROLES) &&
     ownRoleCounted(lead, roles) &&
     staffingPosting(leadPosting(lead))
   );
