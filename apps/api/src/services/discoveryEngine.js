@@ -6,7 +6,7 @@ import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile, findLinkedInIndustry } from '../lib/companyProfile';
 import { classifyLinkedInPost, outOfScopeNeed, cadCamJob, salesforceRole, sapRole } from '../lib/linkedinFilters';
-import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
+import { fetchLinkedInPost, readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
@@ -18,7 +18,7 @@ import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOu
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { classifyHiring } from '../lib/hiringType';
 import { teamQualifies } from '../lib/hiringSignals';
-import { growthFromHeadline } from '../lib/growthEvents';
+import { growthFromHeadline, growthFromPost, companyFromPost } from '../lib/growthEvents';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
@@ -1842,7 +1842,45 @@ const GROWTH_NEWS = [
   { query: '"adopts generative AI" OR "rolls out AI agents" OR "adopts AI" OR "embraces AI" OR "deploys AI agents"', edition: 'US' },
   { query: '"expands engineering team" OR "opens new" ("tech hub" OR "engineering hub") OR "expands into Europe" OR "enters UK market" OR "launches in the UK"', edition: 'GB' },
 ];
+// LinkedIn company updates (user, 2026-12-13: "Use paid search"): one daily
+// Serper search, about 30 credits a month. Tested the same day: this phrasing
+// found company posts (Capella Space, Weiler) and a person naming the company
+// ("at Lemma"); "we're hiring multiple engineers" found recruiters, "opened our
+// new tech hub" found offices in India, "our engineering team is growing" 0.
+const LINKEDIN_GROWTH = [
+  'site:linkedin.com/posts ("growing our engineering team" OR "expanding our engineering team" OR "scaling our engineering team" OR "growing our tech team" OR "expanding our tech team" OR "doubling our engineering team" OR "growing our development team" OR "growing our data team")',
+];
 const GROWTH_NEWS_DAYS = 14;
+
+/** Company updates on LinkedIn as growth items (title, url, date, company, growth). */
+async function linkedInGrowthItems() {
+  const items = [];
+  for (const query of LINKEDIN_GROWTH) {
+    const { results } = await searchWeb(query, { depth: 'basic', maxResults: 10, recentDays: 7, prefer: 'serper', only: 'serper' }).catch((error) => {
+      console.error(`LinkedIn growth search error: ${error.message}`);
+      return { results: [] };
+    });
+    for (const result of results || []) {
+      if (!/linkedin\.com\/posts\//i.test(result.url || '')) continue; // Google redirect links can't be read
+      const post = await fetchLinkedInPost(result.url).catch(() => null);
+      if (!post || !post.body) continue;
+      const fromCompany = /linkedin\.com\/company\//i.test(post.authorUrl || '');
+      const company = fromCompany ? post.author : companyFromPost(post.body);
+      const growth = growthFromPost(post.body);
+      if (!company || !growth) continue;
+      const firstLine = post.body.split(/\n+/)[0].trim().slice(0, 160);
+      items.push({
+        title: `${company} on LinkedIn: ${firstLine}`,
+        url: result.url,
+        content: post.body.slice(0, 600),
+        published_date: post.postedAt || result.published_date || null,
+        publisher: 'LinkedIn',
+        growth: { company, ...growth },
+      });
+    }
+  }
+  return items;
+}
 const MAX_GROWTH_COMPANIES = 60;
 const MIN_GROWTH_TEAM = 3;
 
@@ -1858,13 +1896,18 @@ export async function discoverGrowthLeads(seenCompanies) {
       )
     )
   ).flat();
+  const linkedIn = await linkedInGrowthItems().catch((error) => {
+    console.error('LinkedIn growth posts failed:', error.message);
+    return [];
+  });
+  news.push(...linkedIn);
   stats.headlines = news.length;
 
   // One headline per company, newest first.
   const byCompany = new Map();
   for (const item of news.sort((a, b) => String(b.published_date).localeCompare(String(a.published_date)))) {
     if (headlineShowsVendorChosen(item.title)) continue;
-    const growth = growthFromHeadline(item.title);
+    const growth = item.growth || growthFromHeadline(item.title);
     if (!growth) continue;
     const key = companyKey(growth.company);
     if (!key || byCompany.has(key) || seenCompanies.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;

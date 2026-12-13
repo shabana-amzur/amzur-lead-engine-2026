@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { growthFromHeadline } = require('../src/lib/growthEvents');
+const { growthFromHeadline, growthFromPost, companyFromPost } = require('../src/lib/growthEvents');
 const { fundingFromHeadline } = require('../src/lib/fundedCompanies');
 const { scoreLead } = require('../src/lib/leadScore');
 
@@ -40,4 +40,14 @@ test('a growth opportunity scores its news on top of the hiring pattern', () => 
   const intent = scoreLead(lead()).breakdown[0];
   assert.equal(intent.points, 23); // 5-9 roles 20 + news 3
   assert.match(intent.label, /Expanding its engineering/);
+});
+
+test('LinkedIn company updates: first-person growth posts', () => {
+  // Real posts found on 2026-12-13.
+  assert.equal(growthFromPost("We're growing our Engineering team at Weiler! We're looking for talented individuals to join us in the following roles").kind, 'team_expansion');
+  assert.equal(growthFromPost("Build technology that goes to space. We're growing our engineering team and looking for talented engineers").kind, 'team_expansion');
+  assert.equal(companyFromPost("We're expanding our engineering team at Lemma. Come build with us!"), 'Lemma');
+  assert.equal(growthFromPost("We're hiring 4 backend engineers to build our payments platform").kind, 'hiring_plan');
+  assert.equal(growthFromPost('Happy holidays from all of us!'), null);
+  assert.equal(growthFromPost('Today we are announcing layoffs across our engineering team.'), null);
 });

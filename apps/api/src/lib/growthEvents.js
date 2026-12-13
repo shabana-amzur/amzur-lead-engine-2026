@@ -76,4 +76,47 @@ function growthFromHeadline(title) {
   return null;
 }
 
-module.exports = { growthFromHeadline, GROWTH_EVENTS };
+// LinkedIn company updates (user, 2026-12-13: "Use paid search"): the company
+// writes in the first person ("We're growing our engineering team at Weiler!").
+const POST_EVENTS = [
+  {
+    kind: 'team_expansion',
+    label: 'Expanding its engineering / technology team',
+    pattern: new RegExp(String.raw`\b(we('|’)re|we are|we have been|we('|’)ve been)\s+(growing|expanding|scaling|doubling|tripling|building out)\s+(our\s+)?([\w&-]+\s+){0,2}${TECH_TEAM}\s+(teams?|org|organi[sz]ation|function|department)\b|\bour\s+${TECH_TEAM}\s+team\s+is\s+(growing|expanding|scaling|doubling)\b|\bjoin\s+our\s+(growing|expanding)\s+${TECH_TEAM}\s+team\b`, 'i'),
+  },
+  {
+    kind: 'hiring_plan',
+    label: 'Plans to hire',
+    pattern: /\b(we('|’)re|we are)\s+(hiring|looking for|recruiting|adding)\s+(\d{1,3}|multiple|several|a number of|many)\s+(new\s+)?([\w-]+\s+){0,2}(engineers|developers|data scientists|engineering roles|tech roles)\b/i,
+  },
+  {
+    kind: 'tech_hub',
+    label: 'Opening a new technology / engineering hub',
+    pattern: new RegExp(String.raw`\b(opened|opening|launched|launching|unveiled|unveiling)\s+(our\s+)?(new\s+|first\s+)?([\w-]+\s+){0,2}${TECH_TEAM}\s+(hub|cent(er|re)|office|campus|lab)\b`, 'i'),
+  },
+  {
+    kind: 'market_expansion',
+    label: 'Expanding into a new market',
+    pattern: new RegExp(String.raw`\b(expanding|expanded|launching|launched|entering|entered)\s+(operations\s+)?(in|into|to)\s+${MARKETS}\b`, 'i'),
+  },
+];
+
+/** The kind of growth a company's own LinkedIn post announces, or null. */
+function growthFromPost(text) {
+  const value = String(text || '').replace(/\s+/g, ' ');
+  if (!value || NOT_GROWTH.test(value.slice(0, 300))) return null;
+  const event = POST_EVENTS.find((e) => e.pattern.test(value));
+  return event ? { kind: event.kind, label: event.label } : null;
+}
+
+// A person's post naming the company: "We're expanding our engineering team at Lemma."
+const TEAM_AT = /\bteam\s+(at|@)\s+([A-Z][\w&.'-]*(\s+[A-Z][\w&.'-]*){0,3})/;
+
+/** The company a person's growth post is about, or null. */
+function companyFromPost(text) {
+  const match = TEAM_AT.exec(String(text || ''));
+  // Stop at the end of the sentence: "at Lemma. Come build" -> "Lemma".
+  return match ? match[2].split(/[.!?,;:](\s|$)/)[0].replace(/[.!?,]+$/, '').trim() || null : null;
+}
+
+module.exports = { growthFromHeadline, growthFromPost, companyFromPost, GROWTH_EVENTS };
