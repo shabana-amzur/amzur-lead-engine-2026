@@ -38,3 +38,18 @@ test('every Apify ask also matches "looking to connect with" or "looking to part
   const lobs = new Set(broad.map((s) => s.lob));
   for (const lob of ['Application Development', 'AI', 'ERP', 'Cloud', 'Legacy Modernization', 'Extended']) assert.ok(lobs.has(lob), lob);
 });
+
+test('"any recommendations ... for trusted ERP providers" is matched now (Mahmoud Reda, 2026-12-13)', () => {
+  const erp = APIFY_SEARCHES.filter((s) => s.lob === 'ERP').map((s) => s.query).join(' ');
+  assert.match(erp, /"recommendations"/);
+  assert.match(erp, /"ERP providers"/);
+});
+
+test('each run gets an even share of the posts left over the 6-hour blocks left', () => {
+  const { runShare } = require('../src/lib/apifyLinkedIn');
+  // 13 Dec 16:00 UTC: 440 hours (74 blocks) to 1 Jan; 1,598 posts left -> 22 a run.
+  assert.equal(runShare(1598, new Date('2026-12-13T16:00:00Z')), 22);
+  // Last block of the month: everything left.
+  assert.equal(runShare(100, new Date('2026-12-31T20:00:00Z')), 100);
+  assert.equal(runShare(0, new Date('2026-12-13T16:00:00Z')), 0);
+});
