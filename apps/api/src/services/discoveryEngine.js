@@ -103,22 +103,26 @@ const SEARCHES = [
     intent: 'NetSuite hiring signal (implementation, integration, development)',
     prefer: 'serper',
   },
-  // Extended Teams (ICP sheet): companies in its focus industries hiring
-  // several IT roles at once (3+ open on their job board: the main trigger),
-  // and postings for hard-to-staff legacy skills.
+  // Extended Teams: companies of any industry hiring several IT roles at once
+  // (3+ open on their job board: the main trigger). Until 2026-12-13 the four
+  // searches were tied to the ICP sheet's focus industries (healthcare /
+  // insurance, energy, retail, manufacturing); the user then said "There is no
+  // industry restriction for IT staffing and Extended team until unless they
+  // are hiring for IT roles", so they are grouped by role instead, at the same
+  // number of searches. IT services firms stay out as competitors (lib/techCompany.js).
   {
-    query: 'site:greenhouse.io OR site:lever.co (healthcare OR "health tech" OR insurance OR insurtech) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Software Engineer" OR "Backend Engineer" OR "Full Stack Engineer" OR "Java Developer" OR ".NET Developer" OR "Python Developer")',
     lob: 'Extended',
     service: 'Extended Team',
-    intent: 'Healthcare / insurance company hiring several IT roles',
+    intent: 'Company hiring several IT roles',
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co (energy OR cleantech OR climate OR solar OR utility) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Frontend Engineer" OR "React Developer" OR "Mobile Engineer" OR "iOS Engineer" OR "Android Engineer" OR "Node.js Developer")',
     lob: 'Extended',
     service: 'Extended Team',
-    intent: 'Energy / cleantech company hiring several IT roles',
+    intent: 'Company hiring several IT roles',
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
@@ -302,22 +306,20 @@ const SEARCHES = [
     prefer: 'serper',
     recentDays: 7,
   },
-  // Retail and manufacturing companies hiring several IT roles at once.
+  // Extended Teams, any industry (continued from above).
   {
-    query: 'site:greenhouse.io OR site:lever.co (retail OR retailer OR "e-commerce" OR omnichannel) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Data Engineer" OR "AI Engineer" OR "Machine Learning Engineer" OR "QA Engineer" OR "SDET" OR "Test Automation Engineer")',
     lob: 'Extended',
     service: 'Extended Team',
-    requireIndustry: 'Retail & Consumer',
-    intent: 'Retailer hiring several IT roles',
+    intent: 'Company hiring several IT roles',
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
   {
-    query: 'site:greenhouse.io OR site:lever.co (manufacturing OR manufacturer OR "food and beverage" OR chemicals OR packaging OR industrial) ("Software Engineer" OR "Data Engineer" OR "QA Engineer" OR "DevOps Engineer")',
+    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("DevOps Engineer" OR "Cloud Engineer" OR "Site Reliability Engineer" OR "Platform Engineer" OR "Data Platform Engineer")',
     lob: 'Extended',
     service: 'Extended Team',
-    requireIndustry: 'Manufacturing',
-    intent: 'Manufacturer hiring several IT roles',
+    intent: 'Company hiring several IT roles',
     requireOpenItRoles: 3,
     prefer: 'serper',
   },
