@@ -95,14 +95,14 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite hiring signal',
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
   },
   {
     query: 'site:greenhouse.io OR site:lever.co ("SuiteScript Developer" OR "SuiteCloud Developer" OR "NetSuite Implementation" OR "NetSuite Integration" OR "NetSuite Project Manager" OR "NetSuite Data Migration")',
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite hiring signal (implementation, integration, development)',
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
   },
   // Extended Team job-board searches removed (user, 2026-12-13: "what is the
   // point of fetching them if those are direct hires"): companies hiring 3+ IT
@@ -123,7 +123,7 @@ const SEARCHES = [
     service: 'Legacy Modernization',
     requireLegacyTech: true,
     intent: 'Runs VB6 / Oracle Forms applications',
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
   },
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
@@ -149,7 +149,7 @@ const SEARCHES = [
     requireRegion: ['USA', 'Europe'],
     regionLobs: { USA: 'Staffing', Europe: 'Extended' },
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   // IT Staffing is contract roles only (user, 2026-12-10: "no more full time
@@ -174,7 +174,7 @@ const SEARCHES = [
     intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Greenhouse, Lever, Ashby)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   // Rippling and Oracle Recruiting Cloud joined this search (user, 2026-12-11,
@@ -189,7 +189,7 @@ const SEARCHES = [
     intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Workday, Rippling, Oracle and other job sites)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   // Other technical roles on contract (user, 2026-12-10: "we can fetch all
@@ -211,7 +211,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (software, Java, .NET, Python, full stack)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   {
@@ -221,7 +221,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (React, Next.js, Node.js, mobile)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   {
@@ -231,7 +231,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (data, AI / LLM, QA / test automation)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   {
@@ -241,7 +241,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (DevOps, AWS / Azure, Kubernetes, databases, BA / PM)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   // The rest of the IT Staffing slide's skill families (user, 2026-12-11, "we
@@ -261,7 +261,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (data platforms: Snowflake, ETL, BI / Power BI, data architects)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   {
@@ -271,7 +271,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (integration, Dynamics 365, Workday, Oracle)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   // The rest of Amzur's IT job ad (user, 2026-12-11: ".Net & JAVA, ETL,
@@ -288,7 +288,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (SharePoint, Ruby on Rails, ERP business systems analysts, cybersecurity analysts, IAM)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'serper',
+    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
   },
   // RFPs, RFQs, RFIs and tenders are no longer collected (user, 2026-12-11: "we have to stop RFPs
@@ -641,6 +641,33 @@ const SEARCHES = [
     lob: 'Extended', // the post's own words decide; Offshore when it asks for offshore
     intent: 'Looking on LinkedIn for a vendor or offshore team',
   },
+  // LinkedIn asks on Exa, once a day (user, 2026-12-13, "keep all 3": job boards
+  // on Exa, these, and the 2-hourly Serper refresh above). Exa returns real post
+  // links (about 70% of Serper's LinkedIn results are google.com/goto links that
+  // can't be read) but mostly profile pages, which lib/exaQuery.js drops. Written
+  // as the ask itself: Exa matches by meaning, not by quoted phrases. 10 searches
+  // a day, inside Exa's free monthly credit with the job-board searches.
+  ...[
+    ['Can anyone recommend a NetSuite implementation partner or ERP consultant for our company?', 'ERP', 'NetSuite / ERP partner'],
+    ['We have outgrown QuickBooks and are looking for recommendations for an ERP system and an implementation partner', 'ERP', 'ERP to replace QuickBooks'],
+    ['Can anyone recommend a HubSpot or CRM implementation consultant?', 'ERP', 'CRM implementation partner'],
+    ['Looking for recommendations for a software development company to build our custom platform', 'Application Development', 'development company'],
+    ['I need a recommendation for a good mobile app development company to build our app', 'Application Development', 'mobile app developer'],
+    ['Can anyone recommend an AI development company to help us build an AI solution?', 'AI', 'AI development company'],
+    ['Looking for recommendations for an AWS or Azure partner to help with our cloud migration', 'Cloud', 'cloud migration partner'],
+    ['Any recommendations for a data engineering or Power BI consultant for our company?', 'auto', 'data / BI consultant'],
+    ['Looking for a partner to modernize our legacy system, any recommendations?', 'Legacy Modernization', 'modernization partner'],
+    ['We are looking for an offshore development team or dedicated developers, any recommendations?', 'Extended', 'offshore or dedicated team'],
+  ].map(([ask, lob, what]) => ({
+    kind: 'linkedin',
+    depth: 'basic',
+    query: `site:linkedin.com/posts ${ask}`,
+    lob,
+    intent: `Asked on LinkedIn for a ${what}`,
+    only: 'exa',
+    dailyOnly: true,
+    recentDays: 14,
+  })),
   // ---- Free sources (no search credits) ----
   {
     kind: 'news',
@@ -1065,7 +1092,8 @@ async function fetchForSearch(search) {
   // month) its searches are kept for job, RFP and company lookups (decided
   // 2026-12-03). With a paid Tavily plan, prefer: 'tavily' here.
   return search.kind === 'linkedin'
-    ? searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, prefer: 'serper' })
+    ? // `only: 'exa'`: the daily Exa LinkedIn asks (2026-12-13), no fallback.
+      searchWithTavily(search.query, search.depth, { maxResults: LINKEDIN_RESULTS, recentDays: search.recentDays || LINKEDIN_RECENT_DAYS, ...(search.only ? { only: search.only } : { prefer: 'serper' }) })
     : // `prefer`: e.g. 'serper' (Google) for searches that rely on exact quotes and ORs.
       // anyDate: no "past month" filter (RFP listing pages carry old index dates); the
       // scan still checks each page's posting date and deadline.
@@ -2656,7 +2684,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
                 : null,
               searchContext: result.content?.substring(0, 500),
               dataSource:
-                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED', 'sam-gov': 'SAM.gov' }[
+                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', exa: 'Exa', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED', 'sam-gov': 'SAM.gov' }[
                   result.provider
                 ] || 'Web search',
               // Official tenders: the deadline feeds the lead page's RFP panel.
@@ -2917,7 +2945,7 @@ export async function searchCatalog() {
       updatedBy: search.updatedBy,
       updatedAt: search.updatedAt,
       schedule: kind === 'linkedin' && !search.dailyOnly ? `Every ${parseInt(process.env.LINKEDIN_REFRESH_HOURS || '2', 10) || 2} hours` : 'Daily',
-      provider: kind === 'news' ? 'Google News' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
+      provider: kind === 'news' ? 'Google News' : search.only === 'exa' ? 'Exa' : search.prefer === 'exa' ? 'Exa, Serper as fallback' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
       filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireLegacyTech', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
     };

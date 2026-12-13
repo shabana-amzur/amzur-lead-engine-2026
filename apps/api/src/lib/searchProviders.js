@@ -6,6 +6,7 @@
 const axios = require('axios');
 const { findOnAts } = require('./atsPostings');
 const { reserveUsage, usageCount } = require('./usageLimit');
+const { exaSearch } = require('./exaQuery');
 
 const TIMEOUT_MS = 15000;
 const COOLDOWN_MS = 30 * 60 * 1000; // skip a failing provider for 30 minutes
@@ -295,13 +296,19 @@ const PROVIDERS = [
     // (Starbridge, BidNet, TechBids, Bidscope, LightRFP) and newspaper public
     // notices; useless for "company looking for an agency" (it returns agency
     // adverts and "best companies" lists). Used only by searches that ask for it
-    // (`only: 'exa'`), never as a fallback. The free plan gives $10 of credit a
-    // month (reset on the 1st); a search with page text costs about $0.007, so
-    // at most EXA_MONTHLY_LIMIT (default 1,000, about $7) are sent a month.
+    // (`only: 'exa'` or `prefer: 'exa'`), never as a fallback for other searches.
+    // Since 2026-12-13 the job-board searches prefer Exa (direct, readable links;
+    // Serper the fallback) and a daily set of LinkedIn asks runs on Exa only.
+    // The free plan gives $10 of credit a month (reset on the 1st); a search with
+    // page text costs about $0.007, so at most EXA_MONTHLY_LIMIT (default 1,000,
+    // about $7) are sent a month: ~13 job-board + 10 LinkedIn searches a day fit.
     name: 'exa',
     explicit: true,
     key: () => process.env.EXA_API_KEY,
-    async search(query, { maxResults = 10, recentDays } = {}) {
+    async search(googleQuery, { maxResults = 10, recentDays } = {}) {
+      // Google-style queries (site: / intitle: / OR) become plain English plus a
+      // domain list (lib/exaQuery.js, 2026-12-13: job-board searches moved to Exa).
+      const { query, includeDomains, postsOnly } = exaSearch(googleQuery);
       let allowed = false;
       try {
         allowed = await reserveUsage('exa', EXA_MONTHLY_LIMIT, 'month');
@@ -315,12 +322,14 @@ const PROVIDERS = [
           query,
           type: 'auto',
           numResults: Math.min(maxResults, 10),
+          ...(includeDomains ? { includeDomains } : {}),
           ...(recentDays ? { startPublishedDate: new Date(Date.now() - recentDays * 86400000).toISOString() } : {}),
           contents: { text: { maxCharacters: 1500 } },
         },
         { headers: { 'x-api-key': process.env.EXA_API_KEY, 'Content-Type': 'application/json' }, timeout: TIMEOUT_MS * 2 }
       );
-      return (data.results || []).map((r) => ({
+      // LinkedIn: posts only (Exa returns mostly profile pages otherwise).
+      return (data.results || []).filter((r) => !postsOnly || /linkedin\.com\/posts\//i.test(r.url || '')).map((r) => ({
         title: r.title || '',
         url: r.url,
         content: String(r.text || '').replace(/\s+/g, ' ').trim(),
