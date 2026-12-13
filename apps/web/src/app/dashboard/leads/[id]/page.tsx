@@ -304,7 +304,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       job: 'Job opening',
       press: 'Announcement',
       funded: 'Funded & hiring',
-      growth: 'Growing & hiring',
       linkedin: 'Asked on LinkedIn',
       inbound: 'Website enquiry',
       web: source.type,
@@ -699,7 +698,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
 
                 {/* After the job's own description: the company's other open IT roles. */}
-                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} team={teamView || fundedView || requirement?.kind === 'growth'} leadStack={requirement?.stack} threshold={signals.leadType === 'funded_hiring' ? 2 : ['Extended', 'Offshore'].includes(lead.lob || '') ? 3 : null} />}
+                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} team={teamView || fundedView} leadStack={requirement?.stack} threshold={signals.leadType === 'funded_hiring' ? 2 : ['Extended', 'Offshore'].includes(lead.lob || '') ? 3 : null} />}
 
                 {fromLinkedIn && (requirement as any)?.hashtags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">

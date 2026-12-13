@@ -3,13 +3,14 @@
 // sheet, and a strong staffing signal; funded companies are checked for 2+.
 // CommonJS so scripts and tests can use it.
 const axios = require('axios');
-const { isItRole, hardwareRole } = require('./staffing');
+const { isItRole, hardwareRole, contractPosting } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
 const { salesforceRole, sapRole } = require('./linkedinFilters');
 const { noAgencyNotice } = require('./agencyNotice');
 const { clearanceRequirement } = require('./clearance');
 const { roleKey, distinctRoles } = require('./distinctRoles');
 const { boardHiringSignals } = require('./hiringSignals');
+const { classifyHiring } = require('./hiringType');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -246,6 +247,21 @@ async function openItRoles(url) {
     postingsOf.get(key).push(job);
   }
   const hiring = boardHiringSignals(distinct.map((role) => ({ title: role.title, postings: postingsOf.get(role.key) || [] })));
+  // Outside help (2026-12-13): distinct IT roles on contract, or whose posting
+  // uses staffing-vendor wording (lib/hiringType.js). Without either, every IT
+  // role is a direct hire and the company is no Extended Team opportunity.
+  let contractRoles = 0;
+  let vendorRoles = 0;
+  let outsideHelp = null;
+  for (const role of distinct) {
+    const postings = postingsOf.get(role.key) || [];
+    if (postings.some((job) => contractPosting({ title: job.title, text: job.text }))) contractRoles++;
+    const vendor = postings.map((job) => classifyHiring({ title: job.title, text: job.text, contract: true })).find((h) => h.vendorSignals.length);
+    if (vendor) {
+      vendorRoles++;
+      outsideHelp = outsideHelp || vendor.vendorSignals[0];
+    }
+  }
   const distinctNetsuite = distinctRoles(netsuite);
   const salesforceJobs = itAll.filter((job) => !it.includes(job) && !sap.includes(job));
   const itLocations = new Set(it.map((job) => String(job.location || '').trim().toLowerCase()).filter(Boolean));
@@ -262,7 +278,10 @@ async function openItRoles(url) {
     urgentWording: hiring.urgentWording,
     longOpenRoles: hiring.longOpenRoles,
     longOpenDays: hiring.longOpenDays,
-    signalsRule: 'positions-v1',
+    contractRoles,
+    vendorRoles,
+    outsideHelp,
+    signalsRule: 'positions-v2',
     salesforceRoles: distinctRoles(salesforceJobs).length,
     sapRoles: distinctRoles(sap).length,
     salesforceRule: 'title',

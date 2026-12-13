@@ -110,4 +110,17 @@ function teamQualifies(counted, min) {
   return (counted.itRoles || 0) >= min || ((counted.sameRole && counted.sameRole.positions) || 0) >= min;
 }
 
-module.exports = { statedVacancies, urgentWording, daysOpen, rolePositions, boardHiringSignals, teamQualifies, LONG_OPEN_DAYS };
+/**
+ * Why a company's IT hiring looks like it uses outside help, or null when every
+ * IT posting is a direct hire (user, 2026-12-13: Extended Team needs this; long-open
+ * roles, urgency and funding alone don't count).
+ * @param {{ contractRoles?: number, vendorRoles?: number, outsideHelp?: string | null } | null} counted lib/jobBoard.js openItRoles()
+ */
+function teamOutsideHelp(counted) {
+  if (!counted) return null;
+  if (counted.contractRoles > 0) return `${counted.contractRoles} contract IT role${counted.contractRoles === 1 ? '' : 's'}`;
+  if (counted.vendorRoles > 0) return `staffing-vendor wording${counted.outsideHelp ? ` ("${counted.outsideHelp}")` : ''}`;
+  return null;
+}
+
+module.exports = { statedVacancies, urgentWording, daysOpen, rolePositions, boardHiringSignals, teamQualifies, teamOutsideHelp, LONG_OPEN_DAYS };

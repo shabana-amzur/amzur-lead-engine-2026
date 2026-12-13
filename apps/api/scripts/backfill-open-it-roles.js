@@ -15,7 +15,8 @@
 // 'healthcare': firmware QA (Eko's medical-device testing);
 // 'agency': also reads the posting's refusal of outside staffing firms (agencyNotice).
 // signalsRule 'positions-v1' (2026-12-13): estimated positions per role, the same
-// role for several people, urgent wording and roles open 90+ days (lib/hiringSignals.js).
+// role for several people, urgent wording and roles open 90+ days (lib/hiringSignals.js);
+// 'positions-v2' adds contract and staffing-vendor role counts (outside help, 2026-12-13).
 // Extended Team job leads in the USA with fewer than 3 distinct IT roles become
 // IT Staffing leads (lib/teamThreshold.js, 2026-12-08); they are recounted on
 // every run until they do.
@@ -83,7 +84,7 @@ async function main() {
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;
     if (!boardLink(s)) return false;
     if (s.openItRoles && staffingInstead(lead, s.openItRoles.itRoles, s.openItRoles.roles, s.openItRoles.sameRole)) return true;
-    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'funded-review' || s.openItRoles.countRule !== 'distinct-title' || s.openItRoles.signalsRule !== 'positions-v1';
+    return !roles || roles.some((role) => !('url' in role)) || s.openItRoles.salesforceRule !== 'title' || s.openItRoles.sapRule !== 'title' || s.openItRoles.engineeringRule !== 'funded-review' || s.openItRoles.countRule !== 'distinct-title' || s.openItRoles.signalsRule !== 'positions-v2';
   });
   let updated = 0;
   for (let i = 0; i < todo.length; i += 6) {

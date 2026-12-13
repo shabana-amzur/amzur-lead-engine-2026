@@ -6,7 +6,7 @@ import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile, findLinkedInIndustry } from '../lib/companyProfile';
 import { classifyLinkedInPost, outOfScopeNeed, cadCamJob, salesforceRole, sapRole } from '../lib/linkedinFilters';
-import { fetchLinkedInPost, readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
+import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
@@ -17,8 +17,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { classifyHiring } from '../lib/hiringType';
-import { teamQualifies } from '../lib/hiringSignals';
-import { growthFromHeadline, growthFromPost, companyFromPost } from '../lib/growthEvents';
+import { teamQualifies, teamOutsideHelp } from '../lib/hiringSignals';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
@@ -105,29 +104,13 @@ const SEARCHES = [
     intent: 'NetSuite hiring signal (implementation, integration, development)',
     prefer: 'serper',
   },
-  // Extended Teams: companies of any industry hiring several IT roles at once
-  // (3+ open on their job board: the main trigger). Until 2026-12-13 the four
-  // searches were tied to the ICP sheet's focus industries (healthcare /
-  // insurance, energy, retail, manufacturing); the user then said "There is no
-  // industry restriction for IT staffing and Extended team until unless they
-  // are hiring for IT roles", so they are grouped by role instead, at the same
-  // number of searches. IT services firms stay out as competitors (lib/techCompany.js).
-  {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Software Engineer" OR "Backend Engineer" OR "Full Stack Engineer" OR "Java Developer" OR ".NET Developer" OR "Python Developer")',
-    lob: 'Extended',
-    service: 'Extended Team',
-    intent: 'Company hiring several IT roles',
-    requireOpenItRoles: 3,
-    prefer: 'serper',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Frontend Engineer" OR "React Developer" OR "Mobile Engineer" OR "iOS Engineer" OR "Android Engineer" OR "Node.js Developer")',
-    lob: 'Extended',
-    service: 'Extended Team',
-    intent: 'Company hiring several IT roles',
-    requireOpenItRoles: 3,
-    prefer: 'serper',
-  },
+  // Extended Team job-board searches removed (user, 2026-12-13: "what is the
+  // point of fetching them if those are direct hires"): companies hiring 3+ IT
+  // people as their own employees were a cold prospect list, not demand (of 25
+  // live, 1 showed any outside help, and it was an agency). Extended Team
+  // opportunities now come from LinkedIn asks, and from job boards only when the
+  // postings show outside help (contract roles, staffing-vendor wording):
+  // teamOutsideHelp in lib/hiringSignals.js.
   // Companies still running VB6 or Oracle Forms applications: Amzur modernizes
   // both (amzur.com/vb6-applications-modernization-lp, /lp/oracle-forms-modernization;
   // user, 2026-12-07). A company hiring someone to keep them running is a
@@ -307,23 +290,6 @@ const SEARCHES = [
     allowUnknownRegion: true,
     prefer: 'serper',
     recentDays: 7,
-  },
-  // Extended Teams, any industry (continued from above).
-  {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("Data Engineer" OR "AI Engineer" OR "Machine Learning Engineer" OR "QA Engineer" OR "SDET" OR "Test Automation Engineer")',
-    lob: 'Extended',
-    service: 'Extended Team',
-    intent: 'Company hiring several IT roles',
-    requireOpenItRoles: 3,
-    prefer: 'serper',
-  },
-  {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("DevOps Engineer" OR "Cloud Engineer" OR "Site Reliability Engineer" OR "Platform Engineer" OR "Data Platform Engineer")',
-    lob: 'Extended',
-    service: 'Extended Team',
-    intent: 'Company hiring several IT roles',
-    requireOpenItRoles: 3,
-    prefer: 'serper',
   },
   // RFPs, RFQs, RFIs and tenders are no longer collected (user, 2026-12-11: "we have to stop RFPs
   // completely"): the web, Exa and Starbridge RFP searches, the Google News open-call searches, the
@@ -681,19 +647,6 @@ const SEARCHES = [
     query: '"seeking a technology partner" OR "seeking an implementation partner" OR "looking for a technology partner" software OR IT OR digital',
     lob: 'auto',
     intent: 'Seeking a technology partner',
-  },
-  // Europe: companies hiring several IT roles (Extended Team covers USA and
-  // Europe; IT Staffing is USA only, so the UAE job searches were removed).
-  {
-    query: 'site:greenhouse.io OR site:lever.co (London OR Dublin OR Berlin OR Amsterdam) ("Software Engineer" OR "Data Engineer" OR "DevOps Engineer" OR "Cloud Engineer")',
-    lob: 'Extended',
-    service: 'Extended Team',
-    requireRegion: 'Europe',
-    allowUnknownRegion: true,
-    requireTechRole: true,
-    intent: 'Company in Europe hiring several IT roles',
-    requireOpenItRoles: 3,
-    prefer: 'serper',
   },
   // Regional tender news searches (UAE, UK / Ireland, Kenya) were removed on
   // 2026-12-01: they mostly found government tenders, and public-sector buyers
@@ -1715,6 +1668,11 @@ export async function discoverFundedLeads(seenCompanies) {
         console.log(`   ⏭️  Skipped: ${name} (${softwareFunded}: not an Extended Team opportunity)`);
         continue;
       }
+      // Extended Team needs a sign of outside help, not just direct hires (2026-12-13).
+      if (lob === 'Extended' && !teamOutsideHelp(await openItRoles(board.url).catch(() => null))) {
+        console.log(`   ⏭️  Skipped: ${name} (direct hires only: no contract roles or staffing-vendor wording on its board)`);
+        continue;
+      }
       // Location: the company's HQ, else the headline, else where it's hiring.
       let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
       if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
@@ -1831,252 +1789,10 @@ export async function discoverFundedLeads(seenCompanies) {
   return stats;
 }
 
-// ---- Growing companies hiring a team (daily, free until a company qualifies) ----
-// Company growth news (lib/growthEvents.js; user's Extended Team pointers,
-// 2026-12-13): expanding the engineering team, plans to hire, a new tech hub, a
-// new market, a digital transformation, a product launch or new technology.
-// Google News headlines (free), then the company's careers board (free); only
-// a company with a team's worth of IT roles (3+ distinct, or one role for 3+
-// people) gets the company-profile lookup (about 1 search credit) and becomes
-// an Extended Team opportunity.
-const GROWTH_NEWS = [
-  { query: '"expands engineering team" OR "expanding its engineering team" OR "grow its engineering team" OR "double its engineering team" OR "expands technology team" OR "expands tech team"', edition: 'US' },
-  { query: '"plans to hire" engineers OR developers OR "tech jobs"', edition: 'US' },
-  { query: '"opens new" ("engineering hub" OR "technology hub" OR "tech hub" OR "innovation center" OR "R&D center" OR "engineering center" OR "engineering office")', edition: 'US' },
-  { query: '"expands into the U.S." OR "expands to the US" OR "enters U.S. market" OR "enters US market" OR "launches in the US" OR "expands into North America"', edition: 'US' },
-  { query: '"digital transformation" OR "modernization program" (launches OR embarks OR accelerates OR "kicks off" OR begins)', edition: 'US' },
-  { query: '"launches new platform" OR "unveils new platform" OR "launches AI platform" OR "launches new app" OR "unveils AI-powered platform"', edition: 'US' },
-  { query: '"adopts generative AI" OR "rolls out AI agents" OR "adopts AI" OR "embraces AI" OR "deploys AI agents"', edition: 'US' },
-  { query: '"expands engineering team" OR "opens new" ("tech hub" OR "engineering hub") OR "expands into Europe" OR "enters UK market" OR "launches in the UK"', edition: 'GB' },
-];
-// LinkedIn company updates (user, 2026-12-13: "Use paid search"): one daily
-// Serper search, about 30 credits a month. Tested the same day: this phrasing
-// found company posts (Capella Space, Weiler) and a person naming the company
-// ("at Lemma"); "we're hiring multiple engineers" found recruiters, "opened our
-// new tech hub" found offices in India, "our engineering team is growing" 0.
-const LINKEDIN_GROWTH = [
-  'site:linkedin.com/posts ("growing our engineering team" OR "expanding our engineering team" OR "scaling our engineering team" OR "growing our tech team" OR "expanding our tech team" OR "doubling our engineering team" OR "growing our development team" OR "growing our data team")',
-];
-const GROWTH_NEWS_DAYS = 14;
-
-/** Company updates on LinkedIn as growth items (title, url, date, company, growth). */
-async function linkedInGrowthItems() {
-  const items = [];
-  for (const query of LINKEDIN_GROWTH) {
-    const { results } = await searchWeb(query, { depth: 'basic', maxResults: 10, recentDays: 7, prefer: 'serper', only: 'serper' }).catch((error) => {
-      console.error(`LinkedIn growth search error: ${error.message}`);
-      return { results: [] };
-    });
-    for (const result of results || []) {
-      if (!/linkedin\.com\/posts\//i.test(result.url || '')) continue; // Google redirect links can't be read
-      const post = await fetchLinkedInPost(result.url).catch(() => null);
-      if (!post || !post.body) continue;
-      const fromCompany = /linkedin\.com\/company\//i.test(post.authorUrl || '');
-      const company = fromCompany ? post.author : companyFromPost(post.body);
-      const growth = growthFromPost(post.body);
-      if (!company || !growth) continue;
-      const firstLine = post.body.split(/\n+/)[0].trim().slice(0, 160);
-      items.push({
-        title: `${company} on LinkedIn: ${firstLine}`,
-        url: result.url,
-        content: post.body.slice(0, 600),
-        published_date: post.postedAt || result.published_date || null,
-        publisher: 'LinkedIn',
-        growth: { company, ...growth },
-      });
-    }
-  }
-  return items;
-}
-const MAX_GROWTH_COMPANIES = 60;
-const MIN_GROWTH_TEAM = 3;
-
-export async function discoverGrowthLeads(seenCompanies) {
-  const stats = { headlines: 0, companies: 0, boards: 0, qualified: 0, saved: 0 };
-  const news = (
-    await Promise.all(
-      GROWTH_NEWS.map((search) =>
-        searchNews(search.query, { days: GROWTH_NEWS_DAYS, edition: search.edition, max: 40 }).catch((error) => {
-          console.error(`Growth news error for "${search.query}":`, error.message);
-          return [];
-        })
-      )
-    )
-  ).flat();
-  const linkedIn = await linkedInGrowthItems().catch((error) => {
-    console.error('LinkedIn growth posts failed:', error.message);
-    return [];
-  });
-  news.push(...linkedIn);
-  stats.headlines = news.length;
-
-  // One headline per company, newest first.
-  const byCompany = new Map();
-  for (const item of news.sort((a, b) => String(b.published_date).localeCompare(String(a.published_date)))) {
-    if (headlineShowsVendorChosen(item.title)) continue;
-    const growth = item.growth || growthFromHeadline(item.title);
-    if (!growth) continue;
-    const key = companyKey(growth.company);
-    if (!key || byCompany.has(key) || seenCompanies.has(key) || NOT_COMPANIES.has(key) || NON_BUYERS.has(key)) continue;
-    if (largeEnterpriseReason(growth.company) || publicSectorReason({ name: growth.company, title: item.title, publisher: item.publisher }) || defenseReason({ name: growth.company, title: item.title, publisher: item.publisher })) continue;
-    if (indianNewsReason({ publisher: item.publisher })) continue;
-    if (!item.published_date || !isRecent(item.published_date, LEAD_MAX_AGE_DAYS)) continue;
-    byCompany.set(key, { key, item, growth });
-  }
-  const candidates = [...byCompany.values()].slice(0, MAX_GROWTH_COMPANIES);
-  stats.companies = candidates.length;
-  console.log(`\n📈 Growing companies: ${news.length} headlines, ${candidates.length} companies to check`);
-
-  // Careers boards and their IT roles (free), a few at a time.
-  const checked = await inBatches(candidates, 6, async (candidate) => {
-    const board = await findCareersBoard(candidate.growth.company).catch(() => null);
-    if (!board) return null;
-    const counted = await openItRoles(board.url).catch(() => null);
-    return counted ? { ...candidate, board, counted } : null;
-  });
-
-  for (const found of checked) {
-    if (!found) continue;
-    stats.boards++;
-    const { key, item, growth, board, counted } = found;
-    const name = growth.company;
-    if (!teamQualifies(counted, MIN_GROWTH_TEAM)) {
-      console.log(`   ⏭️  Skipped: ${name} (${counted.itRoles} open IT role${counted.itRoles === 1 ? '' : 's'} on ${board.kind}, need ${MIN_GROWTH_TEAM}+)`);
-      continue;
-    }
-    if (counted.agencyNotice) {
-      console.log(`   ⏭️  Skipped: ${name} (refuses outside staffing firms: "${counted.agencyNotice}")`);
-      continue;
-    }
-    stats.qualified++;
-    seenCompanies.add(key);
-    try {
-      const profile = await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch(() => null);
-      const industry = classifyIndustry(`${name} ${item.title} ${profile?.linkedinIndustry || ''} ${profile?.description || ''}`, name);
-      const tooLarge = largeEnterpriseReason(name, profile?.employees);
-      if (tooLarge) {
-        console.log(`   ⏭️  Skipped: ${name} (${tooLarge})`);
-        continue;
-      }
-      const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website });
-      if (publicBody) {
-        console.log(`   ⏭️  Skipped: ${name} (${publicBody}: public sector)`);
-        continue;
-      }
-      if (isServicesFirm(profile?.linkedinIndustry)) {
-        console.log(`   ⏭️  Skipped: ${name} (IT services / staffing firm: a competitor, not a buyer)`);
-        continue;
-      }
-      const companyInfo = await withAiIndustry(name, profile, item.title);
-      const defense = companyDefenseReason(name, companyInfo, item.title, item.publisher);
-      if (defense) {
-        console.log(`   ⏭️  Skipped: ${name} (${defense})`);
-        continue;
-      }
-      const tech = techCompanyReason({ industry, signals: { company: companyInfo, searchContext: item.title } });
-      if (tech) {
-        console.log(`   ⏭️  Skipped: ${name} (${tech})`);
-        continue;
-      }
-      const hiringIn = [...new Set((counted.roles || []).flatMap((role) => String(role.location || '').split(/;\s*/)).filter(Boolean))].slice(0, 6);
-      let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
-      if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
-      if (geo.region === 'Unknown' || isOutsideRegion(geo.region)) {
-        console.log(`   ⏭️  Skipped: ${name} (${geo.region === 'Unknown' ? 'location unknown' : `outside target regions: ${geo.location || geo.region}`})`);
-        continue;
-      }
-      const lob = 'Extended';
-      // Software / SaaS companies are no Extended Team opportunity (2026-12-13).
-      const software = softwareCompanyReason({ signals: { company: companyInfo } });
-      if (software) {
-        console.log(`   ⏭️  Skipped: ${name} (${software}: not an Extended Team opportunity)`);
-        continue;
-      }
-      const allowed = regionAllows(geo.region, { lob, text: `${item.title} ${(counted.roles || []).map((role) => role.title).join('; ')}` });
-      if (!allowed.ok) {
-        console.log(`   ⏭️  Skipped: ${name} (${allowed.reason})`);
-        continue;
-      }
-      const icp = checkIcp({
-        companyName: name,
-        industry,
-        lob,
-        revenue: profile?.revenue ?? null,
-        employees: profile?.employees ?? null,
-        signals: { company: profile, sourceTitle: item.title, searchContext: item.title, geography: geo.region },
-      });
-      if (icp.status === 'outside') {
-        console.log(`   ⏭️  Skipped: ${name} (outside ICP: ${icp.summary})`);
-        continue;
-      }
-
-      const team = counted.sameRole && counted.sameRole.positions >= MIN_GROWTH_TEAM && counted.itRoles < MIN_GROWTH_TEAM
-        ? `hiring ${counted.sameRole.positions} × ${counted.sameRole.title}`
-        : `hiring ${counted.itRoles} IT roles`;
-      const intentSignal = `${growth.label} · ${team}`;
-      const website = profile?.website || null;
-      const requirement = {
-        kind: 'growth',
-        headline: item.title,
-        summary: `${name}: ${growth.label.toLowerCase()} (${item.publisher || 'news'}, ${item.published_date.slice(0, 10)}), and ${team.replace(/^hiring/, 'hiring')} on its careers page (${counted.totalRoles} jobs in all).`,
-        facts: [
-          { label: 'News', value: growth.label },
-          { label: 'Open IT roles', value: `${counted.itRoles} of ${counted.totalRoles} jobs${counted.estimatedPositions > counted.itRoles ? ` (about ${counted.estimatedPositions} positions)` : ''}` },
-          { label: 'Careers page', value: board.url },
-          ...(hiringIn.length ? [{ label: 'Hiring in', value: hiringIn.join('; ') }] : []),
-          ...(item.publisher ? [{ label: 'Published by', value: item.publisher }] : []),
-        ],
-        from: 'Company news + careers page',
-      };
-      const now = new Date().toISOString();
-      await prisma.lead.create({
-        data: {
-          companyName: name,
-          industry,
-          website,
-          employees: profile?.employees ?? null,
-          revenue: profile?.revenue ?? null,
-          hq: profile?.headquarters || geo.location || null,
-          lob,
-          intentSignal,
-          recommendedService: LOB_SERVICES[lob],
-          leadScore: scoreLead(industry, 70, 86),
-          source: `Company news + careers page (${item.publisher || 'Google News'})`,
-          outreachEmail: website ? `contact@${website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')}` : null,
-          signals: {
-            leadType: 'growth_hiring',
-            techStack: [],
-            whyThisLead: [
-              `${growth.label}: "${item.title}" (${item.published_date.slice(0, 10)})`,
-              `${counted.itRoles} open IT roles on its ${board.kind} careers page${counted.estimatedPositions > counted.itRoles ? `, about ${counted.estimatedPositions} positions` : ''}`,
-            ],
-            growth: { ...growth, headline: item.title, url: item.url, publisher: item.publisher || null, date: item.published_date },
-            openItRoles: { ...counted, checkedAt: now },
-            searchContext: item.title,
-            dataSource: 'Google News + careers page',
-            tavilyUrl: item.url,
-            postedAt: item.published_date,
-            postedAtSource: `News feed (${item.publisher || 'Google News'})`,
-            postedAtChecked: true,
-            company: profile,
-            companyChecked: true,
-            sourceTitle: item.title,
-            requirement,
-            requirementChecked: true,
-            geography: geo.region,
-            location: geo.location,
-          },
-        },
-      });
-      stats.saved++;
-      console.log(`      ✅ Saved ${name} (${LOB_SERVICES[lob]}): ${intentSignal}`);
-    } catch (error) {
-      console.error(`      ❌ Error saving growth lead ${name}:`, error.message);
-    }
-  }
-  console.log(`📈 Growth: ${stats.boards} careers boards found, ${stats.qualified} with a team's worth of IT roles, ${stats.saved} saved`);
-  return stats;
-}
+// Company growth news and LinkedIn company updates (built 2026-12-13) were
+// removed the same day with the Extended Team job-board searches: they saved
+// companies hiring their own employees (user: "what is the point of fetching
+// them if those are direct hires").
 
 // ---- Trigger events (daily): new tech / finance leaders, acquisitions ----
 // (SEC filings, as a lead source and a revenue lookup, were removed on 2026-12-03.)
@@ -2794,6 +2510,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (${softwareTeam}: not an Extended Team opportunity)`);
           return;
         }
+        // Extended Team from a job board needs a sign the company uses outside
+        // help, not just direct hires (user, 2026-12-13).
+        if ((lob === 'Extended' || lob === 'Offshore') && !netsuiteHire && isJobBoard(domain) && !teamOutsideHelp(itOpen)) {
+          console.log(`   ⏭️  Skipped: ${companyName} (direct hires only: no contract roles or staffing-vendor wording on its board)`);
+          return;
+        }
         // IT Staffing is technical roles on contract only (2026-12-10: "no more
         // full time jobs"): any other posting is no IT Staffing lead, however
         // it was filed (US Forward Deployed Engineers are filed as IT Staffing).
@@ -2977,20 +2699,6 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       newLeadsFound += funded.saved;
       totalCompaniesScanned += funded.companies;
       sourcesBreakdown['Funding news + careers pages'] = funded.companies;
-    }
-  }
-
-  // Growing companies hiring a team (growth news + careers pages): full (daily) scans, or when asked for.
-  const runGrowth = only ? only.includes('growth') : mode !== 'linkedin';
-  if (runGrowth) {
-    const growth = await discoverGrowthLeads(seenCompanies).catch((error) => {
-      console.error('Growth-news search failed:', error.message);
-      return null;
-    });
-    if (growth) {
-      newLeadsFound += growth.saved;
-      totalCompaniesScanned += growth.companies;
-      sourcesBreakdown['Company growth news + careers pages'] = growth.companies;
     }
   }
 

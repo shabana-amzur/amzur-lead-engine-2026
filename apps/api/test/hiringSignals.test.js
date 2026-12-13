@@ -109,3 +109,11 @@ test('freelance and project-based engagements are contract postings', () => {
   assert.equal(contractPosting({ title: 'Data Engineer', facts: [{ label: 'Employment type', value: 'Project-based' }] }), true);
   assert.equal(contractPosting({ title: 'Data Engineer', text: 'A full-time role on our data team.' }), false);
 });
+
+const { teamOutsideHelp } = require('../src/lib/hiringSignals');
+test('Extended Team needs outside help: contract roles or vendor wording, not long-open roles', () => {
+  assert.equal(teamOutsideHelp({ itRoles: 10, contractRoles: 0, vendorRoles: 0, longOpenRoles: 2 }), null);
+  assert.equal(teamOutsideHelp({ itRoles: 10, contractRoles: 2, vendorRoles: 0 }), '2 contract IT roles');
+  assert.match(teamOutsideHelp({ itRoles: 4, contractRoles: 0, vendorRoles: 1, outsideHelp: 'C2C accepted' }), /C2C accepted/);
+  assert.equal(teamOutsideHelp(null), null);
+});
