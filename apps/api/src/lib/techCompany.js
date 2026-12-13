@@ -52,4 +52,27 @@ function techCompanyReason(lead) {
   return match ? `IT services / consulting firm ("${match[0]}")` : null;
 }
 
-module.exports = { techCompanyReason, isSaasProduct, IT_SERVICES_LINKEDIN_INDUSTRY };
+// Software / SaaS / internet product companies are not Extended Team
+// opportunities (user, 2026-12-13, "Remove software saas companies, go with A"):
+// they run large in-house engineering teams. They still count for other services.
+// Signals, any one of which decides: the AI's reading, the eligibility check,
+// the LinkedIn / Apollo industry, or the company's own description.
+const SOFTWARE_LINKEDIN_INDUSTRY = /\b(software development|computer software|internet( marketplace platforms| publishing)?|technology,? information (and|&) (internet|media)|information technology (&|and) services|it services)\b/i;
+const SOFTWARE_DESCRIPTION =
+  /\b(saas|software[- ]as[- ]a[- ]service|(ai|software|cloud|data|api|developer|security|automation|analytics|intelligence|commerce|payments?|fintech|crypto|identity|privacy|sales|marketing|hr|payroll|customer experience|observability|devops|devsecops)[- ](platform|software)|(platform|app|software) (for|that helps|that lets)|open[- ]source|our (app|software|platform)|operating system for|(mobile|web) app)\b/i;
+
+/** Why the lead's company is a software / SaaS / internet product company, or null. */
+function softwareCompanyReason(lead) {
+  const s = (lead && lead.signals) || {};
+  const company = s.company || {};
+  if (company.aiIndustry && /^software/i.test(company.aiIndustry)) return `software / internet product company (${company.aiIndustry})`;
+  if (s.eligibility && s.eligibility.buyerKind === 'software_company') return 'software / SaaS product company (eligibility check)';
+  // LinkedIn's industry, and Apollo's (also LinkedIn's, saved later by the weekly lookups).
+  for (const industry of [company.linkedinIndustry, s.apollo && s.apollo.company && s.apollo.company.industry]) {
+    if (industry && SOFTWARE_LINKEDIN_INDUSTRY.test(industry)) return `software / internet company (LinkedIn: ${industry.replace(/\s*;\s*$/, '')})`;
+  }
+  const match = [company.description, company.linkedinDescription].filter(Boolean).join(' ').match(SOFTWARE_DESCRIPTION);
+  return match ? `software / SaaS company ("${match[0]}")` : null;
+}
+
+module.exports = { techCompanyReason, isSaasProduct, softwareCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY };

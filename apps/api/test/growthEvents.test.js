@@ -51,3 +51,18 @@ test('LinkedIn company updates: first-person growth posts', () => {
   assert.equal(growthFromPost('Happy holidays from all of us!'), null);
   assert.equal(growthFromPost('Today we are announcing layoffs across our engineering team.'), null);
 });
+
+const { softwareCompanyReason } = require('../src/lib/techCompany');
+const co = (company, extra = {}) => ({ signals: { company, ...extra } });
+
+test('software / SaaS companies are recognised for the Extended Team rule', () => {
+  assert.ok(softwareCompanyReason(co({ description: 'Benchling is the AI platform for biotech R&D.' })));
+  assert.ok(softwareCompanyReason(co({ linkedinIndustry: 'Software Development' })));
+  assert.ok(softwareCompanyReason(co({ aiIndustry: 'Software / internet product company: Digital identity verification' })));
+  assert.ok(softwareCompanyReason(co({}, { eligibility: { buyerKind: 'software_company' } })));
+  assert.ok(softwareCompanyReason(co({ linkedinIndustry: 'Insurance' }, { apollo: { company: { industry: 'computer software' } } })));
+  // Not software: an insurer, a manufacturer, an energy company.
+  assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'Insurance', aiIndustry: 'Other industry: Insurance' })), null);
+  assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'Machinery Manufacturing', description: 'A leading supplier of power and energy technology solutions.' })), null);
+  assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'utilities', aiIndustry: 'Other industry: clean energy technology' })), null);
+});

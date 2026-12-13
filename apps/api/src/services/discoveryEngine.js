@@ -28,7 +28,7 @@ import { sendScanAlert } from '../lib/alerts';
 import { validatePendingLeads } from '../lib/eligibilityAgent';
 import { enrichNewLeads } from '../lib/autoEnrichCompanies';
 import { resolveNewsLinks } from '../lib/newsArticle';
-import { techCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
+import { techCompanyReason, softwareCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
 import { rfpReason } from '../lib/rfpFilter';
@@ -1708,6 +1708,13 @@ export async function discoverFundedLeads(seenCompanies) {
         console.log(`   ⏭️  Skipped: ${name} (${techFunded})`);
         continue;
       }
+      // Software / SaaS companies are no Extended Team opportunity (2026-12-13);
+      // for other services (AI, Application Development ...) they still count.
+      const softwareFunded = lob === 'Extended' ? softwareCompanyReason({ signals: { company: fundedCompany } }) : null;
+      if (softwareFunded) {
+        console.log(`   ⏭️  Skipped: ${name} (${softwareFunded}: not an Extended Team opportunity)`);
+        continue;
+      }
       // Location: the company's HQ, else the headline, else where it's hiring.
       let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
       if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
@@ -1979,6 +1986,12 @@ export async function discoverGrowthLeads(seenCompanies) {
         continue;
       }
       const lob = 'Extended';
+      // Software / SaaS companies are no Extended Team opportunity (2026-12-13).
+      const software = softwareCompanyReason({ signals: { company: companyInfo } });
+      if (software) {
+        console.log(`   ⏭️  Skipped: ${name} (${software}: not an Extended Team opportunity)`);
+        continue;
+      }
       const allowed = regionAllows(geo.region, { lob, text: `${item.title} ${(counted.roles || []).map((role) => role.title).join('; ')}` });
       if (!allowed.ok) {
         console.log(`   ⏭️  Skipped: ${name} (${allowed.reason})`);
@@ -2773,6 +2786,13 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [], sameRole: itOpen?.sameRole || null });
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
+        }
+        // Software / SaaS companies are no Extended Team opportunity (user,
+        // 2026-12-13): they have large in-house engineering teams.
+        const softwareTeam = (lob === 'Extended' || lob === 'Offshore') && !netsuiteHire ? softwareCompanyReason({ signals: { company: companyInfo } }) : null;
+        if (softwareTeam) {
+          console.log(`   ⏭️  Skipped: ${companyName} (${softwareTeam}: not an Extended Team opportunity)`);
+          return;
         }
         // IT Staffing is technical roles on contract only (2026-12-10: "no more
         // full time jobs"): any other posting is no IT Staffing lead, however
