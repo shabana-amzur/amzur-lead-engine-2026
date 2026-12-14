@@ -17,12 +17,17 @@ const { PrismaClient } = require('@prisma/client');
 const { isWorkedOn } = require('../src/lib/followUp');
 const { markedNotRelevant } = require('../src/lib/notRelevant');
 const { classifyVendorIntent } = require('../src/lib/vendorIntent');
+const { isAtsUrl } = require('../src/lib/atsPostings');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 const recheck = process.env.RECHECK === '1';
 
-const isJobPosting = (url) => /greenhouse\.io|lever\.co|\/\/jobs\./i.test(url || '');
+// Any job posting, whichever site it's on (Workday, iCIMS, a company's own careers
+// page ...), not only Greenhouse / Lever / "jobs." links: a job ad read as a press
+// article is deleted as "no technology requirement" (2026-12-14).
+const isJobPosting = (signals) =>
+  /greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || isAtsUrl(signals.tavilyUrl || '') || signals.requirement?.kind === 'job' || !!signals.hiringType;
 
 const NOT_READ_FOR_VENDOR = new Set(['linkedin_post', 'funded_hiring', 'trigger_event']);
 
@@ -38,7 +43,7 @@ async function main() {
   }
   const candidates = leads.filter((lead) => {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
-    if (NOT_READ_FOR_VENDOR.has(signals.leadType) || isJobPosting(signals.tavilyUrl) || markedNotRelevant(lead) || isWorkedOn(lead)) return false;
+    if (NOT_READ_FOR_VENDOR.has(signals.leadType) || isJobPosting(signals) || markedNotRelevant(lead) || isWorkedOn(lead)) return false;
     return recheck || !signals.vendorCheck;
   });
 
