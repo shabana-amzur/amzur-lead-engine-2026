@@ -13,9 +13,13 @@ function companyKey(name) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+// The name as compared with a profile's: "Cubic³" -> "cubic3", "Nestlé" ->
+// "nestle". Only for comparing; the stored keys stay as companyKey() makes them.
+const nameKey = (name) => companyKey(String(name || '').replace(/[™®©]/g, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, ''));
+
 // Labels used in Tavily company profiles and LinkedIn company snippets.
 const LABELS =
-  'ID|Website|Legal name|Headquarters|LinkedIn|Industry codes|Industry|Company type|Type|Founded|Business model|SaaS|Social profiles|Social Profiles|Phone|Description|Employees|Leadership|Products and services|Keywords|Specialties|Company size';
+  'ID|Website|Legal name|Also known as|Headquarters|LinkedIn|Industry codes|Industry|Company type|Type|Founded|Business model|SaaS|Social profiles|Social Profiles|Phone|Description|Employees|Leadership|Products and services|Keywords|Specialties|Company size';
 
 const field = (text, label) => {
   const match =
@@ -111,11 +115,16 @@ const INDUSTRY_HINTS = {
 
 function parseTavilyProfile(result) {
   const text = (result.content || '').replace(/\s+/g, ' ');
-  const name = (text.match(/^#\s*(.+?)\s+(?:ID|Website|Legal name|Headquarters|Description):/) || [])[1];
+  // "# Inszone Insurance Services www.inszoneinsurance.com Industry: …": since
+  // December 2026 the website follows the name without a label.
+  const heading = (text.match(new RegExp(`^#\\s*(.+?)\\s+(?:${LABELS}):`)) || [])[1] || '';
+  const site = (heading.match(/\s((?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?)$/i) || [])[1] || null;
+  const name = (site ? heading.slice(0, -site.length) : heading).trim();
   const linkedIn = field(text, 'LinkedIn');
   return {
     name: name || null,
-    website: toUrl(field(text, 'Website')),
+    alsoKnownAs: (field(text, 'Also known as') || '').split(',').map((alias) => alias.trim()).filter(Boolean),
+    website: toUrl(field(text, 'Website') || site),
     linkedinUrl: linkedIn && /linkedin\.com\/company\//.test(linkedIn) ? toUrl(linkedIn) : null,
     headquarters: field(text, 'Headquarters'),
     linkedinIndustry: field(text, 'Industry'),
@@ -222,8 +231,11 @@ const NEUTRAL_EXTRA = /^(solutions|software|group|holdings|labs|global|limited|p
 // How likely a parsed profile is the lead's company.
 function matchScore(profile, key, hints) {
   let score = 0;
-  if (profile.name && companyKey(profile.name) === key) score += 3;
-  else if (profile.name && companyKey(profile.name).startsWith(key)) score += 1;
+  if (profile.name && nameKey(profile.name) === key) score += 3;
+  // "Commonwealth Bank", also known as "commonwealth bank of australia". Short
+  // ones are mostly initials several companies share ("erb").
+  else if (key.length >= 5 && (profile.alsoKnownAs || []).some((alias) => nameKey(alias) === key)) score += 3;
+  else if (profile.name && nameKey(profile.name).startsWith(key)) score += 1;
   const slug = (profile.linkedinUrl || '').split('/company/')[1]?.replace(/[^a-z0-9]/gi, '').toLowerCase() || '';
   const site = host(profile.website || '').split('.')[0].replace(/[^a-z0-9]/g, '');
   // A LinkedIn page that only starts with the name can be another company: "Minuteman" (a security integrator in the news) matched
@@ -240,14 +252,41 @@ function matchScore(profile, key, hints) {
   return score;
 }
 
+const nameWords = (name) =>
+  String(name || '')
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[\u0300-\u036f'’]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+/**
+ * Profiles whose name is the short name plus more words: "Inszone" in the news,
+ * "Inszone Insurance Services" in the profile. Only when every such result is
+ * the same company: "Ionic" finds Ionic Rare Earths and Ionic Real Estate, so
+ * neither is taken. A guess all the same: the caller must confirm it.
+ */
+function fullerNameProfiles(profiles, companyName) {
+  const short = nameWords(companyName);
+  if (!short.length || short.join('').length < 4) return [];
+  const longer = profiles
+    .map((profile) => ({ profile, words: nameWords(profile.name) }))
+    .filter(({ words }) => words.length > short.length && short.every((word, i) => words[i] === word));
+  const families = new Set(longer.map(({ words }) => words.slice(short.length).find((word) => !NEUTRAL_EXTRA.test(word)) || ''));
+  families.delete('');
+  return families.size <= 1 ? longer.map(({ profile }) => profile) : [];
+}
+
 /**
  * @param {string} companyName
- * @param {{ industry?: string, sourceUrl?: string, text?: string }} [hints] text: the source's title and text,
- *   where a longer name ("Minuteman International") may appear
+ * @param {{ industry?: string, sourceUrl?: string, text?: string, allowFullerName?: boolean }} [hints]
+ *   text: the source's title and text, where a longer name ("Minuteman International") may appear.
+ *   allowFullerName: when nothing has this exact name, return a company whose name starts with it,
+ *   with `fullerName` set. The caller must check it is the right company.
  * @returns {Promise<object|null>} profile or null when nothing reliable was found.
  */
 async function findCompanyProfile(companyName, hints = {}) {
-  const key = companyKey(companyName);
+  const key = nameKey(companyName);
   if (!key || configuredProviders().length === 0) return null;
 
   // Job-board account name, e.g. jobs.lever.co/eko-health -> "ekohealth".
@@ -276,9 +315,15 @@ async function findCompanyProfile(companyName, hints = {}) {
       .filter(Boolean),
   ];
   const ranked = profiles
-    .map((profile) => ({ profile, score: matchScore(profile, key, { boardSlug, industry: hints.industry, sourceKey: companyKey(hints.text) }) }))
+    .map((profile) => ({ profile, score: matchScore(profile, key, { boardSlug, industry: hints.industry, sourceKey: nameKey(hints.text) }) }))
     .filter((entry) => entry.score >= 3)
     .sort((a, b) => b.score - a.score);
+  let fullerName = null;
+  if (ranked.length === 0 && hints.allowFullerName) {
+    const longer = fullerNameProfiles(profiles, companyName);
+    ranked.push(...longer.map((profile) => ({ profile, score: 1 })));
+    fullerName = longer[0]?.name || null;
+  }
   if (ranked.length === 0) return null;
 
   // Merge: best match first, filling gaps from other matches for the same company.
@@ -317,7 +362,7 @@ async function findCompanyProfile(companyName, hints = {}) {
   if (profile.website && notOfficial(profile.website)) profile.website = null;
   profile.description = cleanDescription(profile.description);
   if (!profile.website && !profile.linkedinUrl && !profile.description) return null;
-  return { ...profile, source: `Public company profile / LinkedIn (via ${provider})` };
+  return { ...profile, ...(fullerName ? { fullerName } : {}), source: `Public company profile / LinkedIn (via ${provider})` };
 }
 
 /**
@@ -354,4 +399,4 @@ async function findLinkedInIndustry(companyName) {
   return null;
 }
 
-module.exports = { findCompanyProfile, matchScore, companyKey, findLinkedInIndustry, parseRevenue, parseCompanySize, siteResemblesName, notOfficial, DATA_VENDOR_SITE };
+module.exports = { findCompanyProfile, parseTavilyProfile, fullerNameProfiles, matchScore, companyKey, findLinkedInIndustry, parseRevenue, parseCompanySize, siteResemblesName, notOfficial, DATA_VENDOR_SITE };

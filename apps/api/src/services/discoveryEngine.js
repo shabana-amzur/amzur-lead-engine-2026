@@ -60,7 +60,7 @@ import { checkIcp } from '../lib/icp';
 // Competitors are never leads (config/competitors.json). The Competitors group
 // (switching posts, competitor clients) was removed on 2026-12-03: no leads, paid searches.
 import { competitorKeys } from '../lib/competitors';
-import { appointmentFromHeadline, acquisitionFromHeadline, INVESTMENT_FIRM } from '../lib/triggerEvents';
+import { appointmentFromHeadline, acquisitionFromHeadline, INVESTMENT_FIRM, RECHECK_DAYS, stillRemembered, rememberedReason } from '../lib/triggerEvents';
 
 // VB6 and Oracle Forms named in a job posting (Amzur modernization landing pages, 2026-12-07).
 const LEGACY_TECH = [
@@ -1883,7 +1883,8 @@ export async function discoverFundedLeads(seenCompanies) {
 // large enterprise and not an IT services firm. News is free (Google News);
 // each news candidate costs one company-profile lookup (about 1 search credit),
 // at most MAX_TRIGGER_PROFILES a scan, and companies that didn't qualify are
-// remembered (SignalCheck) for SIGNAL_RECHECK_DAYS so they aren't paid for daily.
+// remembered (SignalCheck) so they aren't paid for daily: for 30 days, or 4 when
+// the search found no company or no location (lib/triggerEvents.js).
 const LEADERSHIP_NEWS = [
   { query: 'appoints "Chief Information Officer" OR "Chief Technology Officer" OR "Chief Digital Officer"', edition: 'US' },
   { query: 'names new CIO OR CTO', edition: 'US' },
@@ -1897,7 +1898,6 @@ const ACQUISITION_NEWS = [
   { query: '"completes acquisition of"', edition: 'GB' },
 ];
 const MAX_TRIGGER_PROFILES = 35;
-const SIGNAL_RECHECK_DAYS = 30;
 
 const TRIGGER_WHY = {
   leadership: (role) => `New ${role}: new technology and finance leaders usually review vendors and start projects in their first months`,
@@ -1953,9 +1953,9 @@ export async function discoverTriggerLeads(seenCompanies) {
     console.error(`   ⚠️  ${what} failed (${status || error?.message}); not remembered, retried next scan`);
   };
   const recent = await prisma.signalCheck
-    .findMany({ where: { checkedAt: { gte: new Date(Date.now() - SIGNAL_RECHECK_DAYS * 86400000) } }, select: { key: true } })
+    .findMany({ where: { checkedAt: { gte: new Date(Date.now() - RECHECK_DAYS * 86400000) } }, select: { key: true, outcome: true, checkedAt: true } })
     .catch(() => []);
-  const checkedBefore = new Set(recent.map((row) => row.key));
+  const checkedBefore = new Set(recent.filter((row) => stillRemembered(row)).map((row) => row.key));
   const remember = (key, source, outcome) => {
     countSkip(outcome);
     return rememberCheck(key, source, outcome);
@@ -2047,14 +2047,17 @@ export async function discoverTriggerLeads(seenCompanies) {
     const name = event.company;
     const lob = event.lob || 'ERP';
     try {
-      const profile = await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch((error) => {
+      let searchFailed = false;
+      const profile = await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}`, allowFullerName: true }).catch((error) => {
         noteError(`Company profile for ${name}`, error);
+        searchFailed = true;
         return null;
       });
       stats.checked++;
       if (!profile) {
-        // Not remembered: "not found" can also mean the search providers were unavailable.
-        countSkip('company profile not found');
+        // A search that failed says nothing about the company: not remembered.
+        if (searchFailed) countSkip('company profile not found');
+        else await remember(key, item.type, 'company profile not found');
         console.log(`   ⏭️  Skipped: ${name} (company profile not found)`);
         return;
       }
@@ -2062,7 +2065,7 @@ export async function discoverTriggerLeads(seenCompanies) {
       const geo = classifyGeography({ locations: [profile.headquarters], text: item.title });
       const result = await triggerQualifies({ name, title: item.title, lob, profile, industry, geo, ambiguousCio: !!event.ambiguous });
       if (result.skip) {
-        await remember(key, item.type, result.skip);
+        await remember(key, item.type, rememberedReason(result.skip, profile));
         console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);
         return;
       }
@@ -2072,6 +2075,13 @@ export async function discoverTriggerLeads(seenCompanies) {
       if (checked.match.skip) {
         await remember(key, item.type, `another company with the same name: ${checked.match.reason}`);
         console.log(`   ⏭️  Skipped: ${name} (another company with the same name: ${checked.match.reason})`);
+        return;
+      }
+      // A company found under a longer name is a guess until the article agrees.
+      if (profile.fullerName && checked.match.status !== 'match') {
+        const reason = `not confirmed that it is ${profile.fullerName}`;
+        await remember(key, item.type, reason);
+        console.log(`   ⏭️  Skipped: ${name} (${reason})`);
         return;
       }
       const date = item.published_date.slice(0, 10);
