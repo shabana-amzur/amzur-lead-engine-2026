@@ -566,6 +566,18 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 than a buyer.
               </div>
             )}
+              {signals.companyMatch?.status === 'review' && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <p className="font-semibold">Review required: is this the right company?</p>
+                  <p className="mt-1">{signals.companyMatch.reason} Another company may have the same name.</p>
+                  <p className="mt-1">Read the article and check the website and contacts before you reach out.</p>
+                </div>
+              )}
+              {signals.companyMatch?.detailsRemoved && (
+                <div className="rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+                  Company details are left out: the ones found were for a different company with the same name.
+                </div>
+              )}
               <NewJobs lead={lead} />
               <section className="bg-white border border-gray-200 rounded-lg p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

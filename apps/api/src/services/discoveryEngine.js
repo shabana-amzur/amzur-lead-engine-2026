@@ -27,7 +27,8 @@ import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../l
 import { sendScanAlert } from '../lib/alerts';
 import { validatePendingLeads } from '../lib/eligibilityAgent';
 import { enrichNewLeads } from '../lib/autoEnrichCompanies';
-import { resolveNewsLinks } from '../lib/newsArticle';
+import { resolveNewsLinks, findStory } from '../lib/newsArticle';
+import { checkCompany } from '../lib/companyMatch';
 import { techCompanyReason, softwareCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
@@ -1605,6 +1606,26 @@ async function inBatches(items, size, task) {
   return out;
 }
 
+/**
+ * Is the company found by name the one in the news? (lib/companyMatch.js, user
+ * 2026-12-14.) Run only for a company about to be saved: one free Brave search,
+ * the same one that finds the article link, so that isn't looked up again.
+ * When the search fails the headline alone is compared: usually "review".
+ * @returns {Promise<{ match: object, article: object }>} `article`: signals to save with the lead
+ */
+async function checkNewsCompany({ name, item, profile, board = null }) {
+  const at = new Date().toISOString();
+  const found = await findStory({ title: item.title, publisher: item.publisher }).catch((error) => {
+    console.error(`   Article lookup for ${name} failed: ${error.message}`);
+    return null;
+  });
+  const match = checkCompany({ name, story: found?.text || item.title || '', profile, board });
+  return { match: { ...match, checkedAt: at }, article: found ? { articleUrl: found.url, articleChecked: at } : {} };
+}
+
+/** What the lead keeps of the check. */
+const companyMatchSignal = ({ status, reason, profileWrong, checkedAt }) => ({ status, reason, ...(profileWrong ? { detailsRemoved: true } : {}), checkedAt });
+
 export async function discoverFundedLeads(seenCompanies) {
   const stats = { headlines: 0, companies: 0, boards: 0, qualified: 0, saved: 0 };
   const news = (
@@ -1670,160 +1691,177 @@ export async function discoverFundedLeads(seenCompanies) {
       const hiringIn = [...new Set(it.flatMap((job) => job.locations || [job.location]).filter(Boolean))].slice(0, 6);
       const itPostings = it.reduce((sum, job) => sum + (job.postings || 1), 0);
 
-      const profile = await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch(() => null);
-      const industry = classifyIndustry(`${name} ${item.title} ${profile?.linkedinIndustry || ''} ${profile?.description || ''}`, name);
-      const tooLarge = largeEnterpriseReason(name, profile?.employees);
-      if (tooLarge) {
-        console.log(`   ⏭️  Skipped: ${name} (${tooLarge})`);
-        continue;
-      }
-      const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website });
-      if (publicBody) {
-        console.log(`   ⏭️  Skipped: ${name} (${publicBody}: public sector)`);
-        continue;
-      }
-      if (isServicesFirm(profile?.linkedinIndustry)) {
-        console.log(`   ⏭️  Skipped: ${name} (IT services / staffing firm: a competitor, not a buyer)`);
-        continue;
-      }
-      // IT and software companies are not leads (2026-12-03).
-      const fundedCompany = await withAiIndustry(name, profile, item.title);
-      const defenseFunded = companyDefenseReason(name, fundedCompany, item.title, item.publisher);
-      if (defenseFunded) {
-        console.log(`   ⏭️  Skipped: ${name} (${defenseFunded})`);
-        continue;
-      }
-      const techFunded = techCompanyReason({ industry, signals: { company: fundedCompany, searchContext: item.title } });
-      if (techFunded) {
-        console.log(`   ⏭️  Skipped: ${name} (${techFunded})`);
-        continue;
-      }
-      // Software / SaaS companies are no Extended Team opportunity (2026-12-13);
-      // for other services (AI, Application Development ...) they still count.
-      const softwareFunded = lob === 'Extended' ? softwareCompanyReason({ signals: { company: fundedCompany } }) : null;
-      if (softwareFunded) {
-        console.log(`   ⏭️  Skipped: ${name} (${softwareFunded}: not an Extended Team opportunity)`);
-        continue;
-      }
-      // Extended Team needs a sign of outside help, not just direct hires (2026-12-13).
-      const fundedBoard = lob === 'Extended' ? await openItRoles(board.url).catch(() => null) : null;
-      const indiaFunded = indiaHiring(fundedBoard);
-      if (indiaFunded) {
-        console.log(`   ⏭️  Skipped: ${name} (${indiaFunded})`);
-        continue;
-      }
-      if (lob === 'Extended' && !teamOutsideHelp(fundedBoard)) {
-        console.log(`   ⏭️  Skipped: ${name} (direct hires only: no contract roles or staffing-vendor wording on its board)`);
-        continue;
-      }
-      // Location: the company's HQ, else the headline, else where it's hiring.
-      let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
-      if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
-      if (geo.region === 'Unknown' || isOutsideRegion(geo.region)) {
-        console.log(`   ⏭️  Skipped: ${name} (${geo.region === 'Unknown' ? 'location unknown' : `outside target regions: ${geo.location || geo.region}`})`);
-        continue;
-      }
-      const roleText = it.map((job) => job.title).join('; ');
-      const allowed = regionAllows(geo.region, { lob, text: `${item.title} ${roleText}` });
-      if (!allowed.ok) {
-        console.log(`   ⏭️  Skipped: ${name} (${allowed.reason})`);
-        continue;
-      }
-      const icp = checkIcp({
-        companyName: name,
-        industry,
-        lob,
-        revenue: profile?.revenue ?? null,
-        employees: profile?.employees ?? null,
-        signals: { company: profile, sourceTitle: item.title, searchContext: item.title, geography: geo.region },
-      });
-      if (icp.status === 'outside') {
-        console.log(`   ⏭️  Skipped: ${name} (outside ICP: ${icp.summary})`);
-        continue;
-      }
-
-      const serviceNames = services.map((s) => `${LOB_SERVICES[s.lob] || s.lob} (${s.roles} role${s.roles === 1 ? '' : 's'})`);
-      const website = profile?.website || null;
-      const requirement = {
-        kind: 'funded',
-        headline: item.title,
-        summary: `${name} ${raised ? `raised ${raised}` : 'raised funding'} and has ${it.length} open IT role${it.length === 1 ? '' : 's'} (of ${board.jobs.length} jobs) on its careers page.`,
-        facts: [
-          ...(funding.round ? [{ label: 'Round', value: funding.round }] : []),
-          ...(funding.amount ? [{ label: 'Amount', value: funding.amount }] : []),
-          { label: 'Open IT roles', value: `${it.length} of ${board.jobs.length} jobs` },
-          { label: 'Careers page', value: board.url },
-          ...(hiringIn.length ? [{ label: 'Hiring in', value: hiringIn.join('; ') }] : []),
-          ...(item.publisher ? [{ label: 'Published by', value: item.publisher }] : []),
-        ],
-        sections: [
-          ...(skills.length ? [{ title: 'Skills and platforms they hire for', bullets: skills.slice(0, 10).map((s) => `${s.name}: ${s.roles} role${s.roles === 1 ? '' : 's'}`) }] : []),
-          { title: 'Maps to Amzur services', bullets: serviceNames },
-        ],
-        from: 'Funding news + careers page',
-      };
-      await prisma.lead.create({
-        data: {
+      // `known`: the mix-up check's result, when the details were left out.
+      const consider = async (profile, known = null) => {
+        const industry = classifyIndustry(`${name} ${item.title} ${profile?.linkedinIndustry || ''} ${profile?.description || ''}`, name);
+        const tooLarge = largeEnterpriseReason(name, profile?.employees);
+        if (tooLarge) {
+          console.log(`   ⏭️  Skipped: ${name} (${tooLarge})`);
+          return;
+        }
+        const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website });
+        if (publicBody) {
+          console.log(`   ⏭️  Skipped: ${name} (${publicBody}: public sector)`);
+          return;
+        }
+        if (isServicesFirm(profile?.linkedinIndustry)) {
+          console.log(`   ⏭️  Skipped: ${name} (IT services / staffing firm: a competitor, not a buyer)`);
+          return;
+        }
+        // IT and software companies are not leads (2026-12-03).
+        const fundedCompany = await withAiIndustry(name, profile, item.title);
+        const defenseFunded = companyDefenseReason(name, fundedCompany, item.title, item.publisher);
+        if (defenseFunded) {
+          console.log(`   ⏭️  Skipped: ${name} (${defenseFunded})`);
+          return;
+        }
+        const techFunded = techCompanyReason({ industry, signals: { company: fundedCompany, searchContext: item.title } });
+        if (techFunded) {
+          console.log(`   ⏭️  Skipped: ${name} (${techFunded})`);
+          return;
+        }
+        // Software / SaaS companies are no Extended Team opportunity (2026-12-13);
+        // for other services (AI, Application Development ...) they still count.
+        const softwareFunded = lob === 'Extended' ? softwareCompanyReason({ signals: { company: fundedCompany } }) : null;
+        if (softwareFunded) {
+          console.log(`   ⏭️  Skipped: ${name} (${softwareFunded}: not an Extended Team opportunity)`);
+          return;
+        }
+        // Extended Team needs a sign of outside help, not just direct hires (2026-12-13).
+        const fundedBoard = lob === 'Extended' ? await openItRoles(board.url).catch(() => null) : null;
+        const indiaFunded = indiaHiring(fundedBoard);
+        if (indiaFunded) {
+          console.log(`   ⏭️  Skipped: ${name} (${indiaFunded})`);
+          return;
+        }
+        if (lob === 'Extended' && !teamOutsideHelp(fundedBoard)) {
+          console.log(`   ⏭️  Skipped: ${name} (direct hires only: no contract roles or staffing-vendor wording on its board)`);
+          return;
+        }
+        // Location: the company's HQ, else the headline, else where it's hiring.
+        let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
+        if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
+        if (geo.region === 'Unknown' || isOutsideRegion(geo.region)) {
+          console.log(`   ⏭️  Skipped: ${name} (${geo.region === 'Unknown' ? 'location unknown' : `outside target regions: ${geo.location || geo.region}`})`);
+          return;
+        }
+        const roleText = it.map((job) => job.title).join('; ');
+        const allowed = regionAllows(geo.region, { lob, text: `${item.title} ${roleText}` });
+        if (!allowed.ok) {
+          console.log(`   ⏭️  Skipped: ${name} (${allowed.reason})`);
+          return;
+        }
+        const icp = checkIcp({
           companyName: name,
           industry,
-          website,
-          employees: profile?.employees ?? null,
-          revenue: profile?.revenue ?? null,
-          hq: profile?.headquarters || geo.location || null,
           lob,
-          intentSignal,
-          recommendedService: LOB_SERVICES[lob],
-          leadScore: scoreLead(industry, 72, 88),
-          source: `Funding news + careers page (${item.publisher || 'Google News'})`,
-          outreachEmail: website ? `contact@${website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')}` : null,
-          signals: {
-            leadType: 'funded_hiring',
-            techStack: [],
-            whyThisLead: [
-              `Raised funding${raised ? `: ${raised}` : ''} (${item.published_date.slice(0, 10)})`,
-              `${it.length} open IT roles on its ${board.kind} careers page`,
-              ...(skills.length ? [`Hiring for: ${skills.slice(0, 6).map((s) => s.name).join(', ')}`] : []),
-              `Maps to: ${serviceNames.join(', ')}`,
-            ],
-            funding: { ...funding, headline: item.title, url: item.url, publisher: item.publisher || null, date: item.published_date },
-            careers: {
-              board: board.kind,
-              url: board.url,
-              totalRoles: board.jobs.length,
-              itRoles: it.map((job) => ({ title: job.title, location: (job.locations || []).join('; ') || job.location || null })),
-              skills: skills.map(({ name: skill, roles }) => ({ name: skill, roles })),
-              services,
-              checkedAt: new Date().toISOString(),
+          revenue: profile?.revenue ?? null,
+          employees: profile?.employees ?? null,
+          signals: { company: profile, sourceTitle: item.title, searchContext: item.title, geography: geo.region },
+        });
+        if (icp.status === 'outside') {
+          console.log(`   ⏭️  Skipped: ${name} (outside ICP: ${icp.summary})`);
+          return;
+        }
+
+        const checked = known || (await checkNewsCompany({ name, item, profile, board }));
+        if (checked.match.skip) {
+          console.log(`   ⏭️  Skipped: ${name} (another company with the same name: ${checked.match.reason})`);
+          return;
+        }
+        if (checked.match.profileWrong && !known) {
+          console.log(`   🔀 ${name}: company details left out (another company with the same name)`);
+          // Judged again without them: size, industry and location came from the wrong company.
+          await consider(null, checked);
+          return;
+        }
+
+        const serviceNames = services.map((s) => `${LOB_SERVICES[s.lob] || s.lob} (${s.roles} role${s.roles === 1 ? '' : 's'})`);
+        const website = profile?.website || null;
+        const requirement = {
+          kind: 'funded',
+          headline: item.title,
+          summary: `${name} ${raised ? `raised ${raised}` : 'raised funding'} and has ${it.length} open IT role${it.length === 1 ? '' : 's'} (of ${board.jobs.length} jobs) on its careers page.`,
+          facts: [
+            ...(funding.round ? [{ label: 'Round', value: funding.round }] : []),
+            ...(funding.amount ? [{ label: 'Amount', value: funding.amount }] : []),
+            { label: 'Open IT roles', value: `${it.length} of ${board.jobs.length} jobs` },
+            { label: 'Careers page', value: board.url },
+            ...(hiringIn.length ? [{ label: 'Hiring in', value: hiringIn.join('; ') }] : []),
+            ...(item.publisher ? [{ label: 'Published by', value: item.publisher }] : []),
+          ],
+          sections: [
+            ...(skills.length ? [{ title: 'Skills and platforms they hire for', bullets: skills.slice(0, 10).map((s) => `${s.name}: ${s.roles} role${s.roles === 1 ? '' : 's'}`) }] : []),
+            { title: 'Maps to Amzur services', bullets: serviceNames },
+          ],
+          from: 'Funding news + careers page',
+        };
+        await prisma.lead.create({
+          data: {
+            companyName: name,
+            industry,
+            website,
+            employees: profile?.employees ?? null,
+            revenue: profile?.revenue ?? null,
+            hq: profile?.headquarters || geo.location || null,
+            lob,
+            intentSignal,
+            recommendedService: LOB_SERVICES[lob],
+            leadScore: scoreLead(industry, 72, 88),
+            source: `Funding news + careers page (${item.publisher || 'Google News'})`,
+            outreachEmail: website ? `contact@${website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')}` : null,
+            signals: {
+              leadType: 'funded_hiring',
+              techStack: [],
+              whyThisLead: [
+                `Raised funding${raised ? `: ${raised}` : ''} (${item.published_date.slice(0, 10)})`,
+                `${it.length} open IT roles on its ${board.kind} careers page`,
+                ...(skills.length ? [`Hiring for: ${skills.slice(0, 6).map((s) => s.name).join(', ')}`] : []),
+                `Maps to: ${serviceNames.join(', ')}`,
+              ],
+              funding: { ...funding, headline: item.title, url: item.url, publisher: item.publisher || null, date: item.published_date },
+              careers: {
+                board: board.kind,
+                url: board.url,
+                totalRoles: board.jobs.length,
+                itRoles: it.map((job) => ({ title: job.title, location: (job.locations || []).join('; ') || job.location || null })),
+                skills: skills.map(({ name: skill, roles }) => ({ name: skill, roles })),
+                services,
+                checkedAt: new Date().toISOString(),
+              },
+              openItRoles: {
+                itRoles: it.length,
+                itPostings,
+                itLocations: new Set(it.flatMap((job) => job.locations || []).map((place) => place.trim().toLowerCase())).size,
+                countRule: 'distinct-title',
+                totalRoles: board.jobs.length,
+                roles: it.slice(0, 40).map((job) => ({ title: job.title.trim(), location: (job.locations || []).join('; ') || job.location || null, postings: job.postings || 1 })),
+                boardUrl: board.url,
+                board: board.kind,
+                checkedAt: new Date().toISOString(),
+              },
+              searchContext: item.title,
+              dataSource: 'Google News + careers page',
+              tavilyUrl: item.url,
+              postedAt: item.published_date,
+              postedAtSource: `News feed (${item.publisher || 'Google News'})`,
+              postedAtChecked: true,
+              company: profile,
+              companyMatch: companyMatchSignal(checked.match),
+              ...checked.article,
+              companyChecked: true,
+              sourceTitle: item.title,
+              requirement,
+              requirementChecked: true,
+              geography: geo.region,
+              location: geo.location,
             },
-            openItRoles: {
-              itRoles: it.length,
-              itPostings,
-              itLocations: new Set(it.flatMap((job) => job.locations || []).map((place) => place.trim().toLowerCase())).size,
-              countRule: 'distinct-title',
-              totalRoles: board.jobs.length,
-              roles: it.slice(0, 40).map((job) => ({ title: job.title.trim(), location: (job.locations || []).join('; ') || job.location || null, postings: job.postings || 1 })),
-              boardUrl: board.url,
-              board: board.kind,
-              checkedAt: new Date().toISOString(),
-            },
-            searchContext: item.title,
-            dataSource: 'Google News + careers page',
-            tavilyUrl: item.url,
-            postedAt: item.published_date,
-            postedAtSource: `News feed (${item.publisher || 'Google News'})`,
-            postedAtChecked: true,
-            company: profile,
-            companyChecked: true,
-            sourceTitle: item.title,
-            requirement,
-            requirementChecked: true,
-            geography: geo.region,
-            location: geo.location,
           },
-        },
-      });
-      stats.saved++;
-      console.log(`      ✅ Saved ${name} (${LOB_SERVICES[lob]}): ${intentSignal}`);
+        });
+        stats.saved++;
+        console.log(`      ✅ Saved ${name} (${LOB_SERVICES[lob]}): ${intentSignal}`);
+      };
+      await consider(await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch(() => null));
     } catch (error) {
       console.error(`      ❌ Error saving funded lead ${name}:`, error.message);
     }
@@ -1927,7 +1965,7 @@ export async function discoverTriggerLeads(seenCompanies) {
       .upsert({ where: { key }, create: { key, source, outcome: outcome.slice(0, 300) }, update: { source, outcome: outcome.slice(0, 300), checkedAt: new Date() } })
       .catch(() => null);
 
-  const save = async ({ key, name, lob, industry, profile, geo, icp, website, hq, revenue, employees, intentSignal, why, trigger, requirement, url, postedAt, postedAtSource, source, title, score }) => {
+  const save = async ({ key, name, lob, industry, profile, geo, icp, website, hq, revenue, employees, intentSignal, why, trigger, requirement, url, postedAt, postedAtSource, source, title, score, checked }) => {
     seenCompanies.add(key);
     await prisma.lead.create({
       data: {
@@ -1955,6 +1993,8 @@ export async function discoverTriggerLeads(seenCompanies) {
           postedAtSource,
           postedAtChecked: true,
           company: profile,
+          companyMatch: companyMatchSignal(checked.match),
+          ...checked.article,
           companyChecked: true,
           sourceTitle: title,
           requirement,
@@ -2026,6 +2066,14 @@ export async function discoverTriggerLeads(seenCompanies) {
         console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);
         return;
       }
+      // Its size and location were read from the profile: if that is another
+      // company's, nothing about this one is confirmed.
+      const checked = await checkNewsCompany({ name, item, profile });
+      if (checked.match.skip) {
+        await remember(key, item.type, `another company with the same name: ${checked.match.reason}`);
+        console.log(`   ⏭️  Skipped: ${name} (another company with the same name: ${checked.match.reason})`);
+        return;
+      }
       const date = item.published_date.slice(0, 10);
       const leadership = item.type === 'leadership';
       const whyLine = leadership ? TRIGGER_WHY.leadership(event.role) : TRIGGER_WHY[event.role](event.role === 'acquirer' ? event.acquired : event.acquirer);
@@ -2068,6 +2116,7 @@ export async function discoverTriggerLeads(seenCompanies) {
         source: `${leadership ? 'New leader' : 'Acquisition'} news (${item.publisher || 'Google News'})`,
         title: item.title,
         score: leadership ? [60, 78] : [58, 75],
+        checked,
       });
     } catch (error) {
       console.error(`      ❌ Error checking trigger lead ${name}:`, error.message);

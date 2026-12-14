@@ -42,14 +42,20 @@ export const VENDOR_STATUS_OPTIONS = [
   { value: 'other', label: 'Hiring / asked on LinkedIn' },
 ];
 
+// News leads are looked up by name, so the details can be a namesake's: the API
+// compares them with the article (signals.companyMatch, lib/companyMatch.js).
+export const companyUnconfirmed = (lead: any): boolean => lead?.signals?.companyMatch?.status === 'review';
+
 export function vendorStatus(lead: any): 'open' | 'review' | 'other' {
+  if (companyUnconfirmed(lead)) return 'review';
   const status = lead?.signals?.vendorStatus;
   return status === 'open' || status === 'review' ? status : 'other';
 }
 
 export const needsReview = (lead: any) => vendorStatus(lead) === 'review';
 
-export const vendorStatusReason = (lead: any): string | null => lead?.signals?.vendorCheck?.reason || null;
+export const vendorStatusReason = (lead: any): string | null =>
+  (companyUnconfirmed(lead) ? `This may be a different company with the same name. ${lead.signals.companyMatch.reason || ''}`.trim() : null) || lead?.signals?.vendorCheck?.reason || null;
 
 // Ideal customer profile check from the API (lead.icp): $5M–$200M revenue (floor $5M since 2026-12-08),
 // established business, CTO / COO / CIO-level contact. Leads clearly outside

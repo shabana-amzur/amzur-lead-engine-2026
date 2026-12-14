@@ -33,21 +33,25 @@ function publisherOf(lead) {
  * title, not a Google page; a host that looks like the publisher wins.
  */
 function pickArticle(results, title, publisher) {
+  return sameStory(results, title, publisher)[0]?.url || null;
+}
+
+/** The search results that tell this story, the best copy of it first. */
+function sameStory(results, title, publisher) {
   const want = words(title);
-  if (!want.length) return null;
+  if (!want.length) return [];
   const pub = squash(publisher);
-  const scored = (results || [])
+  return (results || [])
     .map((r) => {
       const host = hostOf(r.url);
       if (!host || /(^|\.)google\.[a-z.]+$/.test(host)) return null;
       const got = new Set(words(r.title));
       const share = want.filter((w) => got.has(w)).length / want.length;
       const fromPublisher = pub.length >= 4 && squash(host).includes(pub.replace(/(com|net|org|ai)$/, '')) ? 1 : 0;
-      return { url: r.url, share, fromPublisher };
+      return { url: r.url, content: r.content || '', share, fromPublisher };
     })
     .filter((r) => r && r.share >= 0.7)
     .sort((a, b) => b.fromPublisher - a.fromPublisher || b.share - a.share);
-  return scored.length ? scored[0].url : null;
 }
 
 // A page that is gone (404 / 410). Sites that refuse scripts (403, bot
@@ -62,15 +66,23 @@ async function isGone(url) {
   }
 }
 
-/** One lead's article URL, or null when none was found (or it is gone). */
-async function findArticle({ title, publisher }, { search = searchWeb, gone = isGone } = {}) {
-  if (!title) return null;
+/**
+ * One story: its article URL (null when none was found, or it is gone) and
+ * what the search shows of it, the headline included. Excerpts only: many news
+ * sites refuse scripts. lib/companyMatch.js reads the text.
+ */
+async function findStory({ title, publisher }, { search = searchWeb, gone = isGone } = {}) {
+  if (!title) return { url: null, text: '' };
   const res = await search(`"${title}"${publisher ? ` ${publisher}` : ''}`, { only: 'brave', maxResults: 8 });
   // Brave not configured, over its monthly limit or down: not "no article".
   if (!res.provider) throw new Error((res.errors && res.errors[0] && res.errors[0].message) || 'Brave search unavailable');
-  const url = pickArticle(res.results, title, publisher);
-  return url && !(await gone(url)) ? url : null;
+  const copies = sameStory(res.results, title, publisher);
+  const url = copies[0]?.url || null;
+  return { url: url && !(await gone(url)) ? url : null, text: [title, ...copies.map((copy) => copy.content)].filter(Boolean).join(' \n ') };
 }
+
+/** One lead's article URL, or null when none was found (or it is gone). */
+const findArticle = async (story, options) => (await findStory(story, options)).url;
 
 /** Leads with a Google News link and no article lookup yet, newest first. */
 async function resolveNewsLinks(prisma, { limit = 15, until = Infinity, search, gone, log = console.log } = {}) {
@@ -100,4 +112,4 @@ async function resolveNewsLinks(prisma, { limit = 15, until = Infinity, search, 
   return { checked: Math.min(todo.length, limit), found, waiting: Math.max(0, todo.length - limit) };
 }
 
-module.exports = { resolveNewsLinks, findArticle, pickArticle, publisherOf, GOOGLE_NEWS };
+module.exports = { resolveNewsLinks, findStory, findArticle, pickArticle, publisherOf, GOOGLE_NEWS };
