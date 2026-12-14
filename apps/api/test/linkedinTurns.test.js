@@ -27,9 +27,21 @@ test('every 2 hours: each search gets its turn and a day costs about 61 credits,
     const times = lastDay.filter((t) => t.query === s.query).length;
     assert.ok(times >= (s.dailyOnly ? 0 : 1) && times <= 2, `${s.query}: ${times}`);
   }
-  assert.ok(checks.every((turn) => turn.length <= 8));
+  assert.ok(checks.every((turn) => turn.length <= 5));
   const twoDays = new Set(checks.slice(-24).flat().map((t) => t.query));
   assert.equal(twoDays.size, searches.length);
+});
+
+test('searches that all ran at once spread out: nearly every check has some', () => {
+  const runs = [{ startedAt: new Date(0), sources: Object.fromEntries(searches.map((s) => [s.query, 1])) }];
+  const counts = [];
+  for (let hour = 12; hour < 24 * 5; hour += 2) {
+    const turn = linkedInTurn(searches, runs, { now: hour * HOUR });
+    runs.push({ startedAt: new Date(hour * HOUR), sources: Object.fromEntries(turn.map((s) => [s.query, 0])) });
+    counts.push(turn.length);
+  }
+  const lastTwoDays = counts.slice(-24);
+  assert.ok(lastTwoDays.filter((n) => n === 0).length <= 1, counts.join(' '));
 });
 
 test('a search that ran today asks for the last day; after a gap, the past week', () => {

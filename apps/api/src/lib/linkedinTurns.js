@@ -14,9 +14,10 @@ const FREQUENT_HOURS = 11.5;
 const DAILY_HOURS = 22.5;
 // Last ran longer ago than this: ask for the past week, so a gap isn't missed.
 const DAY_WINDOW_HOURS = 20;
-// Twice-daily 22 + daily 17 = 61 a day, about 5 for each of the 12 checks. A few
-// more fit when checks were missed.
-const PER_SCAN = Math.max(1, parseInt(process.env.LINKEDIN_SEARCHES_PER_SCAN || '8', 10) || 8);
+// Twice-daily 22 + daily 17 = 61 a day: 5 for each of the 12 checks. With room
+// for 8 they ran in bunches and 4 or 5 checks a day had nothing to search
+// (user, 2026-12-14: nearly every check should search).
+const PER_SCAN = Math.max(1, parseInt(process.env.LINKEDIN_SEARCHES_PER_SCAN || '5', 10) || 5);
 
 /** When each search last ran, from the scan records' result counts. */
 function lastRuns(scanRuns) {
