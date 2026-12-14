@@ -17,7 +17,7 @@ import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
 import WhyLead from '@/components/WhyLead';
-import HiringTypePanel from '@/components/HiringTypePanel';
+import StaffingNeed from '@/components/StaffingNeed';
 import { isFdeRole } from '@/lib/rolePitch';
 import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
@@ -96,7 +96,9 @@ const formatDate = (iso: string) =>
 // leads often have only the headline as their "summary", and a LinkedIn
 // post's text starts with the question used as the headline. Returns null
 // when nothing meaningful is left.
-function withoutHeadline(text: string | null | undefined, headline: string | null | undefined): string | null {
+// Job posts name the role inside a sentence ("looking for a Senior QA Engineer to
+// join"): inSentence keeps it there (2026-12-14).
+function withoutHeadline(text: string | null | undefined, headline: string | null | undefined, inSentence = false): string | null {
   // LinkedIn page chrome such as "Mehul Patel | 37 comments".
   let body = (text || '').replace(/^[^|]{0,60}\|\s*\d+\s+comments?\s*/i, '').trim();
   if (!body) return null;
@@ -108,7 +110,9 @@ function withoutHeadline(text: string | null | undefined, headline: string | nul
     // The headline wherever it appears, whatever punctuation or spacing sits between its words.
     const pattern = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^a-z0-9]+'), 'i');
     const match = body.match(pattern);
-    if (match && match.index !== undefined) {
+    const partOfSentence =
+      !!match && inSentence && (/(^|\s)[a-z][\w-]*\s*$/.test(body.slice(0, match.index)) || /^\s*[a-z]/.test(body.slice((match.index || 0) + match[0].length)));
+    if (match && match.index !== undefined && !partOfSentence) {
       body = `${body.slice(0, match.index)} ${body.slice(match.index + match[0].length)}`;
     }
   }
@@ -292,7 +296,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     (signals.openItRoles.roles || []).length > 0;
   // Funded companies: their own plain-language view (components/FundedNeed.tsx, 2026-12-08).
   const fundedView = requirement?.kind === 'funded';
-  const needSummary = withoutHeadline(requirement?.summary, needHeadline);
+  const needSummary = withoutHeadline(requirement?.summary, needHeadline, requirement?.kind === 'job');
+  // IT Staffing job leads: the offer and the vendor check in one box (components/StaffingNeed.tsx, 2026-12-14).
+  const staffingView = lead.lob === 'Staffing' && requirement?.kind === 'job';
+  // What they ask for comes first; the day-to-day duties open on a click.
+  const needSections = (requirement?.sections || []).map((section) => ({
+    ...section,
+    title: staffingView && /^what they need$/i.test(section.title) ? 'Skills and experience they ask for' : section.title,
+    collapsed: staffingView && /^what the role involves$/i.test(section.title),
+  }));
+  if (staffingView) needSections.sort((a, b) => Number(a.collapsed) - Number(b.collapsed));
   const needContext = needSummary ? null : withoutHeadline(context, needHeadline);
 
   const techMentioned = TECH_KEYWORDS.filter((tech) => {
@@ -654,15 +667,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
 
                 {/* Why this is an opportunity and what to offer, in plain words (components/WhyLead.tsx). */}
-                {!fundedView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
-                {/* IT Staffing: how the company is filling the role (API lib/hiringType.js, 2026-12-11). */}
-                <HiringTypePanel lead={lead} onChange={() => mutate()} />
-                {/* IT Staffing company that's also an Extended Team prospect (API lib/hiringSignals.js extendedProspect, 2026-12-13). */}
-                {lead.lob === 'Staffing' && signals.extendedProspect?.reason && (
-                  <p className="mt-3 text-xs text-indigo-800 bg-indigo-50 border border-indigo-200 rounded px-2 py-1 inline-block">
-                    Also an Extended Team prospect: {signals.extendedProspect.reason}
-                  </p>
-                )}
+                {staffingView && <StaffingNeed lead={lead} onChange={() => mutate()} />}
+                {!fundedView && !staffingView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
 
                 {teamView || fundedView ? null : needSummary ? (
                   <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
@@ -673,9 +679,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 ) : null}
 
-                {(teamView || fundedView ? [] : requirement?.sections || []).map((section) => (
-                  <div key={section.title} className="mt-4">
-                    <h4 className="text-sm font-medium text-gray-700 mb-1.5">{section.title}</h4>
+                {(teamView || fundedView ? [] : needSections).map((section) => {
+                  const list = (
                     <ul className="space-y-1.5 text-sm text-gray-700">
                       {section.bullets.map((bullet) => {
                         // "Lead & Sales Management: lead distribution, ..." -> bold label
@@ -694,8 +699,19 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                         );
                       })}
                     </ul>
-                  </div>
-                ))}
+                  );
+                  return section.collapsed ? (
+                    <details key={section.title} className="mt-4">
+                      <summary className="cursor-pointer text-sm font-medium text-blue-700 hover:text-blue-900">{section.title}</summary>
+                      <div className="mt-1.5">{list}</div>
+                    </details>
+                  ) : (
+                    <div key={section.title} className="mt-4">
+                      <h4 className="text-sm font-medium text-gray-700 mb-1.5">{section.title}</h4>
+                      {list}
+                    </div>
+                  );
+                })}
 
                 {/* The source itself, right under what it asks for. */}
                 {!teamView && !fundedView && sourceUrl && (requirement?.sections || []).length > 0 && (
@@ -705,7 +721,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
 
                 {/* After the job's own description: the company's other open IT roles. */}
-                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} team={teamView || fundedView} leadStack={requirement?.stack} threshold={signals.leadType === 'funded_hiring' ? 2 : ['Extended', 'Offshore'].includes(lead.lob || '') ? 3 : null} />}
+                {signals.openItRoles && typeof signals.openItRoles.itRoles === 'number' && <OpenItRoles counted={signals.openItRoles} lob={lead.lob} leadRole={requirement?.headline} region={signals.geography || 'Unknown'} team={teamView || fundedView} leadStack={requirement?.stack} brief={staffingView} threshold={signals.leadType === 'funded_hiring' ? 2 : ['Extended', 'Offshore'].includes(lead.lob || '') ? 3 : null} />}
 
                 {fromLinkedIn && (requirement as any)?.hashtags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -717,7 +733,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
-                {!teamView && techMentioned.length > 0 && (
+                {!teamView && !(staffingView && (requirement?.stack || []).length > 0) && techMentioned.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-gray-500">Technologies:</span>
                     {techMentioned.map((tech) => (

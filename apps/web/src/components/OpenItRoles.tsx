@@ -56,6 +56,7 @@ export default function OpenItRoles({
   team = false,
   leadStack,
   threshold,
+  brief = false,
 }: {
   counted: Counted;
   lob?: string;
@@ -68,6 +69,8 @@ export default function OpenItRoles({
   // The distinct IT roles this kind of lead needs (3 for Extended Team / Offshore
   // job leads, 2 for funded companies); none for single-role leads.
   threshold?: number | null;
+  // IT Staffing leads: how the roles were counted goes behind a click (2026-12-14).
+  brief?: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
   const all = counted.roles || [];
@@ -117,7 +120,8 @@ export default function OpenItRoles({
           </a>
         )}
       </div>
-      <div className="mt-0.5 text-xs text-gray-500">
+      {brief && pitching && <p className="mt-0.5 text-xs text-gray-500">In blue: the Amzur service to pitch for each role.</p>}
+      {!brief && <div className="mt-0.5 text-xs text-gray-500">
         {counted.itRoles} {counted.countRule === 'distinct-title' ? 'distinct ' : 'open '}IT role{counted.itRoles === 1 ? '' : 's'}
         {counted.countRule === 'distinct-title' && typeof counted.itPostings === 'number' &&
           ` (${counted.itPostings} posting${counted.itPostings === 1 ? '' : 's'}${counted.itLocations ? ` in ${counted.itLocations} location${counted.itLocations === 1 ? '' : 's'}` : ''})`}
@@ -138,7 +142,7 @@ export default function OpenItRoles({
             stack its posting asks for.
           </span>
         </details>
-      </div>
+      </div>}
       {typeof threshold === 'number' && counted.countRule === 'distinct-title' && (
         <p className={`mt-1.5 text-xs font-medium ${qualifies ? 'text-green-700' : 'text-amber-700'}`}>
           {counted.itRoles >= threshold

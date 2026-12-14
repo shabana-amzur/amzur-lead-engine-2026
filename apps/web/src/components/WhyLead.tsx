@@ -72,8 +72,6 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
   const roles: number | null = typeof s.openItRoles?.itRoles === 'number' ? s.openItRoles.itRoles : null;
   const headline: string = String(s.requirement?.headline || s.sourceTitle || lead.intentSignal || '').trim();
   const place = firstPlace(s.location);
-  // The team's "Vendor use confirmed" tick (IT Staffing) outranks what the posting says.
-  const vendorConfirmed = !!s.workflow?.vendorConfirmed;
   let why: ReactNode = null;
   let offer: string | null = (lob && PROJECT_OFFER[lob]) || null;
 
@@ -141,20 +139,6 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
           {company} is <B>hiring {roles} IT roles</B>
           {hiringIn.length ? ` (hiring in ${hiringIn.join(', ')})` : ''}. Hiring that many people one by one takes months, and the
           work waits until each seat is filled.
-        </>
-      );
-    } else if (lob === 'Staffing') {
-      why = (
-        <>
-          {company} is <B>hiring {role ? `${article(role)} ${role}` : 'for an IT role'}</B>
-          {place ? ` in ${place}` : ''}
-          {others}. Until the role is filled the work waits, and a vetted engineer can start sooner than a new hire.
-          {/* A contract job isn't by itself a staffing need (hiring type, 2026-12-11). */}
-          {vendorConfirmed && ' Your team has confirmed they use staffing vendors.'}
-          {!vendorConfirmed && s.hiringType?.type === 'external_staffing' && ' The posting shows they engage staffing vendors for this role.'}
-          {!vendorConfirmed && s.hiringType?.type === 'unclear' && ' The posting doesn’t say whether they use staffing vendors: confirm that before pitching.'}
-          {!vendorConfirmed && s.hiringType?.type === 'direct_contract' &&
-            ' They hire this contractor directly (as their own employee), so it is not a confirmed staffing need: ask whether they also use staffing vendors.'}
         </>
       );
     } else {

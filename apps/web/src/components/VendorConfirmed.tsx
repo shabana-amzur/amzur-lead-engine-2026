@@ -36,13 +36,13 @@ export default function VendorConfirmed({ lead, onChange }: { lead: any; onChang
 
   const on = saved && workflow.vendorConfirmedAt ? new Date(workflow.vendorConfirmedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   return (
-    <div className="mt-3 border-t border-gray-100 pt-3">
+    <div className="mt-1.5">
       <label className={`flex items-start gap-2 text-sm ${user ? 'cursor-pointer text-gray-800' : 'text-gray-500'}`}>
         <input type="checkbox" checked={checked} disabled={!user || saving} onChange={toggle} className="mt-0.5 h-4 w-4 accent-green-600" />
         <span>
-          Vendor use confirmed <span className="text-gray-500">(adds 10 points unless the posting already says so)</span>
+          Vendor use confirmed <span className="text-gray-500">(+10 points)</span>
           <span className="block text-xs text-gray-500">
-            {saved ? `Confirmed by ${workflow.vendorConfirmedBy}${on ? ` on ${on}` : ''}` : user ? 'Tick when the company has said it takes candidates from staffing vendors.' : 'Sign in with Google to confirm.'}
+            {saved ? `Confirmed by ${workflow.vendorConfirmedBy}${on ? ` on ${on}` : ''}` : user ? 'Tick once they tell you they use staffing vendors.' : 'Sign in with Google to confirm.'}
           </span>
         </span>
       </label>
