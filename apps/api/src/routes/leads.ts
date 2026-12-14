@@ -79,7 +79,7 @@ function withChecks(rawLead: any) {
   const erpOpportunity = netsuiteOpportunity(lead);
   // NetSuite job postings / pages: end user, provider or unverified, with the evidence (2026-12-07).
   const netsuiteRelation = netsuiteRelationship(lead);
-  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, websiteService, secondaryServices, noItTeam, eligibility, erpOpportunity, netsuiteRelation, ...(enquiry ? { enquiry } : {}) };
+  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, ...(score.classification ? { scoreClass: score.classification, scoreNote: score.note, contactScore: score.contactScore } : {}), websiteService, secondaryServices, noItTeam, eligibility, erpOpportunity, netsuiteRelation, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)
@@ -1025,6 +1025,21 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
       workflow.verifiedAt = verified ? new Date().toISOString() : null;
       workflow.verifiedBy = verified ? who : null;
       workflow.verifiedByEmail = verified ? user.email : null;
+    }
+    // IT Staffing: someone confirmed the company uses staffing vendors, which job
+    // posts rarely say (user, 2026-12-14). Counts in the score (lib/staffingScore.js).
+    if (body.vendorConfirmed !== undefined) {
+      if (lead.lob !== 'Staffing') return res.status(400).json({ error: 'Only IT Staffing leads have a vendor check' });
+      const user = signedInUser(req);
+      if (!user) return res.status(401).json({ error: 'Sign in with Google to confirm vendor use.' });
+      req.user = { userId: user.userId, email: user.email };
+      const confirmed = body.vendorConfirmed === true;
+      const who = user.name || user.email;
+      if (confirmed !== !!workflow.vendorConfirmed) entries.push(['vendor_confirmed', confirmed ? `Confirmed they use staffing vendors (${who})` : `Vendor confirmation removed (${who})`]);
+      workflow.vendorConfirmed = confirmed;
+      workflow.vendorConfirmedAt = confirmed ? new Date().toISOString() : null;
+      workflow.vendorConfirmedBy = confirmed ? who : null;
+      workflow.vendorConfirmedByEmail = confirmed ? user.email : null;
     }
     // Follow-up on a verified lead: email sent, call scheduled (with whom) and
     // lead status. Needs Google sign-in and a verified lead (lib/followUp.js).

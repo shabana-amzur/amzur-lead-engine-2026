@@ -3,6 +3,8 @@
 // hiring type, the evidence, benefits found, vendor signals found, the
 // confidence and the reason.
 
+import VendorConfirmed from '@/components/VendorConfirmed';
+
 const TONE: Record<string, string> = {
   external_staffing: 'bg-green-50 text-green-800 border-green-200',
   unclear: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -41,7 +43,7 @@ export function HiringTypeTag({ lead }: { lead: any }) {
   );
 }
 
-export default function HiringTypePanel({ lead }: { lead: any }) {
+export default function HiringTypePanel({ lead, onChange }: { lead: any; onChange?: () => void }) {
   const h = lead?.signals?.hiringType;
   if (lead?.lob !== 'Staffing' || !h?.type) return null;
   const list = (items: string[] | undefined) => (items && items.length ? items.join(', ') : 'None found');
@@ -79,6 +81,7 @@ export default function HiringTypePanel({ lead }: { lead: any }) {
           {NEXT_STEP[h.type]}
         </p>
       )}
+      <VendorConfirmed lead={lead} onChange={onChange} />
     </div>
   );
 }

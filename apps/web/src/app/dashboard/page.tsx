@@ -18,6 +18,7 @@ import { HiringTypeTag } from '@/components/HiringTypePanel';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
+import { isHighScore, scoreClassLabel, scoreTone } from '@/lib/scoreTone';
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 
 // The dashboard's view (filters, sidebar view, scroll position) is kept for
@@ -63,7 +64,8 @@ const SCORE_OPTIONS = [
   { value: '0', label: '0' },
 ];
 const scoreBand = (lead: any) => (lead.leadScore >= 75 ? '75+' : lead.leadScore > 0 ? 'under-75' : '0');
-const isHighIntent = (lead: any) => lead.leadScore >= 75 && vendorStatus(lead) !== 'review';
+// IT Staffing: High Priority (80+) counts as high intent (2026-12-14).
+const isHighIntent = (lead: any) => isHighScore(lead) && vendorStatus(lead) !== 'review';
 // 'latest-scan': the leads the latest scan that found any added (lead.isNew from the API).
 const QUICK_LABELS: Record<string, string> = { 'new-today': 'New today', 'high-intent': 'High intent (75+)', 'latest-scan': 'New from the latest scan' };
 
@@ -732,12 +734,6 @@ export default function DashboardPage() {
     );
   };
 
-  const getScoreClass = (score: number) => {
-    if (score >= 75) return 'bg-emerald-100 text-emerald-800';
-    if (score >= 55) return 'bg-amber-100 text-amber-800';
-    return 'bg-red-100 text-red-800';
-  };
-
 
   const latestScan = scanData?.scan;
   const scanHistory = historyData?.scans || [];
@@ -1357,10 +1353,11 @@ export default function DashboardPage() {
                             {leadRegion(lead) !== 'Unknown' ? `${regionLabel(leadRegion(lead))}${shortLocation(lead.signals?.location) ? ` · ${shortLocation(lead.signals?.location)}` : ''}` : 'Location unknown'}
                           </div>
                         </div>
-                        <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono text-xs font-medium ${getScoreClass(lead.leadScore)}`}>
+                        <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono text-xs font-medium ${scoreTone(lead, 'soft')}`} title={scoreClassLabel(lead) || undefined}>
                           {lead.leadScore}
                         </span>
                       </div>
+                      {scoreClassLabel(lead) && <div className="mt-1 text-right text-[10px] text-gray-600">{scoreClassLabel(lead)}</div>}
                       <p className="mt-2 text-sm text-gray-700">{lead.intentSignal || 'N/A'}</p>
                       {lead.signals?.netsuiteHiring && (
                         <span className="mt-1 inline-flex text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">NetSuite hiring signal</span>
@@ -1639,9 +1636,11 @@ export default function DashboardPage() {
                           )}
                         </td>
                         <td className="px-3 py-3 align-middle">
-                          <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full text-xs font-medium font-mono ${getScoreClass(lead.leadScore)}`}>
+                          <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full text-xs font-medium font-mono ${scoreTone(lead, 'soft')}`} title={scoreClassLabel(lead) || undefined}>
                             {lead.leadScore}
                           </span>
+                          {/* IT Staffing: High Priority / Qualified / Potential / Low Priority. */}
+                          {scoreClassLabel(lead) && <div className="mt-1 text-[10px] leading-tight text-gray-600">{scoreClassLabel(lead)}</div>}
                         </td>
                         <td className="px-3 py-3 align-middle text-xs text-gray-500">
                           {(() => {

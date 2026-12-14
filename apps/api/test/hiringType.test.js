@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { classifyHiring } = require('../src/lib/hiringType');
-const { scoreLead } = require('../src/lib/leadScore');
 
 // Reference cases from the user's spec (2026-12-11), quoting the real postings.
 const SONY =
@@ -54,12 +53,4 @@ test('the word contract, duration or hourly pay alone never decide; no benefits 
   assert.equal(classifyHiring({ title: 'Java Developer (Contract)', text: '12-month contract, $90/hr, possible extension.', contract: true }).type, 'unclear');
   assert.equal(classifyHiring({ title: 'Java Developer (Contract)', text: 'Contractors are not eligible for benefits.', contract: true }).type, 'unclear');
   assert.equal(classifyHiring({ title: 'Java Developer', text: 'Full-time with medical, dental and vision.', contract: false }).type, 'direct_permanent');
-});
-
-test('IT Staffing intent points follow the hiring type', () => {
-  const lead = (type) => ({ lob: 'Staffing', intentSignal: 'Hiring Data Engineer (Contract)', leadScore: 0, signals: { tavilyUrl: 'https://job-boards.greenhouse.io/x/jobs/1', ...(type ? { hiringType: { type } } : {}) } });
-  const intent = (l) => scoreLead(l).breakdown.find((row) => /staffing|vendor|contract|IT roles/i.test(row.label));
-  assert.match(intent(lead('external_staffing')).label, /staffing vendors/);
-  assert.ok(intent(lead('external_staffing')).points > intent(lead('unclear')).points);
-  assert.ok(intent(lead('unclear')).points > intent(lead('direct_contract')).points);
 });

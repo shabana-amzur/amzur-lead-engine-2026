@@ -18,17 +18,14 @@
 //   Target region        up to 10  USA 10 (first priority); UAE, Europe or Africa tier 1 5; Africa tier 2 3
 //   Contact found            5     a decision maker's email revealed
 //
-// IT Staffing has its own points (user, 2026-12-14: "ICP is not same for all
-// the LOBs"), see staffingBreakdown: vendor intent up to 35, IT Staffing ICP 25,
-// role fit 15, recency 15, USA 5, contact 5. No industry points (IT Staffing
-// takes any industry) and none for service words in the job text.
+// IT Staffing has its own model (user, 2026-12-14: "ICP is not same for all the
+// LOBs"): lib/staffingScore.js. Website enquiries about staffing stay here.
 // CommonJS so scripts can require it too.
 const { maxAgeFor, isHiringLead } = require('../config/recency');
 const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
 const { icpRules } = require('./icp');
-const { staffingPlatformRole, isItRole } = require('./staffing');
-const { cleanJobTitle } = require('./jobIntent');
+const { scoreStaffing } = require('./staffingScore');
 const industryConfig = require('../config/industries.json');
 
 const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.priority).map((i) => i.name));
@@ -139,15 +136,6 @@ function intentPoints(lead, signals) {
     return jobOutsideHelp(lead, signals) ? [15, 'NetSuite hire with a sign of outside help'] : [10, 'One NetSuite hire (a potential need, not a confirmed buyer)'];
   }
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {
-    // IT Staffing: a contract job isn't by itself a staffing opportunity
-    // (user, 2026-12-11): the hiring type (lib/hiringType.js) decides the intent.
-    if (lead.lob === 'Staffing') {
-      const type = signals.hiringType?.type;
-      if (type === 'external_staffing') return [30, 'Engages staffing vendors for this role'];
-      if (type === 'direct_contract') return [5, 'Direct contract hire: the company employs the contractor itself'];
-      if (type === 'unclear') return [12, 'Contract IT role; vendor intent unverified'];
-      return [20, 'Hiring IT roles that IT Staffing can fill'];
-    }
     const team = TEAM_LOBS.has(lead.lob) && signals.leadType !== 'funded_hiring' ? teamIntent(signals) : null;
     if (team) return team;
     const hint = jobOutsideHelp(lead, signals);
@@ -177,48 +165,6 @@ function contactItem(signals) {
   return { label: contact ? 'Decision maker’s email revealed' : 'No contact revealed yet', points: contact ? 5 : 0, max: 5 };
 }
 
-// IT Staffing's priority skill families (the IT Staffing slide, 2026-12-11):
-// Fabric / Databricks and Salesforce / ServiceNow (staffingPlatformRole), and
-// full-stack and AI-enabled engineering.
-const PRIORITY_STAFFING_TITLE = /\b(full[- ]?stack|ai|ml|machine learning|llm|gen ?ai|generative ai|agentic)\b/i;
-
-function staffingRoleItem(lead, signals) {
-  const req = signals.requirement || {};
-  const title = cleanJobTitle(req.headline || signals.sourceTitle || '', lead.companyName || '');
-  const text = [req.summary, ...(req.sections || []).flatMap((s) => s.bullets || []), signals.searchContext].filter(Boolean).join(' ');
-  if (staffingPlatformRole({ title, text }) || PRIORITY_STAFFING_TITLE.test(title)) return { label: `Priority IT Staffing skill: ${title}`, points: 15, max: 15 };
-  if (isItRole(title)) return { label: `Core IT role: ${title}`, points: 10, max: 15 };
-  return { label: 'Role not matched to an IT Staffing skill', points: 5, max: 15 };
-}
-
-// IT Staffing (2026-12-14): whether they use staffing vendors matters most, then
-// the IT Staffing ICP. A size known only from headcount isn't a full match.
-function staffingBreakdown(lead, signals, icp) {
-  const [intent, label] = intentPoints(lead, signals);
-  const status = icp?.status || 'unverified';
-  const name = icpName(lead, signals);
-  const revenue = lead.revenue ?? signals.company?.revenue;
-  const revenueKnown = typeof revenue === 'number' && revenue > 0;
-  return [
-    // Confirmed vendor use (30 of 30 elsewhere) is the full 35 here.
-    { label, points: intent === 30 ? 35 : intent, max: 35 },
-    {
-      label:
-        status === 'match'
-          ? `Matches the ${name}${revenueKnown ? '' : ' by headcount (revenue not confirmed)'}`
-          : status === 'outside'
-            ? `Outside the ${name}`
-            : `${name} not verified yet`,
-      points: status === 'match' ? (revenueKnown ? 25 : 20) : status === 'outside' ? 0 : 10,
-      max: 25,
-    },
-    staffingRoleItem(lead, signals),
-    recencyItem(lead, signals),
-    normalizeRegion(signals.geography) === 'USA' ? { label: 'In the USA (IT Staffing is USA only)', points: 5, max: 5 } : { label: 'Not confirmed in the USA', points: 0, max: 5 },
-    contactItem(signals),
-  ];
-}
-
 const total = (breakdown) => Math.min(100, breakdown.reduce((sum, item) => sum + item.points, 0));
 
 /**
@@ -236,8 +182,7 @@ function scoreLead(lead, icp) {
   }
 
   if (lead.lob === 'Staffing' && signals.leadType !== 'inbound_form') {
-    const items = staffingBreakdown(lead, signals, icp);
-    return { score: total(items), breakdown: items };
+    return scoreStaffing(lead, icp);
   }
 
   const [intent, intentLabel] = intentPoints(lead, signals);

@@ -4,7 +4,7 @@
 // breakdown, Verified / Not relevant, and (verified leads only) follow-up:
 // email sent, call scheduled with whom, lead status. (Owner and next action
 // are hidden for now; the API still supports them via PATCH /api/leads/:id/workflow.)
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
@@ -12,9 +12,22 @@ import LeadNotes from '@/components/LeadNotes';
 import NotRelevantReason from '@/components/NotRelevantReason';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { useMarketingUser } from '@/lib/marketingUser';
+import { scoreClassLabel, scoreTone } from '@/lib/scoreTone';
 
-export const scoreClass = (score: number) =>
-  score >= 75 ? 'bg-emerald-600 text-white' : score >= 55 ? 'bg-amber-500 text-white' : 'bg-gray-400 text-white';
+// One signal under a score category, with what it was based on.
+function SignalRow({ signal, showEvidence = true }: { signal: any; showEvidence?: boolean }) {
+  return (
+    <tr>
+      <td className={`py-0.5 pl-4 text-xs ${signal.points ? 'text-gray-700' : 'text-gray-400'}`}>
+        {signal.label}
+        {showEvidence && signal.evidence && <span className="text-gray-500"> · {signal.evidence}</span>}
+      </td>
+      <td className={`whitespace-nowrap py-0.5 text-right font-mono text-xs ${signal.points ? 'text-gray-700' : 'text-gray-400'}`}>
+        +{signal.points} <span className="text-gray-400">/ {signal.max}</span>
+      </td>
+    </tr>
+  );
+}
 
 // embedded: inside the lead page's header card (a row under a divider, no card of its own).
 export default function LeadActionBar({ lead, onChange, embedded = false }: { lead: any; onChange?: () => void; embedded?: boolean }) {
@@ -26,12 +39,17 @@ export default function LeadActionBar({ lead, onChange, embedded = false }: { le
     <section className={embedded ? 'border-t border-gray-100 px-4 py-3 sm:px-6' : 'bg-white border border-gray-200 rounded-lg p-4 mb-4'}>
       <div className="flex flex-wrap items-center gap-4">
         <button type="button" onClick={() => setShowScore((v) => !v)} className="flex items-center gap-3 text-left" title="Show how the score is calculated">
-          <span className={`inline-flex items-center justify-center w-12 h-12 rounded-full text-lg font-semibold ${scoreClass(lead.leadScore)}`}>
+          <span className={`inline-flex items-center justify-center w-12 h-12 rounded-full text-lg font-semibold ${scoreTone(lead, 'solid')}`}>
             {lead.leadScore}
           </span>
           <span className="text-sm text-gray-700 leading-tight">
             Lead score <span className="text-gray-400">/ 100</span>
-            <br />
+            {/* IT Staffing: the band and what to do next (API lib/staffingScore.js). */}
+            {scoreClassLabel(lead) && (
+              <span className={`ml-2 rounded px-1.5 py-0.5 text-xs font-medium ${scoreTone(lead, 'soft')}`}>{scoreClassLabel(lead)}</span>
+            )}
+            {lead.scoreClass && <span className="block text-xs text-gray-500">Next: {lead.scoreClass.action.toLowerCase()}</span>}
+            {!lead.scoreClass && <br />}
             <span className="text-xs text-blue-600">{showScore ? 'Hide breakdown' : 'Why this score?'}</span>
           </span>
         </button>
@@ -79,19 +97,41 @@ export default function LeadActionBar({ lead, onChange, embedded = false }: { le
           <table className="w-full text-sm">
             <tbody>
               {lead.scoreBreakdown.map((item: any) => (
-                <tr key={item.label} className="border-b border-gray-50 last:border-0">
-                  <td className="py-1 text-gray-700">{item.label}</td>
-                  <td className={`py-1 text-right font-mono ${item.points ? 'text-gray-900' : 'text-gray-400'}`}>
-                    +{item.points} <span className="text-gray-400">/ {item.max}</span>
-                  </td>
-                </tr>
+                <Fragment key={item.label}>
+                  <tr className="border-b border-gray-50 last:border-0">
+                    <td className={item.signals ? 'pt-3 pb-1 font-medium text-gray-900' : 'py-1 text-gray-700'}>{item.label}</td>
+                    <td className={`${item.signals ? 'pt-3 pb-1 font-medium' : 'py-1'} text-right font-mono ${item.points ? 'text-gray-900' : 'text-gray-400'}`}>
+                      +{item.points} <span className="text-gray-400">/ {item.max}</span>
+                    </td>
+                  </tr>
+                  {(item.signals || []).map((signal: any) => <SignalRow key={signal.label} signal={signal} />)}
+                </Fragment>
               ))}
               <tr>
                 <td className="pt-2 font-medium text-gray-900">Total</td>
                 <td className="pt-2 text-right font-mono font-semibold">{lead.leadScore} / 100</td>
               </tr>
+              {lead.scoreNote && (
+                <tr>
+                  <td colSpan={2} className="pt-1 text-xs text-gray-600">{lead.scoreNote}</td>
+                </tr>
+              )}
             </tbody>
           </table>
+          {/* IT Staffing: how easily the team can reach a decision maker. Not part of the lead score. */}
+          {lead.contactScore && (
+            <table className="mt-4 w-full border-t border-gray-200 text-sm">
+              <tbody>
+                <tr>
+                  <td className="pt-3 pb-1 font-medium text-gray-900">
+                    Contact score <span className="font-normal text-gray-500">(separate){lead.contactScore.person ? ` · ${lead.contactScore.person}` : ' · no contact found yet'}</span>
+                  </td>
+                  <td className="pt-3 pb-1 text-right font-mono font-semibold">{lead.contactScore.score} / 100</td>
+                </tr>
+                {lead.contactScore.breakdown.map((signal: any) => <SignalRow key={signal.label} signal={signal} showEvidence={false} />)}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
     </section>

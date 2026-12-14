@@ -18,6 +18,8 @@ const { scoreLead } = require('./leadScore');
 const { shownInMainList } = require('./leadVisibility');
 
 const HOT_SCORE = 75;
+// IT Staffing's High Priority starts at 80 (lib/staffingScore.js, 2026-12-14).
+const isHot = ({ lead, score }) => score >= (lead.lob === 'Staffing' ? 80 : HOT_SCORE);
 // Both marketing inboxes (marketing@ added 2026-12-03) and Shabana (2026-12-07).
 const DEFAULT_TO = 'social@amzur.com, marketing@amzur.com, shabana.sheik@amzur.com';
 const DEFAULT_DASHBOARD = 'https://amzur-lead-engine-2026.vercel.app';
@@ -56,6 +58,7 @@ function leadLines(item, dashboard) {
   return {
     name: lead.companyName,
     score,
+    hot: isHot(item),
     service: LOB_LABELS[lead.lob] || lead.lob || 'Service to be confirmed',
     signal: lead.intentSignal || s.sourceTitle || '',
     where: [s.location, s.geography && s.geography !== 'Unknown' ? s.geography : null].filter(Boolean).join(' · '),
@@ -67,8 +70,8 @@ function leadLines(item, dashboard) {
 
 /** Subject, text and HTML for the email. */
 function composeAlert(items, { dashboard = DEFAULT_DASHBOARD, scanAt = new Date() } = {}) {
-  const hot = items.filter((item) => item.score >= HOT_SCORE);
-  const rest = items.filter((item) => item.score < HOT_SCORE);
+  const hot = items.filter(isHot);
+  const rest = items.filter((item) => !isHot(item));
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const subject = hot.length
     ? `${plural(hot.length, 'hot lead')} (75+) · ${plural(items.length, 'new lead')} found · Amzur Lead Engine`
@@ -93,7 +96,7 @@ function composeAlert(items, { dashboard = DEFAULT_DASHBOARD, scanAt = new Date(
         <tr><td style="padding:10px 0;border-bottom:1px solid #eee;vertical-align:top">
           <div style="font-size:14px;font-weight:600;color:#111">
             <a href="${escapeHtml(r.link)}" style="color:#111;text-decoration:none">${escapeHtml(r.name)}</a>
-            <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;font-size:12px;background:${r.score >= HOT_SCORE ? '#d1fae5;color:#065f46' : '#fef3c7;color:#92400e'}">${r.score}</span>
+            <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;font-size:12px;background:${r.hot ? '#d1fae5;color:#065f46' : '#fef3c7;color:#92400e'}">${r.score}</span>
             ${r.review ? '<span style="margin-left:6px;font-size:11px;color:#b45309">Review required</span>' : ''}
           </div>
           <div style="font-size:13px;color:#444;margin-top:3px">${escapeHtml(r.signal)}</div>
@@ -151,7 +154,7 @@ function transport() {
 async function sendScanAlert({ prisma, since, scanAt = new Date() }) {
   const found = await prisma.lead.findMany({ where: { discoveredAt: { gte: since } } });
   const items = alertLeads(found);
-  const hot = items.filter((item) => item.score >= HOT_SCORE).length;
+  const hot = items.filter(isHot).length;
   if (!items.length) return { sent: false, count: 0, hot: 0, reason: 'no new leads to show' };
   const mailer = transport();
   if (!mailer) return { sent: false, count: items.length, hot, reason: 'alerts off (SMTP_USER / SMTP_PASS not set)' };

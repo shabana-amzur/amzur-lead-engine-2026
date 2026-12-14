@@ -9,7 +9,8 @@ import { isInboundLead, isLinkedInLead, leadSource } from '@/lib/sources';
 import { regionLabel } from '@/lib/regions';
 import { buildBrief, buildTimeline } from '@/lib/leadBrief';
 import { matchCaseStudies } from '@/lib/caseStudies';
-import LeadActionBar, { scoreClass } from '@/components/LeadActionBar';
+import LeadActionBar from '@/components/LeadActionBar';
+import { scoreTone } from '@/lib/scoreTone';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 import RfpPanel from '@/components/RfpPanel';
@@ -489,7 +490,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         <div className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-4 bg-gray-50/95 backdrop-blur border-b border-gray-200">
           {headerGone && (
             <div className="hidden md:flex items-center gap-3 bg-white border border-gray-200 rounded-lg mt-2 px-3 py-2">
-              <span className={`inline-flex shrink-0 items-center justify-center w-9 h-9 rounded-full text-sm font-semibold ${scoreClass(lead.leadScore)}`} title="Lead score / 100">
+              <span className={`inline-flex shrink-0 items-center justify-center w-9 h-9 rounded-full text-sm font-semibold ${scoreTone(lead, 'solid')}`} title="Lead score / 100">
                 {lead.leadScore}
               </span>
               <div className="min-w-0 flex-1">
@@ -655,7 +656,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 {/* Why this is an opportunity and what to offer, in plain words (components/WhyLead.tsx). */}
                 {!fundedView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
                 {/* IT Staffing: how the company is filling the role (API lib/hiringType.js, 2026-12-11). */}
-                <HiringTypePanel lead={lead} />
+                <HiringTypePanel lead={lead} onChange={() => mutate()} />
                 {/* IT Staffing company that's also an Extended Team prospect (API lib/hiringSignals.js extendedProspect, 2026-12-13). */}
                 {lead.lob === 'Staffing' && signals.extendedProspect?.reason && (
                   <p className="mt-3 text-xs text-indigo-800 bg-indigo-50 border border-indigo-200 rounded px-2 py-1 inline-block">

@@ -17,6 +17,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { classifyHiring } from '../lib/hiringType';
+import { staffingSignals } from '../lib/staffingScore';
 import { teamQualifies, teamOutsideHelp, indiaHiring, extendedProspect } from '../lib/hiringSignals';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
@@ -2573,7 +2574,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ⏭️  Skipped: ${companyName} (not a contract IT role: IT Staffing is contract roles only)`);
             return;
           }
-          hiringType = { ...classifyHiring({ title: posting.title, text: posting.text, contract: true, source: requirement?.from || '' }), checkedAt: new Date().toISOString() };
+          hiringType = { ...classifyHiring({ title: posting.title, text: posting.text, contract: true, source: requirement?.from || '' }), staffingSignals: staffingSignals(posting.text), checkedAt: new Date().toISOString() };
           console.log(`   🏷️  Hiring type: ${hiringType.label} (${hiringType.confidence})`);
           if (hiringType.type === 'direct_contract') {
             console.log(`   ⏭️  Skipped: ${companyName} (direct contract hire: they employ the contractor themselves, no staffing vendor)`);
