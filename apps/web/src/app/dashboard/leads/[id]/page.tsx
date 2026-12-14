@@ -17,6 +17,7 @@ import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
 import WhyLead from '@/components/WhyLead';
+import NewJobs from '@/components/NewJobs';
 import StaffingNeed from '@/components/StaffingNeed';
 import { theirHeading, theirVoice } from '@/lib/theirVoice';
 import { isFdeRole } from '@/lib/rolePitch';
@@ -565,6 +566,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 than a buyer.
               </div>
             )}
+              <NewJobs lead={lead} />
               <section className="bg-white border border-gray-200 rounded-lg p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">What they need</h2>

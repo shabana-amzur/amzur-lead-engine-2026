@@ -115,6 +115,7 @@ const { filterCompanyNews, newsName, NEWS_VERSION } = require('../lib/companyNew
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { hasFollowUp, applyFollowUp, isWorkedOn } = require('../lib/followUp');
 const { restoredByTeam } = require('../lib/notRelevant');
+const { deleteNotRelevant } = require('../lib/deleteNotRelevant');
 // Screenshots of verified leads' LinkedIn posts (2026-12-07).
 const { captureLinkedInSnapshot } = require('../lib/postSnapshot');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -436,6 +437,22 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res: Response) =>
   } catch (error) {
     console.error('Error updating lead:', error);
     res.status(500).json({ error: 'Failed to update lead' });
+  }
+});
+
+// Delete selected leads from the Not relevant list (user, 2026-12-14). Needs
+// Google sign-in; leads not marked Not relevant are never deleted here.
+router.post('/not-relevant/delete', async (req: AuthRequest, res: Response) => {
+  try {
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google to delete opportunities.' });
+    const result = await deleteNotRelevant(prisma, req.body?.ids, user.name || user.email);
+    if (result.error) return res.status(400).json({ error: result.error });
+    console.log(`Not relevant: ${result.deleted} deleted by ${user.email}: ${result.names.join(', ')}`);
+    res.json({ deleted: result.deleted, skipped: result.skipped });
+  } catch (error) {
+    console.error('Deleting Not relevant leads failed:', error);
+    res.status(500).json({ error: 'Could not delete. Nothing was removed; try again.' });
   }
 });
 

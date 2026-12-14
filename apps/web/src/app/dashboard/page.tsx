@@ -14,6 +14,8 @@ import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import { QuickNote } from '@/components/LeadNotes';
 import NotRelevantReason from '@/components/NotRelevantReason';
+import { ConfirmDelete, DeleteOne, SelectBox, SelectionBar } from '@/components/NotRelevantDelete';
+import { NewJobTag } from '@/components/NewJobs';
 import { HiringTypeTag, hiringTypeTag } from '@/components/HiringTypePanel';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
@@ -538,6 +540,19 @@ export default function DashboardPage() {
   // the saved leads. Existing leads show immediately either way.
   // The lead just moved to / from "Not relevant", for "Undo" (it leaves the list at once).
   const [refreshMessage, setRefreshMessage] = useState('');
+  // Not relevant list: the opportunities ticked, and those waiting for "Delete?" to be confirmed.
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [toDelete, setToDelete] = useState<any[]>([]);
+  const [deleteMessage, setDeleteMessage] = useState('');
+  useEffect(() => {
+    setTicked([]);
+    setToDelete([]);
+    setDeleteMessage('');
+  }, [activeView]);
+  const tick = (id: string) => {
+    setDeleteMessage('');
+    setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
+  };
   const checkingRef = useRef(false);
 
   // What a scan reported, as the line under the "Updated" pill.
@@ -698,6 +713,8 @@ export default function DashboardPage() {
   const filteredLeads = [...leads, ...(showingEnquiries ? internalTests : [])].filter(
     (lead: any) => matchesFilters(lead, activeFilters) && matchesSearch(lead)
   );
+  // Only what the list shows now: a filter or search never hides something about to be deleted.
+  const tickedLeads = filteredLeads.filter((lead: any) => ticked.includes(lead.id));
   const industryCount = (industry: string) => leads.filter((l: any) => (l.industry || 'Other') === industry).length;
 
   // Option counts respect the other active filters, e.g. Industry counts
@@ -1329,9 +1346,19 @@ export default function DashboardPage() {
             ) : leadsError ? (
               <div className="p-8 text-center text-gray-500">Lead data is unavailable.</div>
             ) : filteredLeads.length === 0 ? (
-              <div className="p-8 text-center text-gray-500">{search.trim() ? `No leads match "${search.trim()}"` : 'No leads found'}</div>
+              <div className="p-8 text-center text-gray-500">{search.trim() ? `No leads match "${search.trim()}"` : notRelevantView && deleteMessage ? `${deleteMessage} Nothing left in this list.` : 'No leads found'}</div>
             ) : (
               <>
+              {notRelevantView && (
+                <SelectionBar
+                  selected={tickedLeads}
+                  total={filteredLeads.length}
+                  onAll={() => setTicked(filteredLeads.map((lead: any) => lead.id))}
+                  onClear={() => setTicked([])}
+                  onAsk={setToDelete}
+                  message={deleteMessage}
+                />
+              )}
               {/* Phones and tablets: one card per lead (the table needs a laptop-width screen). */}
               <ul className="divide-y divide-gray-200 xl:hidden">
                 {filteredLeads.map((lead: any) => {
@@ -1344,6 +1371,12 @@ export default function DashboardPage() {
                       className={`cursor-pointer px-4 py-3 ${lead.signals?.workflow?.verified ? 'bg-green-50/60' : 'active:bg-gray-50'}`}
                     >
                       <div className="flex items-start gap-3">
+                        {notRelevantView && (
+                          <span className="flex items-center gap-1 pt-0.5" onClick={(event) => event.stopPropagation()}>
+                            <SelectBox checked={ticked.includes(lead.id)} onChange={() => tick(lead.id)} label={`Select ${lead.companyName}`} />
+                            <DeleteOne lead={lead} onAsk={setToDelete} />
+                          </span>
+                        )}
                         <div className="min-w-0 flex-1">
                           <div className="font-medium text-gray-900">
                             {leadLink(lead)}
@@ -1362,6 +1395,7 @@ export default function DashboardPage() {
                       {lead.signals?.netsuiteHiring && (
                         <span className="mt-1 inline-flex text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">NetSuite hiring signal</span>
                       )}
+                      <div className="mt-1 empty:hidden"><NewJobTag lead={lead} /></div>
                       {lead.eligibility && (
                         <div className="mt-1">
                           <EligibilityBadge eligibility={lead.eligibility} />
@@ -1418,7 +1452,7 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : notRelevantView ? 'min-w-[1190px]' : 'min-w-[1050px]'}`}>
+                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : notRelevantView ? 'min-w-[1240px]' : 'min-w-[1050px]'}`}>
                   {verifiedView ? (
                     // Verified list: one width per column, in column order (it has Follow-up stage,
                     // Lead status and Notes). Company takes the free width.
@@ -1438,6 +1472,7 @@ export default function DashboardPage() {
                   ) : notRelevantView ? (
                     // Not relevant list: no Verified column, and Reason after Company (user, 2026-12-11).
                     <colgroup>
+                      <col style={{ width: '76px' }} />
                       <col />
                       <col style={{ width: '224px' }} />
                       <col style={{ width: '136px' }} />
@@ -1461,13 +1496,23 @@ export default function DashboardPage() {
                   )}
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50">
+                      {notRelevantView && (
+                        <th className="pl-4 pr-1 py-2.5 text-left align-middle">
+                          <SelectBox
+                            checked={tickedLeads.length === filteredLeads.length}
+                            some={tickedLeads.length > 0}
+                            onChange={() => setTicked(tickedLeads.length === filteredLeads.length ? [] : filteredLeads.map((lead: any) => lead.id))}
+                            label="Select all"
+                          />
+                        </th>
+                      )}
                       {/* No Verified column in the Not relevant list (user, 2026-12-11). */}
                       {!notRelevantView && (
                         <th className="pl-4 pr-1 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Verified by marketing">
                           Verified
                         </th>
                       )}
-                      <th className={`${notRelevantView ? 'pl-4' : 'px-3'} pr-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap`}>Company</th>
+                      <th className={`px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap`}>Company</th>
                       {verifiedView && (
                         <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Primary email sent, and who the call is scheduled with">
                           Follow-up stage
@@ -1505,12 +1550,20 @@ export default function DashboardPage() {
                         onAuxClick={(event) => middleClickLead(event, lead)}
                         className={`border-b border-gray-200 cursor-pointer transition-colors ${lead.signals?.workflow?.verified ? 'bg-green-50/60 hover:bg-green-50' : 'hover:bg-gray-50'}`}
                       >
+                        {notRelevantView && (
+                          <td className="pl-4 pr-1 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
+                            <span className="flex items-center gap-1.5">
+                              <SelectBox checked={ticked.includes(lead.id)} onChange={() => tick(lead.id)} label={`Select ${lead.companyName}`} />
+                              <DeleteOne lead={lead} onAsk={setToDelete} />
+                            </span>
+                          </td>
+                        )}
                         {!notRelevantView && (
                           <td className="pl-4 pr-1 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
                             <VerifiedCheckbox lead={lead} onChange={() => refreshLeads()} />
                           </td>
                         )}
-                        <td className={`${notRelevantView ? 'pl-4' : 'px-3'} pr-3 py-3 align-middle text-sm`}>
+                        <td className={`px-3 py-3 align-middle text-sm`}>
                           <div className="font-medium text-gray-900">
                             {leadLink(lead)}
                             {lead.isNew && <NewTag />}
@@ -1610,12 +1663,13 @@ export default function DashboardPage() {
                             <SidebarIcon name="energy" className="w-3.5 h-3.5 mt-px shrink-0 text-amber-500" />
                             <span className="line-clamp-2">{lead.intentSignal || 'N/A'}</span>
                           </span>
-                          {(lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review' || hiringTypeTag(lead)) && (
+                          {(lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review' || hiringTypeTag(lead) || (lead.signals?.newJobs || []).length > 0) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {/* Eligibility agent's verdict: can Amzur apply / reach out. */}
                               <EligibilityBadge eligibility={lead.eligibility} />
                               {/* IT Staffing: how the company is filling the role (2026-12-11). */}
                               <HiringTypeTag lead={lead} />
+                              <NewJobTag lead={lead} />
                               {lead.signals?.netsuiteHiring && (
                                 <span
                                   className="inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
@@ -1688,6 +1742,19 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      {toDelete.length > 0 && (
+        <ConfirmDelete
+          leads={toDelete}
+          onClose={() => setToDelete([])}
+          onDeleted={(message) => {
+            const gone = new Set(toDelete.map((lead) => lead.id));
+            setTicked((current) => current.filter((id) => !gone.has(id)));
+            setToDelete([]);
+            setDeleteMessage(message);
+            refreshLeads();
+          }}
+        />
+      )}
     </div>
   );
 }

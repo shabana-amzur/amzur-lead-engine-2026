@@ -17,9 +17,9 @@ const companyKey = (name) =>
     .replace(/[^a-z0-9]/g, '');
 
 /** The SignalCheck rows that remember a deleted lead: one for the company, one for its link. */
-function dismissedRows(lead, deletedAt = new Date()) {
+function dismissedRows(lead, deletedAt = new Date(), by = '') {
   const w = (lead.signals && lead.signals.workflow) || {};
-  const outcome = `Marked Not relevant${w.notRelevantReason ? `: ${w.notRelevantReason}` : ''}; deleted ${deletedAt.toISOString().slice(0, 10)}`.slice(0, 300);
+  const outcome = `Marked Not relevant${w.notRelevantReason ? `: ${w.notRelevantReason}` : ''}; deleted ${deletedAt.toISOString().slice(0, 10)}${by ? ` by ${by}` : ''}`.slice(0, 300);
   const rows = [];
   const key = companyKey(lead.companyName);
   if (key) rows.push({ key: COMPANY + key, source: SOURCE, outcome });
@@ -29,9 +29,9 @@ function dismissedRows(lead, deletedAt = new Date()) {
 }
 
 /** Remember deleted leads so later scans skip them. Returns the number of new rows stored. */
-async function rememberDismissed(prisma, leads, deletedAt = new Date()) {
+async function rememberDismissed(prisma, leads, deletedAt = new Date(), by = '') {
   // One write for all of them (one upsert each hung on the live database, 2026-12-11).
-  const rows = [...new Map(leads.flatMap((lead) => dismissedRows(lead, deletedAt)).map((row) => [row.key, row])).values()];
+  const rows = [...new Map(leads.flatMap((lead) => dismissedRows(lead, deletedAt, by)).map((row) => [row.key, row])).values()];
   if (!rows.length) return 0;
   const { count } = await prisma.signalCheck.createMany({ data: rows, skipDuplicates: true });
   return count;

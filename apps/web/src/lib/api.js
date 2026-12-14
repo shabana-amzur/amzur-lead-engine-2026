@@ -134,6 +134,9 @@ export const leadsAPI = {
     });
   },
 
+  // Opportunities in the Not relevant list only; needs Google sign-in.
+  deleteNotRelevant: async (ids) => fetchAPI('/api/leads/not-relevant/delete', { method: 'POST', body: JSON.stringify({ ids }) }),
+
   // Status, owner, next action, RFP checklist or a note; logged in the lead's activity.
   // The saved screenshot of a verified lead's LinkedIn post, as an object URL (null if none).
   postSnapshotUrl: async (id) => {

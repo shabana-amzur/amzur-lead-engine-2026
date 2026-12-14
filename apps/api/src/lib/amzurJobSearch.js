@@ -10,9 +10,9 @@
 //   - NetSuite / ERP: a NetSuite role
 //   - Legacy Modernization: the posting names VB6 or Oracle Forms
 // Those go through the scan's own job pipeline (every filter, Direct Contract
-// skip, USA only for IT Staffing ...), exactly like a search result. The value
-// is in companies the searches saw that didn't qualify then: the scan keeps one
-// opportunity per company, so companies already on the dashboard are skipped.
+// skip, USA only for IT Staffing ...), exactly like a search result. The scan
+// keeps one opportunity per company: at companies already on the dashboard the
+// new posting is noted on their lead instead (lib/newJobs.js, 2026-12-14).
 //
 // Paid searches still find companies we've never seen; this catches new
 // postings at the ones we have, within a day. The job feeds are published by the
@@ -20,6 +20,8 @@
 const { jobBoardOf, boardJobs, forgetBoard, itBoardJobs, boardUrl } = require('./jobBoard');
 const { contractPosting } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
+const { classifyHiring } = require('./hiringType');
+const { noteNewJobs } = require('./newJobs');
 
 const NAME = 'Amzur-job-search API';
 const PROVIDER = 'amzur-job-search';
@@ -119,7 +121,7 @@ async function greenhouseName(slug) {
  * Read the boards due a check and return the new postings that matched.
  * @param {import('@prisma/client').PrismaClient} prisma
  * @param {{ limit?: number, now?: Date, read?: typeof boardJobs, timeLimitMs?: number }} [options]
- * @returns {Promise<{ boards: number, leftOver: number, unreadable: number, postings: { lob: string, company: string, companyKnown: boolean, title: string, url: string, text: string, location: string, postedAt: string | null, boardId: string }[] }>}
+ * @returns {Promise<{ boards: number, leftOver: number, unreadable: number, openUrls: Map<string, Set<string>>, postings: { lob: string, directContract: boolean, company: string, companyKnown: boolean, title: string, url: string, text: string, location: string, postedAt: string | null, boardId: string }[] }>}
  */
 async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), read = boardJobs, timeLimitMs = TIME_LIMIT_MS } = {}) {
   const stopAt = Date.now() + timeLimitMs;
@@ -129,6 +131,8 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
     take: limit,
   });
   const postings = [];
+  // Every posting open now, per board: notes on postings since taken down are removed.
+  const openUrls = new Map();
   let unreadable = 0;
   let next = 0;
   async function worker() {
@@ -146,13 +150,16 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
       const company = knownName || nameFromSlug(board.slug);
       // New since the last check (no overlap, so a posting is looked at once).
       const since = board.checkedAt ? new Date(board.checkedAt).getTime() : now.getTime() - FIRST_LOOK_DAYS * 86400000;
+      openUrls.set(board.id, new Set(jobs.map((job) => job.url).filter(Boolean)));
       const matches = [];
       for (const job of jobs) {
         const posted = job.postedAt ? new Date(job.postedAt).getTime() : NaN;
         if (!(posted > since) || !job.url) continue;
         const lob = matchJob(job);
         if (!lob) continue;
-        matches.push({ lob, company, companyKnown: !!knownName, title: job.title, url: job.url, text: String(job.text || '').slice(0, 3000), location: job.location || '', postedAt: job.postedAt, boardId: board.id });
+        // Judged on the whole posting: benefits are often named at its end.
+        const directContract = lob === 'Staffing' && classifyHiring({ title: job.title, text: job.text, contract: true }).type === 'direct_contract';
+        matches.push({ lob, directContract, company, companyKnown: !!knownName, title: job.title, url: job.url, text: String(job.text || '').slice(0, 3000), location: job.location || '', postedAt: job.postedAt, boardId: board.id });
       }
       postings.push(...matches);
       // Hundreds of boards with full job texts: keep only those the scan reads again.
@@ -166,14 +173,14 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
             ...(knownName ? { company: knownName } : {}),
             openJobs: jobs.length,
             // The API serves these; a check with no new match keeps the earlier ones.
-            ...(matches.length ? { matches: matches.map(({ text, companyKnown, ...rest }) => rest) } : {}),
+            ...(matches.length ? { matches: matches.map(({ text, companyKnown, directContract, ...rest }) => rest) } : {}),
           },
         })
         .catch(() => {});
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  return { boards: next, leftOver: due.length - next, unreadable, postings };
+  return { boards: next, leftOver: due.length - next, unreadable, postings, openUrls };
 }
 
 // The scan reads matched postings as if a search had returned them, with the
@@ -190,9 +197,14 @@ const SEARCHES = {
  */
 async function fetchAmzurJobSearch(prisma, options = {}) {
   const added = await rememberLeadBoards(prisma).catch(() => 0);
-  const { boards, leftOver, unreadable, postings } = await checkBoards(prisma, options);
+  const { boards, leftOver, unreadable, postings, openUrls } = await checkBoards(prisma, options);
+  // A failure here must not cost the scan its new leads.
+  const noted = await noteNewJobs(prisma, { postings, openUrls }).catch((error) => {
+    console.error(`${NAME}: new jobs not noted on existing leads:`, error.message);
+    return 0;
+  });
   const total = await prisma.jobBoard.count({ where: { active: true } }).catch(() => null);
-  console.log(`🧭 ${NAME}: ${boards} of ${total ?? '?'} watched boards read (${unreadable} unreadable, ${added} added from leads${leftOver ? `, ${leftOver} left for the next scan: out of time` : ''}), ${postings.length} new matching postings`);
+  console.log(`🧭 ${NAME}: ${boards} of ${total ?? '?'} watched boards read (${unreadable} unreadable, ${added} added from leads${leftOver ? `, ${leftOver} left for the next scan: out of time` : ''}), ${postings.length} new matching postings, ${noted} noted on companies already on the dashboard`);
   return Object.entries(SEARCHES).map(([lob, search]) => ({
     search: { ...search, query: `${NAME}: ${lob === 'Staffing' ? 'new contract IT roles' : lob === 'ERP' ? 'new NetSuite roles' : 'new VB6 / Oracle Forms roles'}` },
     results: postings
