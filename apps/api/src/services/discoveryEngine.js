@@ -43,6 +43,7 @@ import { NETSUITE_TITLE, analyseNetSuiteJob, netsuiteIntent } from '../lib/netsu
 import { netsuiteRelationship, rememberNetSuiteProvider, netsuiteProviderKeys, removeNetSuiteProviders } from '../lib/netsuiteRelationship';
 import { cleanJobTitle, hiringIntent } from '../lib/jobIntent';
 import { ATS_HOST, atsPosting, isAtsUrl } from '../lib/atsPostings';
+import { dismissedKeys } from '../lib/dismissedLeads';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
@@ -2109,8 +2110,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   // And by source link: a lead renamed by hand (LSP44 -> project44, 2026-12-07)
   // would otherwise come back under the job board's name.
   const seenSourceUrls = new Set(existingLeads.map((lead) => lead.signals?.tavilyUrl).filter(Boolean));
+  // Opportunities marked Not relevant and then deleted (lib/dismissedLeads.js): never fetched again.
+  const dismissed = await dismissedKeys(prisma);
+  for (const key of dismissed.companies) seenCompanies.add(key);
+  for (const url of dismissed.urls) seenSourceUrls.add(url);
 
-  console.log(`📊 ${existingLeads.length} existing leads in database`);
+  console.log(`📊 ${existingLeads.length} existing leads in database; ${dismissed.companies.size} deleted Not relevant companies also skipped`);
 
   const pendingSaves = [];
   lastSearchError = null;
