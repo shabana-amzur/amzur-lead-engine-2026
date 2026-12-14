@@ -3,6 +3,7 @@
 // Company intelligence for one lead: the public profile found during the scan,
 // Apollo's company record (size, growth, team sizes, funding, technology stack;
 // 1 credit, on click) and recent news (free, cached for a day).
+import { theirVoice } from '@/lib/theirVoice';
 import { useEffect, useRef, useState } from 'react';
 import { SIGN_IN_FOR_CREDITS, signedInForCredits } from '@/lib/marketingUser';
 import useSWR from 'swr';
@@ -97,7 +98,8 @@ export default function CompanyIntelligence({
 
   const website = intel?.website || profile.website || null;
   const linkedin = intel?.linkedinUrl || profile.linkedinUrl || null;
-  const description = intel?.description || cleanDescription(profile.description);
+  // The website's own words, told from the outside: "We deliver" -> "They deliver" (lib/theirVoice.ts).
+  const description = theirVoice(intel?.description || cleanDescription(profile.description));
 
   // No real description yet but a confirmed website: read the company's own
   // About page (free, once per lead).

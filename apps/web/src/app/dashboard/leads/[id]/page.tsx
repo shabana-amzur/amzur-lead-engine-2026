@@ -18,6 +18,7 @@ import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
 import WhyLead from '@/components/WhyLead';
 import StaffingNeed from '@/components/StaffingNeed';
+import { theirHeading, theirVoice } from '@/lib/theirVoice';
 import { isFdeRole } from '@/lib/rolePitch';
 import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
@@ -296,17 +297,20 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     (signals.openItRoles.roles || []).length > 0;
   // Funded companies: their own plain-language view (components/FundedNeed.tsx, 2026-12-08).
   const fundedView = requirement?.kind === 'funded';
-  const needSummary = withoutHeadline(requirement?.summary, needHeadline, requirement?.kind === 'job');
+  // Told from the outside: "our team" -> "their team" (lib/theirVoice.ts, 2026-12-14).
+  const voice = { job: requirement?.kind === 'job' || (!requirement?.kind && signals.leadType !== 'linkedin_post') };
+  const needSummary = theirVoice(withoutHeadline(requirement?.summary, needHeadline, requirement?.kind === 'job'), voice);
   // IT Staffing job leads: the offer and the vendor check in one box (components/StaffingNeed.tsx, 2026-12-14).
   const staffingView = lead.lob === 'Staffing' && requirement?.kind === 'job';
   // What they ask for comes first; the day-to-day duties open on a click.
   const needSections = (requirement?.sections || []).map((section) => ({
     ...section,
-    title: staffingView && /^what they need$/i.test(section.title) ? 'Skills and experience they ask for' : section.title,
+    title: staffingView && /^what they need$/i.test(section.title) ? 'Skills and experience they ask for' : theirHeading(section.title, voice),
+    bullets: section.bullets.map((bullet) => theirVoice(bullet, voice) || bullet),
     collapsed: staffingView && /^what the role involves$/i.test(section.title),
   }));
   if (staffingView) needSections.sort((a, b) => Number(a.collapsed) - Number(b.collapsed));
-  const needContext = needSummary ? null : withoutHeadline(context, needHeadline);
+  const needContext = needSummary ? null : theirVoice(withoutHeadline(context, needHeadline), voice);
 
   const techMentioned = TECH_KEYWORDS.filter((tech) => {
     const escaped = tech.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
