@@ -14,6 +14,8 @@ const EVENT_GROUPS = [
   { id: 'event-acquisition', intent: 'Completed acquisition', prefix: 'Acquisition news', kind: 'events' },
   // LinkedIn asks from the last 24 hours (lib/apifyLinkedIn.js).
   { id: 'apify-linkedin', intent: 'LinkedIn asks within hours (Apify)', prefix: 'Apify LinkedIn search', kind: 'linkedin', schedule: 'Every 6 hours', provider: 'Apify (about $2 per 1,000 posts, capped monthly)', paid: true },
+  // New postings on the watched job boards (lib/amzurJobSearch.js).
+  { id: 'amzur-job-search', intent: 'New postings on watched job boards (Amzur-job-search API)', prefix: 'Amzur-job-search API', kind: 'events', provider: 'Free: the job boards’ public feeds', paid: false },
 ];
 
 const PROGRESSED = new Set(['contacted', 'replied', 'meeting', 'won']);

@@ -9,6 +9,7 @@ import discoveryRoutes from './routes/discovery';
 import inboundRoutes from './routes/inbound';
 import adminRoutes from './routes/admin';
 import activityRoutes from './routes/activity';
+import jobSearchRoutes from './routes/jobSearch';
 import prisma from './lib/prisma';
 import { signedInUser } from './lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -72,6 +73,7 @@ app.use('/api/scan', discoveryRoutes);
 app.use('/api/inbound', inboundRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/activity', activityRoutes);
+app.use('/api/amzur-job-search', jobSearchRoutes);
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

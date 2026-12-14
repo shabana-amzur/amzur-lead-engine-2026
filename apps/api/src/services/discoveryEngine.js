@@ -46,6 +46,7 @@ import { ATS_HOST, atsPosting, isAtsUrl } from '../lib/atsPostings';
 import { dismissedKeys } from '../lib/dismissedLeads';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
+import { fetchAmzurJobSearch, rememberBoards, NAME as AMZUR_JOB_SEARCH, PROVIDER as AMZUR_JOB_SEARCH_PROVIDER } from '../lib/amzurJobSearch';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
@@ -2120,6 +2121,17 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   const pendingSaves = [];
   lastSearchError = null;
 
+  // Amzur-job-search API (lib/amzurJobSearch.js, user, 2026-12-13): new postings
+  // on the watched job boards, read while the searches run. Free; full scans
+  // only, not the LinkedIn refresh.
+  const watchedBoards =
+    (!only && mode !== 'linkedin') || (only && only.includes('amzur-jobs'))
+      ? fetchAmzurJobSearch(prisma).catch((error) => {
+          console.error(`${AMZUR_JOB_SEARCH} failed:`, error.message);
+          return [];
+        })
+      : Promise.resolve([]);
+
   // Run all searches in parallel; Tavily latency dominates scan time.
   const searchResults = await Promise.all(
     activeSearches.map(async (search) => ({ search, results: await fetchForSearch(search) }))
@@ -2133,6 +2145,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     });
     searchResults.push(...apify);
   }
+  // Every job board in this scan's results joins the watch list, for the next full scan.
+  const boardLinks = searchResults.flatMap(({ results }) => (results || []).map((result) => ({ url: result.url })));
+  await rememberBoards(prisma, boardLinks, 'search').catch((error) => console.error(`${AMZUR_JOB_SEARCH}: watch list not updated:`, error.message));
+  // A posting a search already returned this scan is read once, there.
+  const inThisScan = new Set(boardLinks.map((link) => link.url));
+  searchResults.push(...(await watchedBoards).map((group) => ({ ...group, results: group.results.filter((result) => !inThisScan.has(result.url)) })));
 
   for (const { search, results: fetched } of searchResults) {
     const { query } = search;
@@ -2177,6 +2195,8 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       const fromTender = search.kind === 'tender';
       let companyName = fromTender
         ? result.buyer
+        : result.provider === AMZUR_JOB_SEARCH_PROVIDER
+          ? result.company || (await companyFromJobBoardLink(result.url)) || result.companyGuess
         : search.kind === 'news'
           ? companyFromHeadline(result.title) || (search.texasPublicBodies ? publicBodyFromHeadline(result.title) : null)
           : extractCompanyName(result) || (isRequirementItem ? companyFromHeadline(result.title) : null) || (await companyFromJobBoardLink(result.url));
@@ -2703,7 +2723,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
                 : null,
               searchContext: result.content?.substring(0, 500),
               dataSource:
-                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', exa: 'Exa', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED', 'sam-gov': 'SAM.gov' }[
+                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', exa: 'Exa', 'amzur-job-search': 'Amzur-job-search API', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED', 'sam-gov': 'SAM.gov' }[
                   result.provider
                 ] || 'Web search',
               // Official tenders: the deadline feeds the lead page's RFP panel.

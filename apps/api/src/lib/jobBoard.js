@@ -110,6 +110,14 @@ function boardJobs(kind, slug, { withText = false, timeout = TIMEOUT_MS } = {}) 
   return cache.get(key);
 }
 
+/**
+ * Drop a board's kept copy, so the next read is fresh. The copies live as long
+ * as the server process, which can serve more than one day's scan.
+ */
+function forgetBoard(kind, slug) {
+  for (const part of ['text', 'titles']) cache.delete(`${kind}:${String(slug).toLowerCase()}:${part}`);
+}
+
 /** Count IT roles among job titles (internships and non-IT roles don't count). */
 function countItRoles(titles) {
   return (titles || []).filter((title) => isItRole(title)).length;
@@ -391,4 +399,4 @@ async function ashbyPosting(url, { timeout = TIMEOUT_MS } = {}) {
   return jobs.find((job) => String(job.id).toLowerCase() === match[2].toLowerCase()) || null;
 }
 
-module.exports = { openItRoles, itBoardJobs, roleKey, distinctRoles, countItRoles, jobBoardOf, boardJobs, boardUrl, slugsFor, findCareersBoard, ashbyPosting, techStack };
+module.exports = { openItRoles, itBoardJobs, roleKey, distinctRoles, countItRoles, jobBoardOf, boardJobs, forgetBoard, boardUrl, slugsFor, findCareersBoard, ashbyPosting, techStack };

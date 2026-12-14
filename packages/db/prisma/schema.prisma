@@ -193,3 +193,22 @@ model PageView {
   @@index([email, at])
   @@index([at])
 }
+
+// Amzur-job-search API (user, 2026-12-13): company job boards to watch. Every
+// Greenhouse / Lever / Ashby board the scans come across is kept here and its
+// public job feed checked once a day for new postings, free, no search credits.
+model JobBoard {
+  id          String    @id // "greenhouse:acme"
+  kind        String // greenhouse | lever | ashby
+  slug        String
+  company     String?
+  source      String? // where it was first seen: a lead, or a search result
+  firstSeenAt DateTime  @default(now())
+  checkedAt   DateTime?
+  openJobs    Int?
+  failures    Int       @default(0)
+  active      Boolean   @default(true)
+  matches     Json? // postings that matched at the last check (title, url, lob, postedAt, location)
+
+  @@index([active, checkedAt])
+}
