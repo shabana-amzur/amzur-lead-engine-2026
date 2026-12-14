@@ -25,9 +25,27 @@ function requirementLine(line) {
   return clean.length >= 6 ? { title: null, detail: clean.replace(/\.$/, '') } : null;
 }
 
-/** Split a post's text into its parts. */
+// Characters some posts carry that don't show: zero-width spaces, joiners, BOM.
+const INVISIBLE = /[\u200B\u200C\u2060\uFEFF]/g;
+// A salutation, alone on its line or before the request ("Dear Colleagues, we need ...").
+const PEOPLE = '(all|everyone|everybody|folks|friends|team|network|connections?|colleagues|community|professionals|linkedin( (family|network|community|friends))?)';
+const GREETING = new RegExp(`^((dear|hi|hello|hey|greetings|good (morning|afternoon|evening))( (my |our )?([\\w&]+ ){0,2}?${PEOPLE}( and ${PEOPLE})?)?|${PEOPLE})\\s*([,!.:;–-]+\\s*|$)`, 'i');
+// A line that asks for something.
+const REQUEST =
+  /\b(looking (for|to)|in search of|searching for|seeking|(any|your|need|want|for|appreciate|share) (\w+ ){0,2}(recommendations?|suggestions?|referrals?)|(can|could|would) (anyone|someone|you|anybody) (\w+ )?(recommend|suggest|refer)|(please|pls) (recommend|suggest|refer)|does (anyone|anybody) know|who (can|would you) recommend|(we|i) (need|want|require)|(we|i)['’ ]?(a?re|a?m) (evaluating|exploring|planning))\b/i;
+
+const withoutGreeting = (line) => {
+  const rest = line.replace(GREETING, '').trim();
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : '';
+};
+
+/**
+ * Split a post's text into its parts. `ask` is the line that makes the request,
+ * not always the first one: "Dear Colleagues," opened Mahmoud Reda's post and
+ * became the lead's title (user, 2026-12-14). firstLine is the post's opening.
+ */
 function structurePost(body) {
-  const text = (body || '').replace(/\r/g, '').trim();
+  const text = (body || '').replace(INVISIBLE, '').replace(/\r/g, '').trim();
   const hashtags = [...new Set((text.match(/#[\p{L}\p{N}_]+/gu) || []).map((t) => t.slice(1)))];
   const withoutTags = text.replace(/(\s*#[\p{L}\p{N}_]+)+\s*$/u, '').trim();
   let lines = withoutTags.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -36,10 +54,18 @@ function structurePost(body) {
     lines = lines[0].split(/(?<=[.?!])\s+(?=[A-Z“"(])/).map((l) => l.trim()).filter(Boolean);
   }
 
-  const ask = lines[0] || '';
+  // "# Based in Egypt only." is a heading mark, not a hashtag.
+  lines = lines.map((l) => l.replace(/^#+\s+/, '')).filter(Boolean);
+  const firstLine = lines[0] || '';
+  // Without the salutation, unless that's all the post says.
+  const opened = [withoutGreeting(firstLine), ...lines.slice(1)].filter(Boolean);
+  if (opened.length) lines = opened;
+  const isList = (l) => /^[•\-*–·▪●◦]|^\d+[.)]\s/.test(l);
+  const askIndex = Math.max(0, lines.findIndex((l) => !isList(l) && REQUEST.test(l)));
+  const ask = lines[askIndex] || '';
   const requirements = [];
   const prose = [];
-  for (const line of lines.slice(1)) {
+  for (const line of lines.filter((_, i) => i !== askIndex)) {
     const isListItem = /^[•\-*–·▪●◦]|^\d+[.)]\s/.test(line) || /^[A-Z][^:]{2,60}:\s+\S/.test(line);
     if (isListItem) {
       const item = requirementLine(line);
@@ -63,7 +89,7 @@ function structurePost(body) {
     .filter((p) => !priorities.includes(p) && !isListIntro(p))
     .filter((p) => !/^(would love|any (suggestions|recommendations)|thanks|thank you|please (share|suggest|comment|dm))/i.test(p));
   const listIntro = rest.find(isListIntro) || null;
-  return { ask, context, requirements, listIntro, priorities, question, hashtags };
+  return { ask, firstLine, context, requirements, listIntro, priorities, question, hashtags };
 }
 
 /**

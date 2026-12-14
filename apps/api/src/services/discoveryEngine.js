@@ -1153,7 +1153,7 @@ async function saveLinkedInLead(search, result, seenCompanies) {
   }
   // A company page asking the reader a question ("Looking for the right app
   // partner in Chennai?") is an advert; buyers post from personal profiles.
-  if (/linkedin\.com\/company\//i.test(post.authorUrl || '') && /\?\s*$/.test((post.ask || '').trim())) {
+  if (/linkedin\.com\/company\//i.test(post.authorUrl || '') && /\?\s*$/.test((post.firstLine || post.ask || '').trim())) {
     console.log(`   ⏭️  Skipped LinkedIn post (company page advert): ${url}`);
     return false;
   }
