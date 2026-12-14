@@ -3,7 +3,7 @@
 // sign-in token (routes/auth.ts POST /google) for an allowed email domain,
 // reads included. Open without a sign-in: the sign-in itself, and the
 // endpoints machines call, each with its own check:
-//   - the scheduled scan (GitHub Actions, CRON_SECRET)
+//   - the scheduled scan and the hourly job search (GitHub Actions, CRON_SECRET)
 //   - the amzur.com website's visitor tracker and contact form
 //   - Apollo's phone-number webhook (a per-request token)
 // Vercel settings (API project): ALLOWED_EMAIL_DOMAINS, default amzur.com;
@@ -12,7 +12,7 @@
 
 const OPEN = [
   ['*', /^\/api\/auth\//],
-  ['POST', /^\/api\/scan\/scheduled\/?$/],
+  ['POST', /^\/api\/scan\/scheduled(-jobs)?\/?$/],
   ['GET', /^\/api\/inbound\/tracker\.js$/],
   ['POST', /^\/api\/inbound\/(event|form)\/?$/],
   ['POST', /^\/api\/leads\/apollo\/phone-webhook\/?$/],

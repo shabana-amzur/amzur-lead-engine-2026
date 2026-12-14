@@ -48,6 +48,7 @@ import { dismissedKeys } from '../lib/dismissedLeads';
 import { onlyExpired } from '../lib/notRelevant';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
+import { jobSearchRunning } from '../lib/scanRuns';
 import { fetchAmzurJobSearch, rememberBoards, NAME as AMZUR_JOB_SEARCH, PROVIDER as AMZUR_JOB_SEARCH_PROVIDER } from '../lib/amzurJobSearch';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
@@ -2150,16 +2151,20 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     : mode === 'linkedin'
       ? // The 2-hourly LinkedIn refresh skips searches that only need a daily run.
         searches.filter((s) => s.kind === 'linkedin' && !s.dailyOnly)
-      : searches;
+      : mode === 'jobs'
+        ? // The hourly Amzur-job-search run: the watched job boards only, no search.
+          []
+        : searches;
   const activeSearches = baseSearches;
-  console.log(`🔍 Starting lead discovery (${mode === 'linkedin' ? 'LinkedIn only' : 'full scan'})...`);
+  console.log(`🔍 Starting lead discovery (${mode === 'linkedin' ? 'LinkedIn only' : mode === 'jobs' ? 'watched job boards only' : 'full scan'})...`);
 
   const scanRun = await prisma.scanRun.create({
     data: {
       startedAt: new Date(),
       companiesScanned: 0,
       newLeadsFound: 0,
-      sources: {},
+      // Known while it runs too: an hourly job search never holds up a scan.
+      sources: mode === 'jobs' ? { __mode: mode } : {},
     },
   });
 
@@ -2189,10 +2194,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   lastSearchError = null;
 
   // Amzur-job-search API (lib/amzurJobSearch.js, user, 2026-12-13): new postings
-  // on the watched job boards, read while the searches run. Free; full scans
-  // only, not the LinkedIn refresh.
+  // on the watched job boards, read while the searches run. Free; full scans and
+  // the hourly run, not the LinkedIn refresh. Left out of a full scan that starts
+  // during an hourly run: both would save the same new posting.
+  const boardsBeingRead = mode === 'full' && (await jobSearchRunning(prisma));
   const watchedBoards =
-    (!only && mode !== 'linkedin') || (only && only.includes('amzur-jobs'))
+    (!only && mode !== 'linkedin' && !boardsBeingRead) || (only && only.includes('amzur-jobs'))
       ? fetchAmzurJobSearch(prisma).catch((error) => {
           console.error(`${AMZUR_JOB_SEARCH} failed:`, error.message);
           return [];
@@ -2205,7 +2212,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   );
   // LinkedIn asks from the last 24 hours (lib/apifyLinkedIn.js): at most once per
   // 6-hour block and within its monthly budget; nothing without APIFY_TOKEN.
-  if (!only || only.includes('apify')) {
+  if (only ? only.includes('apify') : mode !== 'jobs') {
     const apify = await fetchApifyLinkedIn({ force: !!(only && only.includes('apify')) }).catch((error) => {
       console.error('Apify LinkedIn search failed:', error.response?.data?.error?.message || error.message);
       return [];
@@ -2832,7 +2839,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   await Promise.all(pendingSaves);
 
   // Funded companies hiring IT roles: full (daily) scans, or when asked for.
-  const runFunded = only ? only.includes('funded') : mode !== 'linkedin';
+  const runFunded = only ? only.includes('funded') : mode === 'full';
   if (runFunded) {
     const funded = await discoverFundedLeads(seenCompanies).catch((error) => {
       console.error('Funded-company search failed:', error.message);
@@ -2846,7 +2853,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   }
 
   // Trigger events (new leaders, acquisitions): full (daily) scans, or when asked for.
-  const runTriggers = only ? only.includes('triggers') : mode !== 'linkedin';
+  const runTriggers = only ? only.includes('triggers') : mode === 'full';
   if (runTriggers) {
     const triggers = await discoverTriggerLeads(seenCompanies).catch((error) => {
       console.error('Trigger-event search failed:', error.message);
@@ -2869,8 +2876,17 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     }
   }
 
+  // The hourly job search ends here when it saved nothing, which is nearly always:
+  // it leaves no scan record, so the scan history and "Updated" stay about the
+  // scans. When it did save something, the new leads get the same checks and alert.
+  if (mode === 'jobs' && !newLeadsFound) {
+    await prisma.scanRun.delete({ where: { id: scanRun.id } });
+    console.log(`🧭 Hourly job search: ${totalCompaniesScanned} new matching postings, nothing to save`);
+    return { mode, newLeadsFound: 0, companiesScanned: totalCompaniesScanned, alert: null, searchUnavailable: null, webSearchUnavailable: null };
+  }
+
   const jobStatus =
-    mode === 'linkedin'
+    mode !== 'full'
       ? { checked: 0, closed: 0 }
       : await recheckJobPostings(25).catch((error) => {
           console.error('Re-checking job postings failed:', error.message);
@@ -2885,7 +2901,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
   // Let older leads catch up on company profiles and posted dates (paid; full scans only).
   const enrichedExisting =
-    mode === 'linkedin'
+    mode !== 'full'
       ? 0
       : await enrichExistingLeads(15).catch((error) => {
           console.error('Enriching older leads failed:', error.message);

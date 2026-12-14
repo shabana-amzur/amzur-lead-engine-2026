@@ -3,9 +3,10 @@
 //
 // Every Greenhouse / Lever / Ashby board the scans come across (in search
 // results, saved or skipped, and on existing leads) goes on a watch list
-// (JobBoard table). Each full scan reads the public job feed of the boards
-// checked longest ago and keeps the postings published since that board's last
-// check that could be an opportunity:
+// (JobBoard table). Each full scan, and about every hour in between (user,
+// 2026-12-14: "every one hour, only because it is free"), it reads the public job
+// feed of the boards checked longest ago and keeps the postings not seen before
+// that could be an opportunity:
 //   - IT Staffing: a contract IT role (lib/staffing.js contractPosting + IT title)
 //   - NetSuite / ERP: a NetSuite role
 //   - Legacy Modernization: the posting names VB6 or Oracle Forms
@@ -15,7 +16,7 @@
 // new posting is noted on their lead instead (lib/newJobs.js, 2026-12-14).
 //
 // Paid searches still find companies we've never seen; this catches new
-// postings at the ones we have, within a day. The job feeds are published by the
+// postings at the ones we have, within an hour or two. The job feeds are published by the
 // job sites for anyone to read. CommonJS so scripts and tests can use it.
 const { jobBoardOf, boardJobs, forgetBoard, itBoardJobs, boardUrl } = require('./jobBoard');
 const { contractPosting } = require('./staffing');
@@ -33,6 +34,12 @@ const CONCURRENCY = 10;
 const TIME_LIMIT_MS = Math.max(5, parseInt(process.env.AMZUR_JOB_SEARCH_SECONDS || '45', 10) || 45) * 1000;
 // A board never checked: postings from the last 3 days count as new.
 const FIRST_LOOK_DAYS = 3;
+// Job sites can date a posting from when it was drafted, hours before it showed
+// up: postings dated up to a day before the last check are looked at again, and
+// the ones already matched are left out.
+const OVERLAP_MS = 86400000;
+// The hourly run: due this long after the boards were last read (by it or by a full scan).
+const HOURLY_MINUTES = Math.max(10, parseInt(process.env.AMZUR_JOB_SEARCH_MINUTES || '55', 10) || 55);
 // A board that can't be read this many times in a row is no longer checked.
 const MAX_FAILURES = 5;
 const LEGACY = /\b(VB6|Visual Basic 6|Oracle Forms)\b/i;
@@ -148,13 +155,14 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
       }
       const knownName = board.company || (board.kind === 'greenhouse' && (await greenhouseName(board.slug))) || null;
       const company = knownName || nameFromSlug(board.slug);
-      // New since the last check (no overlap, so a posting is looked at once).
-      const since = board.checkedAt ? new Date(board.checkedAt).getTime() : now.getTime() - FIRST_LOOK_DAYS * 86400000;
+      const earlier = Array.isArray(board.matches) ? board.matches.filter(Boolean) : [];
+      const seen = new Set(earlier.map((match) => match.url)); // a posting is looked at once
+      const since = board.checkedAt ? new Date(board.checkedAt).getTime() - OVERLAP_MS : now.getTime() - FIRST_LOOK_DAYS * 86400000;
       openUrls.set(board.id, new Set(jobs.map((job) => job.url).filter(Boolean)));
       const matches = [];
       for (const job of jobs) {
         const posted = job.postedAt ? new Date(job.postedAt).getTime() : NaN;
-        if (!(posted > since) || !job.url) continue;
+        if (!(posted > since) || !job.url || seen.has(job.url)) continue;
         const lob = matchJob(job);
         if (!lob) continue;
         // Judged on the whole posting: benefits are often named at its end.
@@ -162,6 +170,10 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
         matches.push({ lob, directContract, company, companyKnown: !!knownName, title: job.title, url: job.url, text: String(job.text || '').slice(0, 3000), location: job.location || '', postedAt: job.postedAt, boardId: board.id });
       }
       postings.push(...matches);
+      // Kept for the API and to know them again: the new ones, the ones still
+      // open, and any recent enough to be looked at again.
+      const open = openUrls.get(board.id);
+      const kept = earlier.filter((match) => open.has(match.url) || new Date(match.postedAt).getTime() > now.getTime() - 2 * OVERLAP_MS);
       // Hundreds of boards with full job texts: keep only those the scan reads again.
       if (!matches.length) forgetBoard(board.kind, board.slug);
       await prisma.jobBoard
@@ -172,8 +184,9 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
             failures: 0,
             ...(knownName ? { company: knownName } : {}),
             openJobs: jobs.length,
-            // The API serves these; a check with no new match keeps the earlier ones.
-            ...(matches.length ? { matches: matches.map(({ text, companyKnown, directContract, ...rest }) => rest) } : {}),
+            ...(matches.length || kept.length !== earlier.length
+              ? { matches: [...matches.map(({ text, companyKnown, directContract, ...rest }) => rest), ...kept] }
+              : {}),
           },
         })
         .catch(() => {});
@@ -246,6 +259,12 @@ async function searchJobs(prisma, { q = '', lob = '', days = 14, limit = 100 } =
   return jobs.slice(0, Math.max(1, Math.min(500, limit)));
 }
 
+/** Whether the hourly run is due: the boards were last read about an hour ago or more. */
+async function jobSearchDue(prisma, now = Date.now()) {
+  const last = await prisma.jobBoard.findFirst({ where: { checkedAt: { not: null } }, orderBy: { checkedAt: 'desc' }, select: { checkedAt: true } });
+  return !last || now - new Date(last.checkedAt).getTime() >= HOURLY_MINUTES * 60000;
+}
+
 /** Watch-list size and freshness, for the API and the scan log. */
 async function watchListStats(prisma) {
   const [active, inactive, checkedToday] = await Promise.all([
@@ -256,4 +275,4 @@ async function watchListStats(prisma) {
   return { name: NAME, boards: active, unreadable: inactive, checkedLast24h: checkedToday, boardsPerScan: BOARDS_PER_SCAN };
 }
 
-module.exports = { NAME, PROVIDER, matchJob, nameFromSlug, rememberBoards, rememberLeadBoards, checkBoards, fetchAmzurJobSearch, searchJobs, watchListStats };
+module.exports = { NAME, PROVIDER, matchJob, nameFromSlug, rememberBoards, rememberLeadBoards, checkBoards, fetchAmzurJobSearch, searchJobs, jobSearchDue, watchListStats };

@@ -6,6 +6,11 @@ import { signedInUser } from '../lib/signedInUser';
 const { isAdmin } = require('../lib/apiAccess');
 import { Response } from 'express';
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { isJobSearch } = require('../lib/scanRuns');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { jobSearchDue } = require('../lib/amzurJobSearch');
+
 const router = Router();
 
 // Lead scans spend paid web-search credits (Tavily / Serper / You.com), so
@@ -37,7 +42,8 @@ const scanDay = (date: Date) =>
 async function dailyScanGate(): Promise<
   { allowed: true; mode: 'full' | 'linkedin' } | { allowed: false; status: string; lastScanAt: Date }
 > {
-  const latest = await prisma.scanRun.findFirst({ orderBy: { startedAt: 'desc' } });
+  // The hourly job search is no scan: it doesn't hold one up or stand in for one.
+  const latest = (await prisma.scanRun.findMany({ orderBy: { startedAt: 'desc' }, take: 10 })).find((scan) => !isJobSearch(scan));
   if (!latest) return { allowed: true, mode: 'full' };
   const minutesSinceStart = (Date.now() - new Date(latest.startedAt).getTime()) / 60000;
   if (!latest.completedAt && minutesSinceStart < IN_PROGRESS_WINDOW_MINUTES) {
@@ -50,7 +56,7 @@ async function dailyScanGate(): Promise<
     orderBy: { startedAt: 'desc' },
   });
   const today = scanDay(new Date());
-  const todays = recent.filter((scan) => scanDay(scan.startedAt) === today);
+  const todays = recent.filter((scan) => !isJobSearch(scan) && scanDay(scan.startedAt) === today);
   const modeOf = (scan: any) => (scan.sources && scan.sources.__mode === 'linkedin' ? 'linkedin' : 'full');
   const fullToday = todays.find((scan) => modeOf(scan) === 'full');
   if (!fullToday) return { allowed: true, mode: 'full' };
@@ -60,6 +66,23 @@ async function dailyScanGate(): Promise<
   if (hoursSinceLast >= LINKEDIN_REFRESH_HOURS - REFRESH_MARGIN_HOURS) return { allowed: true, mode: 'linkedin' };
 
   return { allowed: false, status: 'skipped', lastScanAt: todays[0].startedAt };
+}
+
+/**
+ * The hourly Amzur-job-search run (user, 2026-12-14: "every one hour, only
+ * because it is free"): reads the watched job boards, no paid search. Not while
+ * any scan is running. On its own timer, so the paid LinkedIn searches don't run
+ * more often because of it. Returns null when it isn't due.
+ */
+async function runJobSearchIfDue() {
+  if (!(await jobSearchDue(prisma))) return null;
+  const running = await prisma.scanRun.findFirst({
+    where: { completedAt: null, startedAt: { gte: new Date(Date.now() - IN_PROGRESS_WINDOW_MINUTES * 60000) } },
+  });
+  if (running) return null;
+  console.log('🧭 Hourly Amzur-job-search run');
+  const { discoverLeads } = await import('../services/discoveryEngine.js');
+  return discoverLeads({ mode: 'jobs' });
 }
 
 const skippedResponse = (gate: any) => ({
@@ -80,7 +103,7 @@ router.post('/run', async (req, res: Response) => {
   try {
     const latest = await prisma.scanRun.findFirst({ orderBy: { startedAt: 'desc' } });
     const minutesSinceStart = latest ? (Date.now() - new Date(latest.startedAt).getTime()) / 60000 : Infinity;
-    if (latest && !latest.completedAt && minutesSinceStart < IN_PROGRESS_WINDOW_MINUTES) {
+    if (latest && !isJobSearch(latest) && !latest.completedAt && minutesSinceStart < IN_PROGRESS_WINDOW_MINUTES) {
       return res.json({ status: 'in_progress', newLeadsFound: 0, lastScanAt: latest.startedAt });
     }
     console.log('🚀 Manual lead discovery by the admin:', user.email);
@@ -112,7 +135,11 @@ router.post('/run', async (req, res: Response) => {
 router.post('/refresh', async (_req, res: Response) => {
   try {
     const gate = await dailyScanGate();
-    if (!gate.allowed) return res.json(skippedResponse(gate));
+    if (!gate.allowed) {
+      const jobs: any = gate.status === 'skipped' ? await runJobSearchIfDue() : null;
+      if (jobs?.newLeadsFound) return res.json({ status: 'completed', mode: 'jobs', newLeadsFound: jobs.newLeadsFound, alert: jobs.alert || null });
+      return res.json(skippedResponse(gate));
+    }
     const mode: 'full' | 'linkedin' = gate.mode;
 
     console.log(`🔄 Lead discovery (${mode === 'linkedin' ? 'LinkedIn refresh' : 'daily scan'})`);
@@ -181,6 +208,22 @@ router.post('/scheduled', async (req, res: Response) => {
   }
 });
 
+// The hourly job search (GitHub Actions, job-search.yml). Called every few
+// minutes, because GitHub skips most scheduled runs; does nothing until an hour
+// has passed. Needs the CRON_SECRET, as above.
+router.post('/scheduled-jobs', async (req, res: Response) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return res.status(503).json({ error: 'Scheduled scans are not set up (CRON_SECRET missing).' });
+  if (req.headers['authorization'] !== `Bearer ${secret}`) return res.status(401).json({ error: 'Not authorised' });
+  try {
+    const summary: any = await runJobSearchIfDue();
+    res.json(summary ? { status: 'completed', mode: 'jobs', newLeadsFound: summary.newLeadsFound } : { status: 'skipped', newLeadsFound: 0 });
+  } catch (error) {
+    console.error('Hourly job search failed:', error);
+    res.status(500).json({ error: 'The hourly job search failed' });
+  }
+});
+
 // Get discovery scan history (protected route)
 router.get('/history', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
@@ -215,9 +258,9 @@ router.get('/history', authenticateToken, async (req: AuthRequest, res: Response
 router.get('/latest', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     
-    const latestScan = await prisma.scanRun.findFirst({
-      orderBy: { startedAt: 'desc' },
-    });
+    // Not an hourly job search still running: most find nothing and leave no record.
+    const recentScans = await prisma.scanRun.findMany({ orderBy: { startedAt: 'desc' }, take: 10 });
+    const latestScan = recentScans.find((scan) => scan.completedAt || !isJobSearch(scan));
 
     if (!latestScan) {
       return res.status(404).json({ error: 'No scans found' });

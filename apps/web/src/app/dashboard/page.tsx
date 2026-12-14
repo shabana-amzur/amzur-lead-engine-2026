@@ -981,7 +981,7 @@ export default function DashboardPage() {
                     className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs text-gray-600 ${
                       filters.quick === 'latest-scan' ? 'border-[#2f0a4d] bg-purple-50' : 'border-gray-200 bg-white'
                     } ${newShown > 0 ? 'cursor-pointer hover:border-[#2f0a4d] hover:bg-purple-50' : 'cursor-default'}`}
-                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn every 2 hours.${
+                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn every 2 hours at most; watched company job boards about every hour.${
                       latestFinds
                         ? ` ${latestFinds.shown} new ${latestFinds.shown === 1 ? 'lead' : 'leads'} from the scan of ${new Date(latestFinds.scanAt).toLocaleString()}${newShown > 0 ? ': click to see them' : ''}.`
                         : ''

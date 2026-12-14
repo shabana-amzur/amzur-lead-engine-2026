@@ -1,0 +1,40 @@
+# The hourly Amzur-job-search run: reads the watched company job boards for new
+# postings (user, 2026-12-14: "every one hour, only because it is free"). No paid
+# searches, so it has its own timer: the paid LinkedIn searches in
+# scheduled-scan.yml must not run more often because of it.
+# Asks every 10 minutes because GitHub skips most scheduled runs (the 2-hourly
+# scan started once or twice a day in December 2026); the API does the work only
+# when about an hour has passed and answers "skipped" otherwise.
+# Needs the repository secret CRON_SECRET, as scheduled-scan.yml.
+name: Hourly job search
+
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: hourly-job-search
+
+permissions: {}
+
+jobs:
+  job-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Read the watched job boards if an hour has passed
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          API_URL: https://amzur-lead-engine-api.vercel.app
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::The CRON_SECRET repository secret is not set."
+            exit 1
+          fi
+          code=$(curl -sS -o response.json -w '%{http_code}' --max-time 330 \
+            -X POST "$API_URL/api/scan/scheduled-jobs" \
+            -H "Authorization: Bearer $CRON_SECRET")
+          echo "HTTP $code"
+          cat response.json; echo
+          test "$code" = "200"

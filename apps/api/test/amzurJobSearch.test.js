@@ -103,3 +103,33 @@ test('a name guessed from the link is marked as a guess and not saved on the boa
   assert.equal(staffing.results[0].companyGuess, 'Acme Labs');
   assert.equal(prisma.rows.get('ashby:acme-labs').company, null);
 });
+
+test('hourly checks: a posting is looked at once, and one that showed up late is not missed', async () => {
+  const prisma = fakePrisma([{ id: 'lever:beta', kind: 'lever', slug: 'beta', company: 'Beta', checkedAt: new Date('2026-12-13T09:00:00Z') }]);
+  const job = (id, postedAt) => ({ title: 'QA Engineer (Contract)', text: 'contract', url: `https://jobs.lever.co/beta/${id}`, postedAt });
+  let jobs = [job(1, '2026-12-13T09:30:00Z')];
+  const at = async (time) => (await checkBoards(prisma, { now: new Date(time), read: async () => jobs })).postings.map((p) => p.url.split('/').pop());
+  assert.deepEqual(await at('2026-12-13T10:00:00Z'), ['1']);
+  assert.deepEqual(await at('2026-12-13T11:00:00Z'), []); // not again
+  jobs = [...jobs, job(2, '2026-12-13T08:00:00Z')]; // drafted at 8, public after 11
+  assert.deepEqual(await at('2026-12-13T12:00:00Z'), ['2']);
+  assert.deepEqual(await at('2026-12-13T13:00:00Z'), []);
+  assert.equal(prisma.rows.get('lever:beta').matches.length, 2);
+  jobs = [];
+  await at('2026-12-20T12:00:00Z'); // both taken down
+  assert.deepEqual(prisma.rows.get('lever:beta').matches, []);
+});
+
+test('the hourly run is due an hour after the boards were last read', async () => {
+  const { jobSearchDue } = require('../src/lib/amzurJobSearch');
+  const { isJobSearch, jobSearchRunning } = require('../src/lib/scanRuns');
+  const now = Date.parse('2026-12-14T12:00:00Z');
+  const read = (minutesAgo) => ({ jobBoard: { findFirst: async () => (minutesAgo === null ? null : { checkedAt: new Date(now - minutesAgo * 60000) }) } });
+  assert.equal(await jobSearchDue(read(30), now), false);
+  assert.equal(await jobSearchDue(read(60), now), true);
+  assert.equal(await jobSearchDue(read(null), now), true);
+  assert.equal(isJobSearch({ sources: { __mode: 'jobs' } }), true);
+  assert.equal(isJobSearch({ sources: { __mode: 'linkedin' } }), false);
+  assert.equal(isJobSearch({ sources: null }), false);
+  assert.equal(await jobSearchRunning({ scanRun: { findMany: async () => [{ sources: {} }] } }, now), false);
+});

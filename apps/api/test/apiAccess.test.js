@@ -30,6 +30,7 @@ test('sign-in, the scheduled scan, the website form and webhooks stay open', () 
     ['POST', '/api/auth/google'],
     ['GET', '/api/auth/verify'],
     ['POST', '/api/scan/scheduled'],
+    ['POST', '/api/scan/scheduled-jobs'],
     ['GET', '/api/inbound/tracker.js'],
     ['POST', '/api/inbound/event'],
     ['POST', '/api/inbound/form'],
