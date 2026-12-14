@@ -118,6 +118,21 @@ const SALES_COPY =
 // Words in the post URL slug that mark a job ad, e.g. /posts/name_hiring-nowhiring-finops-...
 const HIRING_URL = /linkedin\.com\/posts\/[^/]*?[_-](hiring|nowhiring|wearehiring|jobs?|jobopening|vacancy|vacancies|recruiting|recruitment|careers?|opening|openings)[-_]/i;
 
+// Another IT firm openly asking for engineering / delivery partners for its own
+// projects counts as an opportunity (user, 2026-12-14, on Manish Kumar of
+// Zenesys, "Looking for Strategic AI Engineering Partners": "we can add
+// opportunities like this to the dashboard"). Two things are needed: the ask
+// names partners / firms in the plural, and the post says there is work to
+// share. Pitches, white-label and "I bring the clients" posts are ruled out
+// before this is read.
+const PARTNER_ASK =
+  /\b(looking for|seeking|searching for|in search of|looking to (partner|connect|collaborate|work|team up) with|looking to (expand|grow|extend|build) our (ecosystem|network|pool|bench|panel) of|looking to (onboard|engage|add))\s[^.?!|]{0,70}\b(partners|firms|companies|agencies|consultancies|vendors)\b/i;
+// Not delivery partners: people who sell for the firm, fund it, or buy from it.
+const NOT_DELIVERY_PARTNERS =
+  /\b((referral|channel|sales|selling|resale|reseller|marketing|media|investment|funding|equity|venture|distribution|go-to-market|gtm|lead[- ]gen(eration)?)( and [a-z]+)? (partners|firms|companies|agencies)|(partners|firms|companies|agencies|businesses) (that |who |which )?(are )?(need|needs|needing|want|wants|wanting|require|requiring|struggling|looking|seeking|searching|interested in our))\b/i;
+const WORK_TO_SHARE =
+  /\b((growing |strong |healthy |active )?pipeline of [^.?!]{0,40}(projects|engagements|work)|(support|deliver|staff|help with|work on) (our |on |the |these |some )?(upcoming|current|ongoing|active|new|client) (client |customer |ai |software )?(engagements|projects|work)|(upcoming|ongoing|active) (client |customer )?(engagements|projects)|joint(ly)? deliver(y)?|co-?deliver(y)?|subcontract(ing|ors?)?|sub-contract(ing|ors?)?|overflow (work|projects)|project[- ]based (collaborations?|partnerships?|work|engagements?)|(extra|additional) (delivery|engineering|development) capacity)\b/i;
+
 // Page chrome from LinkedIn pages and search snippets.
 function cleanPostText(text) {
   return (text || '')
@@ -131,13 +146,25 @@ function cleanPostText(text) {
     .trim();
 }
 
+// Firms whose ask the team chose to ignore, though others like it count:
+// Zenesys (user, 2026-12-14: "ignore this lead").
+const IGNORED_FIRMS = /\bzenesys\b/i;
+
+/** An IT firm's ask for delivery partners (PARTNER_ASK above), or null. */
+function partnerAsk(clean) {
+  const match = WORK_TO_SHARE.test(clean) ? PARTNER_ASK.exec(clean) : null;
+  if (!match) return null;
+  return NOT_DELIVERY_PARTNERS.test(clean.slice(match.index, match.index + match[0].length + 40)) ? null : match;
+}
+
 /**
  * Find the ask in the post: the request phrase plus what follows it.
  * Returns { text, index } or null.
  */
 function findAsk(text) {
   const clean = cleanPostText(text);
-  const match = ASK.exec(clean);
+  const direct = ASK.exec(clean);
+  const match = direct || partnerAsk(clean);
   if (!match) return null;
   // Include a leading "I'm"/"We're"/"Hi network" and up to ~160 chars after the phrase.
   const start = Math.max(0, clean.lastIndexOf(' ', Math.max(0, match.index - 25)));
@@ -166,6 +193,7 @@ function findAsk(text) {
  * @returns {{ ok: boolean, reason?: string, ask?: string }}
  */
 function classifyLinkedInPost(url, text) {
+  if (IGNORED_FIRMS.test(text || '')) return { ok: false, reason: 'the team chose to ignore this firm' };
   if (HIRING_URL.test(url || '')) return { ok: false, reason: 'job ad (hiring in post URL)' };
   if (HIRING.test(text || '')) return { ok: false, reason: 'job ad / recruiting' };
   if (JOB_SEEKER.test(cleanPostText(text))) return { ok: false, reason: 'job seeker' };

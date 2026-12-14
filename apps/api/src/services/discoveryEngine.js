@@ -601,7 +601,8 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    query: 'site:linkedin.com/posts ("looking for a technology partner" OR "looking for a tech partner" OR "seeking a technology partner" OR "need a technology partner" OR "looking for a software partner")' + LINKEDIN_EXCLUDE,
+    // The plural phrases are other IT firms asking for delivery partners (user, 2026-12-14, Zenesys).
+    query: 'site:linkedin.com/posts ("looking for a technology partner" OR "looking for a tech partner" OR "seeking a technology partner" OR "need a technology partner" OR "looking for a software partner" OR "looking for technology partners" OR "looking for delivery partners" OR "looking for development partners" OR "AI engineering partners")' + LINKEDIN_EXCLUDE,
     lob: 'auto',
     intent: 'Asked on LinkedIn for a technology partner',
   },

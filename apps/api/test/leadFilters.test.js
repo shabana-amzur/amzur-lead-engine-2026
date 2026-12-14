@@ -271,6 +271,43 @@ test('Adverts quoting asks or asking the reader are not asks (Apify test posts, 
   );
 });
 
+// User, 2026-12-14: "we can add opportunities like this to the dashboard".
+test('An IT firm asking for delivery partners for its own projects is an opportunity (Zenesys, 2026-12-14)', () => {
+  const POST = 'https://www.linkedin.com/posts/someone_activity-7534283667452350466-jyNT';
+  const ZENESYS =
+    "Looking for Strategic AI Engineering Partners | US • UK • Europe With a growing pipeline of AI projects at Zenesys, we are looking to expand our ecosystem of technology partners to support upcoming engagements. We are particularly interested in connecting with AI consulting and engineering firms with hands-on expertise in: → Agentic AI and multi-agent systems → Enterprise AI and workflow automation → LLM integration, RAG and knowledge graphs → Custom AI application development → AI solution architecture → Industry-specific AI solutions While we have an established in-house engineering team, we recognise the value of bringing in specialised expertise and complementary capabilities as we scale. We are open to exploring project-based collaborations, joint delivery and long-term strategic partnerships. If you run an AI consulting firm, a boutique AI engineering company or an independent AI practice, I'd be interested in learning about your capabilities and exploring where we could work together. Please DM me or write to us with a brief introduction to your company and areas of expertise. US | UK | Europe #AIEngineering #AIConsulting #AgenticAI #StrategicPartnerships";
+  // Zenesys itself is ignored (user, 2026-12-14); the same ask from another firm counts.
+  assert.match(classifyLinkedInPost(POST, ZENESYS).reason, /chose to ignore/);
+  const OTHER = ZENESYS.replace(/Zenesys/g, 'Northwind Labs');
+  const kept = classifyLinkedInPost(POST, OTHER);
+  assert.equal(kept.ok, true, kept.reason);
+  assert.match(kept.ask, /^Looking for Strategic AI Engineering Partners/);
+  // The start of the post, as a search result shows it.
+  assert.equal(classifyLinkedInPost(POST, OTHER.slice(0, 200)).ok, true);
+  assert.equal(classifyLinkedInPost(POST, 'We are looking for software development partners for overflow work. Our team is at capacity until March.').ok, true);
+
+  const wrong = [];
+  for (const [why, text] of Object.entries({
+    'no work to share': 'Looking for strategic AI partners to grow together across the US and Europe. Message me.',
+    'a firm offering itself': 'We are a software company. Our team has delivered 200+ projects. Looking for agencies and companies who need joint delivery of software projects.',
+    'a question to the reader': 'Are you looking for AI engineering partners? We support upcoming projects with senior engineers.',
+    'other companies': 'Most companies looking for AI partners struggle with joint delivery.',
+    'brings the clients': 'Looking for software development partners. We bring the clients and you handle the development on upcoming projects.',
+    'white-label': 'Looking for white-label development partners for upcoming client projects.',
+    'sales partners': 'Looking for referral partners and channel partners for upcoming projects in AI.',
+    'out-of-scope service': 'Looking for Salesforce partners to support upcoming client projects.',
+    'not IT': 'Looking for construction firms to support upcoming projects in Ohio.',
+    'investors': 'Seeking venture firms. We have a strong pipeline of AI projects.',
+    'job ad': 'We are hiring! Looking for AI companies alumni to join our team on upcoming projects.',
+    'a firm seeking clients': 'We provide AI development. Looking to partner with companies on upcoming projects.',
+    'looking for clients': 'Looking to connect with companies that need AI automation. Project-based work, fast delivery.',
+  })) {
+    const verdict = classifyLinkedInPost(POST, text);
+    if (verdict.ok) wrong.push(why);
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test('Dedupe keeps the copy marked not relevant, so the company stays in that list (2026-12-05)', () => {
   const { keepOrder } = require('../scripts/dedupe-leads');
   const marked = { id: 'marked', leadScore: 40, discoveredAt: '2026-12-05', signals: { workflow: { status: 'not_relevant' } } };
