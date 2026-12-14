@@ -89,9 +89,11 @@ const SELLER_PITCH =
 // A provider introducing itself and listing what it sells (Technology Unlimited
 // of Malvern, flagged 2026-12-05: "We are excited to officially introduce ...
 // Established in 1997 ... Our core services include: Managed IT ..."). Checked
-// over the whole post: a buyer doesn't list "our core services".
+// over the whole post: a buyer doesn't list "our core services". A new firm's
+// launch post too ("We're excited to introduce NEXNODE SERVICES! ... Our key
+// areas of work include ...", flagged 2026-12-14).
 const PROVIDER_ANNOUNCEMENT =
-  /\b(introduce [^.!?]{0,80}\bto the (linkedin|business) (business )?community|introduce (ourselves|our (company|firm|business|agency))|our (core |key |main |full |range of |suite of )?(services|offerings|capabilities|specialties) (include|includes|cover|span)|follow our page for)\b/i;
+  /\b(our ((core |key |main |primary )areas of work|areas of (expertise|speciali[sz]ation)) (are|include|includes|cover|span)|you(['’]ve| have) (got )?(a|an|any) (new |upcoming |exciting )?(project|idea|requirement) (to discuss|in mind)[^.?!]{0,40}(connect with|reach out to|contact|message|dm|talk to|get in touch with) (us|me)\b|introduce [^.!?]{0,80}\bto the (linkedin|business) (business )?community|introduce (ourselves|our (company|firm|business|agency))|our (core |key |main |full |range of |suite of )?(services|offerings|capabilities|specialties) (include|includes|cover|span)|follow our page for)\b/i;
 
 // A firm looking for clients and partners, not for help (VSpireInnovations,
 // flagged 2026-12-06: "now expanding its reach into international markets. We
@@ -102,10 +104,13 @@ const PROVIDER_ANNOUNCEMENT =
 const PARTNERSHIP_PITCH =
   /\b((looking|eager|keen|excited) to connect with (businesses|companies|organi[sz]ations|enterprises|clients|founders|startups|business owners|brands)|explore (mutually beneficial|potential|new) (business )?(opportunities|partnerships|collaborations?)|mutually beneficial (business )?(opportunities|partnerships|collaborations?)|open to (b2b )?collaborations?|expanding (its|our) (reach|presence|footprint|operations|services|business) (into|to|in|across)|(build|building) (long-term|strategic|global) partnerships)\b/i;
 
-// The ask is a question to the reader: "Are you looking for a reliable
-// technology partner ...?" (VSpireInnovations, same post). The text just before
-// the ask is checked, so it works on search snippets too.
-const ASKS_THE_READER = /\b(are you|is your (company|business|team|organi[sz]ation)|do you)\s*$/i;
+// The ask is put to the reader: "Are you looking for a reliable technology
+// partner ...?" (VSpireInnovations, same post), or "If you're looking for a
+// technology partner or have a project to discuss, feel free to connect with
+// us" (NexNode Services, flagged 2026-12-14). The text just before the ask is
+// checked, so it works on search snippets too.
+const ASKS_THE_READER =
+  /\b((are|if|whether|when|while|or|and) you|(if|whether|when|while) you['’]re|((is|if|whether|when) )?your (company|business|team|organi[sz]ation|startup|firm)( is)?|do you|(if|whether|when) (you|your (company|business|team|organi[sz]ation|startup|firm)) (are|is)|(for )?(anyone|those|businesses|companies|startups|founders) (who (are|is)|that are)|if (anyone|someone)( is)?)( (currently|also|still|actively|now|just|ever|simply))?\s*$/i;
 
 // A question aimed at the reader ("Need an elite development partner?",
 // "Looking for a reliable app developer?") is how agencies advertise, unlike a

@@ -12,6 +12,9 @@ const POST_URL = 'https://www.linkedin.com/posts/someone_looking-for-activity-75
 
 // Genuine buyers: must be kept.
 const BUYERS = {
+  'a buyer who speaks to vendors with "if you" around a real ask (2026-12-14)': 'We are looking for a software development partner to build our customer portal. If you have done this before, please send me a message.',
+  'a buyer whose ask follows an "if you" sentence': 'If you are a NetSuite partner, read on. We’re looking for an implementation partner for our manufacturing business.',
+  'a buyer with a project in mind who asks to be messaged': 'I have a project in mind, please message me. Looking for a software development company to build a mobile app. Our areas of focus are logistics and warehousing.',
   'software development company (Aziz Kasem Mozumder, UAE)':
     'Looking for a Professional Software Development Company! I am looking to connect with a well-established and experienced software development company capable of developing a high-end, next-generation application with integrated AI-powered features. The project will require strong expertise in: Custom software and application development, AI/ML integration and intelligent automation, Modern UI/UX design. If you represent a software development company or have recommendations for a capable technology partner, please feel free to connect or share your company profile, portfolio, and relevant experience via DM. Serious and experienced companies only.',
   'custom EMR build for a telehealth company (Phil Vella, USA, marked good 2026-12-02)':
@@ -96,6 +99,26 @@ const NOT_LEADS = {
   ],
   'search snippet of the same post: "Are you looking for a reliable technology partner?"': [
     "VSpireInnovations' Post ... Are you looking for a reliable technology partner or interested in exploring international business collaboration?",
+    /self-promotion/,
+  ],
+  'new IT firm introducing itself and inviting projects (NexNode Services, flagged 2026-12-14)': [
+    "We’re excited to introduce NEXNODE SERVICES! We are starting our journey with a focus on helping businesses with practical technology solutions. Our key areas of work include: • Salesforce Development & Administration • Apex & Lightning Web Components (LWC) • CRM Customization & Automation • AI & Machine Learning Solutions • API Integration & Cloud Solutions. We believe in understanding business requirements first and then building solutions that actually make a difference. We’re looking forward to connecting with businesses, startups, IT companies and technology professionals. If you’re looking for a technology partner or have a project to discuss, feel free to connect with us. Let’s build something meaningful together.",
+    /self-promotion/,
+  ],
+  'search snippet of the same post: "If you’re looking for a technology partner"': [
+    'If you’re looking for a technology partner or want to talk through an idea, feel free to connect with us.',
+    /self-promotion/,
+  ],
+  'the same invitation in other words': [
+    'Whether you are currently looking for a software development partner or just exploring, our inbox is open.',
+    /self-promotion/,
+  ],
+  'invitation to anyone with a project': [
+    'If you have a project in mind, reach out to us. Looking for a technology partner has never been easier.',
+    /self-promotion/,
+  ],
+  'invitation addressed to the reader’s company': [
+    'If your business is looking for a NetSuite implementation partner, send a message.',
     /self-promotion/,
   ],
   'vendor article (BrightLink Technologies)': [
