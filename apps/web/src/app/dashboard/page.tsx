@@ -14,7 +14,7 @@ import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import { QuickNote } from '@/components/LeadNotes';
 import NotRelevantReason from '@/components/NotRelevantReason';
-import { HiringTypeTag } from '@/components/HiringTypePanel';
+import { HiringTypeTag, hiringTypeTag } from '@/components/HiringTypePanel';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
@@ -1610,7 +1610,7 @@ export default function DashboardPage() {
                             <SidebarIcon name="energy" className="w-3.5 h-3.5 mt-px shrink-0 text-amber-500" />
                             <span className="line-clamp-2">{lead.intentSignal || 'N/A'}</span>
                           </span>
-                          {(lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review' || (lead.lob === 'Staffing' && lead.signals?.hiringType)) && (
+                          {(lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review' || hiringTypeTag(lead)) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {/* Eligibility agent's verdict: can Amzur apply / reach out. */}
                               <EligibilityBadge eligibility={lead.eligibility} />

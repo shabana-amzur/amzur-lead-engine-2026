@@ -12,10 +12,10 @@ const TONE: Record<string, string> = {
   direct_permanent: 'bg-gray-100 text-gray-700 border-gray-300',
 };
 
-// Short label for the dashboard ("Potential IT Staffing – Vendor Intent Unverified" is long).
-export const HIRING_TYPE_SHORT: Record<string, string> = {
-  external_staffing: 'External staffing',
-  unclear: 'Vendor intent unverified',
+// Short labels for the dashboard. "Unclear" has none: nearly every IT Staffing
+// lead is unclear, so the box said nothing (user, 2026-12-14).
+const HIRING_TYPE_SHORT: Record<string, string> = {
+  external_staffing: 'Uses staffing vendors',
   direct_contract: 'Direct contract',
   direct_permanent: 'Direct permanent',
 };
@@ -32,13 +32,26 @@ export function hiringTypeTone(type: string) {
   return TONE[type] || TONE.unclear;
 }
 
-/** Small label for a lead row (IT Staffing leads with a hiring type only). */
-export function HiringTypeTag({ lead }: { lead: any }) {
+/** The dashboard box for an IT Staffing lead; null when there is nothing useful to say. */
+export function hiringTypeTag(lead: any): { label: string; tone: string; title: string } | null {
   const h = lead?.signals?.hiringType;
-  if (lead?.lob !== 'Staffing' || !h?.type) return null;
+  if (lead?.lob !== 'Staffing') return null;
+  const workflow = lead.signals?.workflow || {};
+  // The team's "Vendor use confirmed" tick outranks what the posting says.
+  if (workflow.vendorConfirmed) {
+    return { label: HIRING_TYPE_SHORT.external_staffing, tone: TONE.external_staffing, title: `Vendor use confirmed by ${workflow.vendorConfirmedBy || 'marketing'}` };
+  }
+  const label = HIRING_TYPE_SHORT[h?.type];
+  return label ? { label, tone: hiringTypeTone(h.type), title: `${h.label}: ${h.reason}` } : null;
+}
+
+/** Small label for a lead row (IT Staffing leads only). */
+export function HiringTypeTag({ lead }: { lead: any }) {
+  const tag = hiringTypeTag(lead);
+  if (!tag) return null;
   return (
-    <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${hiringTypeTone(h.type)}`} title={`${h.label}: ${h.reason}`}>
-      {HIRING_TYPE_SHORT[h.type] || h.label}
+    <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${tag.tone}`} title={tag.title}>
+      {tag.label}
     </span>
   );
 }
