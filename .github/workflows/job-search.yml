@@ -1,7 +1,6 @@
 # The hourly Amzur-job-search run: reads the watched company job boards for new
 # postings (user, 2026-12-14: "every one hour, only because it is free"). No paid
-# searches, so it has its own timer: the paid LinkedIn searches in
-# scheduled-scan.yml must not run more often because of it.
+# searches, so it has its own timer, apart from the paid ones in scheduled-scan.yml.
 # Asks every 10 minutes because GitHub skips most scheduled runs (the 2-hourly
 # scan started once or twice a day in December 2026); the API does the work only
 # when about an hour has passed and answers "skipped" otherwise.

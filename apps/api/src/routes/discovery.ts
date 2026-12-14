@@ -15,9 +15,9 @@ const router = Router();
 
 // Lead scans spend paid web-search credits (Tavily / Serper / You.com), so
 // per calendar day there is ONE full scan of every source, and LinkedIn-only
-// refreshes (21 Google searches each) whenever LINKEDIN_REFRESH_HOURS (default
+// refreshes (about 5 Google searches each, lib/linkedinTurns.js) whenever LINKEDIN_REFRESH_HOURS (default
 // 2, decided 2026-12-03) have passed since the last scan: at most 12 a day. Scans
-// are started by the scheduled job (POST /scheduled, every 2 hours from GitHub Actions) or by a
+// are started by the scheduled job (POST /scheduled, from GitHub Actions) or by a
 // dashboard visit, whichever comes first; anything else just reloads the
 // saved leads. The day follows SCAN_TIMEZONE (default Asia/Kolkata). Set
 // ALLOW_EXTRA_SCANS=true to lift the limit.
@@ -183,7 +183,7 @@ router.post('/test-alert', async (req, res: Response) => {
   }
 });
 
-// Scheduled scans (GitHub Actions, every 2 hours): runs whatever is due, the
+// Scheduled scans (GitHub Actions, every 10 minutes): runs whatever is due, the
 // day's full scan or a LinkedIn refresh, else does nothing. Needs the
 // CRON_SECRET as "Authorization: Bearer <secret>".
 router.post('/scheduled', async (req, res: Response) => {

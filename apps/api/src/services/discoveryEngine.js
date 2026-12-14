@@ -49,6 +49,7 @@ import { onlyExpired } from '../lib/notRelevant';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
 import { jobSearchRunning } from '../lib/scanRuns';
+import { linkedInTurn } from '../lib/linkedinTurns';
 import { fetchAmzurJobSearch, rememberBoards, NAME as AMZUR_JOB_SEARCH, PROVIDER as AMZUR_JOB_SEARCH_PROVIDER } from '../lib/amzurJobSearch';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
@@ -1628,7 +1629,13 @@ async function checkNewsCompany({ name, item, profile, board = null }) {
 const companyMatchSignal = ({ status, reason, profileWrong, checkedAt }) => ({ status, reason, ...(profileWrong ? { detailsRemoved: true } : {}), checkedAt });
 
 export async function discoverFundedLeads(seenCompanies) {
-  const stats = { headlines: 0, companies: 0, boards: 0, qualified: 0, saved: 0 };
+  const stats = { headlines: 0, companies: 0, boards: 0, qualified: 0, remembered: 0, saved: 0 };
+  const FUNDED = 'funded:';
+  const lookedUp = new Set(
+    (await prisma.signalCheck.findMany({ where: { key: { startsWith: FUNDED }, checkedAt: { gte: new Date(Date.now() - RECHECK_DAYS * 86400000) } }, select: { key: true, outcome: true, checkedAt: true } }).catch(() => []))
+      .filter((row) => stillRemembered(row))
+      .map((row) => row.key)
+  );
   const news = (
     await Promise.all(
       FUNDING_NEWS.map((search) =>
@@ -1687,70 +1694,75 @@ export async function discoverFundedLeads(seenCompanies) {
         console.log(`   ⏭️  Skipped: ${name} (its IT roles are all on ERP systems Amzur doesn't do: NetSuite only)`);
         continue;
       }
+      // Free checks on the careers board come before the paid company lookup.
+      // Extended Team needs a sign of outside help, not just direct hires (2026-12-13).
+      const fundedBoard = lob === 'Extended' ? await openItRoles(board.url).catch(() => null) : null;
+      const boardReason = lob !== 'Extended' ? null : indiaHiring(fundedBoard) || (teamOutsideHelp(fundedBoard) ? null : 'direct hires only: no contract roles or staffing-vendor wording on its board');
+      if (boardReason) {
+        console.log(`   ⏭️  Skipped: ${name} (${boardReason})`);
+        continue;
+      }
+      // Looked up in an earlier scan and not a lead: its news stays in the feed
+      // for two weeks, and each lookup costs a search credit.
+      if (lookedUp.has(FUNDED + key)) {
+        stats.remembered++;
+        continue;
+      }
       const raised = [funding.round, funding.amount].filter(Boolean).join(', ');
       const intentSignal = `Raised funding${raised ? ` (${raised})` : ''} · hiring ${it.length} IT roles`;
       const hiringIn = [...new Set(it.flatMap((job) => job.locations || [job.location]).filter(Boolean))].slice(0, 6);
       const itPostings = it.reduce((sum, job) => sum + (job.postings || 1), 0);
 
+      const skipFunded = async (reason, profile) => {
+        console.log(`   ⏭️  Skipped: ${name} (${reason})`);
+        const outcome = String(profile ? rememberedReason(reason, profile) : `company profile not found; ${reason}`).slice(0, 300);
+        if (searchFailed) return;
+        await prisma.signalCheck
+          .upsert({ where: { key: FUNDED + key }, create: { key: FUNDED + key, source: 'funding', outcome }, update: { source: 'funding', outcome, checkedAt: new Date() } })
+          .catch(() => null);
+      };
+      let searchFailed = false;
       // `known`: the mix-up check's result, when the details were left out.
       const consider = async (profile, known = null) => {
+        const skip = (reason) => skipFunded(reason, profile);
         const industry = classifyIndustry(`${name} ${item.title} ${profile?.linkedinIndustry || ''} ${profile?.description || ''}`, name);
         const tooLarge = largeEnterpriseReason(name, profile?.employees);
         if (tooLarge) {
-          console.log(`   ⏭️  Skipped: ${name} (${tooLarge})`);
-          return;
+          return skip(`${tooLarge}`);
         }
         const publicBody = publicSectorReason({ name, industry, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website });
         if (publicBody) {
-          console.log(`   ⏭️  Skipped: ${name} (${publicBody}: public sector)`);
-          return;
+          return skip(`${publicBody}: public sector`);
         }
         if (isServicesFirm(profile?.linkedinIndustry)) {
-          console.log(`   ⏭️  Skipped: ${name} (IT services / staffing firm: a competitor, not a buyer)`);
-          return;
+          return skip(`IT services / staffing firm: a competitor, not a buyer`);
         }
         // IT and software companies are not leads (2026-12-03).
         const fundedCompany = await withAiIndustry(name, profile, item.title);
         const defenseFunded = companyDefenseReason(name, fundedCompany, item.title, item.publisher);
         if (defenseFunded) {
-          console.log(`   ⏭️  Skipped: ${name} (${defenseFunded})`);
-          return;
+          return skip(`${defenseFunded}`);
         }
         const techFunded = techCompanyReason({ industry, signals: { company: fundedCompany, searchContext: item.title } });
         if (techFunded) {
-          console.log(`   ⏭️  Skipped: ${name} (${techFunded})`);
-          return;
+          return skip(`${techFunded}`);
         }
         // Software / SaaS companies are no Extended Team opportunity (2026-12-13);
         // for other services (AI, Application Development ...) they still count.
         const softwareFunded = lob === 'Extended' ? softwareCompanyReason({ signals: { company: fundedCompany } }) : null;
         if (softwareFunded) {
-          console.log(`   ⏭️  Skipped: ${name} (${softwareFunded}: not an Extended Team opportunity)`);
-          return;
-        }
-        // Extended Team needs a sign of outside help, not just direct hires (2026-12-13).
-        const fundedBoard = lob === 'Extended' ? await openItRoles(board.url).catch(() => null) : null;
-        const indiaFunded = indiaHiring(fundedBoard);
-        if (indiaFunded) {
-          console.log(`   ⏭️  Skipped: ${name} (${indiaFunded})`);
-          return;
-        }
-        if (lob === 'Extended' && !teamOutsideHelp(fundedBoard)) {
-          console.log(`   ⏭️  Skipped: ${name} (direct hires only: no contract roles or staffing-vendor wording on its board)`);
-          return;
+          return skip(`${softwareFunded}: not an Extended Team opportunity`);
         }
         // Location: the company's HQ, else the headline, else where it's hiring.
         let geo = classifyGeography({ locations: [profile?.headquarters], text: item.title });
         if (geo.region === 'Unknown') geo = classifyGeography({ locations: hiringIn, text: '' });
         if (geo.region === 'Unknown' || isOutsideRegion(geo.region)) {
-          console.log(`   ⏭️  Skipped: ${name} (${geo.region === 'Unknown' ? 'location unknown' : `outside target regions: ${geo.location || geo.region}`})`);
-          return;
+          return skip(`${geo.region === 'Unknown' ? 'location unknown' : `outside target regions: ${geo.location || geo.region}`}`);
         }
         const roleText = it.map((job) => job.title).join('; ');
         const allowed = regionAllows(geo.region, { lob, text: `${item.title} ${roleText}` });
         if (!allowed.ok) {
-          console.log(`   ⏭️  Skipped: ${name} (${allowed.reason})`);
-          return;
+          return skip(`${allowed.reason}`);
         }
         const icp = checkIcp({
           companyName: name,
@@ -1761,14 +1773,12 @@ export async function discoverFundedLeads(seenCompanies) {
           signals: { company: profile, sourceTitle: item.title, searchContext: item.title, geography: geo.region },
         });
         if (icp.status === 'outside') {
-          console.log(`   ⏭️  Skipped: ${name} (outside ICP: ${icp.summary})`);
-          return;
+          return skip(`outside ICP: ${icp.summary}`);
         }
 
         const checked = known || (await checkNewsCompany({ name, item, profile, board }));
         if (checked.match.skip) {
-          console.log(`   ⏭️  Skipped: ${name} (another company with the same name: ${checked.match.reason})`);
-          return;
+          return skipFunded(`another company with the same name: ${checked.match.reason}`, profile);
         }
         if (checked.match.profileWrong && !known) {
           console.log(`   🔀 ${name}: company details left out (another company with the same name)`);
@@ -1862,12 +1872,15 @@ export async function discoverFundedLeads(seenCompanies) {
         stats.saved++;
         console.log(`      ✅ Saved ${name} (${LOB_SERVICES[lob]}): ${intentSignal}`);
       };
-      await consider(await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch(() => null));
+      await consider(await findCompanyProfile(name, { sourceUrl: item.url, text: `${item.title || ''} ${item.content || ''}` }).catch(() => {
+        searchFailed = true; // says nothing about the company: not remembered
+        return null;
+      }));
     } catch (error) {
       console.error(`      ❌ Error saving funded lead ${name}:`, error.message);
     }
   }
-  console.log(`💰 Funded: ${stats.boards} careers boards found, ${stats.qualified} with ${MIN_FUNDED_IT_ROLES}+ IT roles, ${stats.saved} saved`);
+  console.log(`💰 Funded: ${stats.boards} careers boards found, ${stats.qualified} with ${MIN_FUNDED_IT_ROLES}+ IT roles, ${stats.remembered} looked up before, ${stats.saved} saved`);
   return stats;
 }
 
@@ -2145,16 +2158,24 @@ export async function discoverTriggerLeads(seenCompanies) {
 export async function discoverLeads({ mode = 'full', only = null, startedBy = null } = {}) {
   // The searches as set on the Searches page (paused ones left out).
   const searches = (await effectiveSearches()).filter((s) => !s.paused);
+  // LinkedIn on Serper: only the searches whose turn it is (lib/linkedinTurns.js).
+  const onSerper = (s) => s.kind === 'linkedin' && !s.only;
+  const turn =
+    only || mode === 'jobs'
+      ? []
+      : linkedInTurn(
+          searches.filter(onSerper),
+          await prisma.scanRun.findMany({ where: { completedAt: { not: null }, startedAt: { gte: new Date(Date.now() - 2 * 86400000) } }, select: { startedAt: true, sources: true } })
+        );
   // `only`: a list of search kinds to run (manual runs and tests, e.g. ['tender']).
   const baseSearches = only
     ? searches.filter((s) => only.includes(s.kind || 'web') || only.includes(s.intent))
     : mode === 'linkedin'
-      ? // The 2-hourly LinkedIn refresh skips searches that only need a daily run.
-        searches.filter((s) => s.kind === 'linkedin' && !s.dailyOnly)
+      ? turn
       : mode === 'jobs'
         ? // The hourly Amzur-job-search run: the watched job boards only, no search.
           []
-        : searches;
+        : [...searches.filter((s) => !onSerper(s)), ...turn];
   const activeSearches = baseSearches;
   console.log(`🔍 Starting lead discovery (${mode === 'linkedin' ? 'LinkedIn only' : mode === 'jobs' ? 'watched job boards only' : 'full scan'})...`);
 
@@ -3069,7 +3090,7 @@ export async function searchCatalog() {
       edited: search.edited,
       updatedBy: search.updatedBy,
       updatedAt: search.updatedAt,
-      schedule: kind === 'linkedin' && !search.dailyOnly ? `Every ${parseInt(process.env.LINKEDIN_REFRESH_HOURS || '2', 10) || 2} hours` : 'Daily',
+      schedule: kind === 'linkedin' && !search.dailyOnly ? 'Twice a day' : 'Daily',
       provider: kind === 'news' ? 'Google News' : search.only === 'exa' ? 'Exa' : search.prefer === 'exa' ? 'Exa, Serper as fallback' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
       filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireLegacyTech', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
