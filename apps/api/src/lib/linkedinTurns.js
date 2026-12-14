@@ -6,23 +6,18 @@
 // time and none of the posts from the last 24 hours; "past 24 hours" returned
 // 0 to 6 posts, all new. So a search that ran recently asks for the last day
 // only, and nothing is missed by running it twice a day instead of 12 times.
-// Scans stop at night (lib/scanHours.js), which leaves about 7 checks, 10 am to
-// about 9 pm: a 2-hourly search runs once in the first half of the day and once
-// in the second, and the first checks of the morning catch up on the night.
 // CommonJS so scripts and tests can use it.
 
 const HOUR = 3600000;
-// Half the scanning day, and a little under 24 hours.
-const FREQUENT_HOURS = 5.5;
+// A little under 12 and 24 hours: scans start a few minutes early or late.
+const FREQUENT_HOURS = 11.5;
 const DAILY_HOURS = 22.5;
-// Last ran within 20 hours: ask for the past day. Within 44: the past 2 days
-// (tested 2026-12-14: it returned posts 25 and 48 hours old that the past day
-// left out). Longer ago: the past week, so a gap isn't missed.
+// Last ran longer ago than this: ask for the past week, so a gap isn't missed.
 const DAY_WINDOW_HOURS = 20;
-const TWO_DAY_WINDOW_HOURS = 44;
-// Twice-daily 22 + daily 17 = 61 a day: 9 for each of the 7 checks, so every
-// check has some (user, 2026-12-14: nearly every check should search).
-const PER_SCAN = Math.max(1, parseInt(process.env.LINKEDIN_SEARCHES_PER_SCAN || '9', 10) || 9);
+// Twice-daily 22 + daily 17 = 61 a day: 5 for each of the 12 checks. With room
+// for 8 they ran in bunches and 4 or 5 checks a day had nothing to search
+// (user, 2026-12-14: nearly every check should search).
+const PER_SCAN = Math.max(1, parseInt(process.env.LINKEDIN_SEARCHES_PER_SCAN || '5', 10) || 5);
 
 /** When each search last ran, from the scan records' result counts. */
 function lastRuns(scanRuns) {
@@ -47,7 +42,7 @@ function linkedInTurn(searches, scanRuns, { now = Date.now(), limit = PER_SCAN }
     .filter((entry) => entry.overdue >= 0)
     .sort((a, b) => (a.overdue === b.overdue ? 0 : b.overdue - a.overdue))
     .slice(0, limit)
-    .map(({ search, hours }) => ({ ...search, recentDays: hours <= DAY_WINDOW_HOURS ? 1 : hours <= TWO_DAY_WINDOW_HOURS ? 2 : 7 }));
+    .map(({ search, hours }) => ({ ...search, recentDays: hours <= DAY_WINDOW_HOURS ? 1 : 7 }));
 }
 
 module.exports = { linkedInTurn, PER_SCAN };

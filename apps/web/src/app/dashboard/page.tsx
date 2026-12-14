@@ -931,12 +931,12 @@ export default function DashboardPage() {
           })()}
         </nav>
 
-        <div className="border-t border-gray-200 px-5 py-3" title="Scans run from 10 am to 10:15 pm India time, never at night. All sources are searched at about 10 am; LinkedIn is checked about every 2 hours, each search once or twice a day.">
+        <div className="border-t border-gray-200 px-5 py-3" title="All sources are searched daily; LinkedIn is checked about every 2 hours, each search about twice a day.">
           <div className="flex items-center gap-2 text-xs font-medium text-gray-700">
             <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
             Auto-discovery on
           </div>
-          <div className="mt-0.5 pl-3.5 text-[11px] text-gray-400">10 am–10:15 pm · LinkedIn every 2 h</div>
+          <div className="mt-0.5 pl-3.5 text-[11px] text-gray-400">Daily · LinkedIn every 2 h</div>
         </div>
       </aside>
 
@@ -981,7 +981,7 @@ export default function DashboardPage() {
                     className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs text-gray-600 ${
                       filters.quick === 'latest-scan' ? 'border-[#2f0a4d] bg-purple-50' : 'border-gray-200 bg-white'
                     } ${newShown > 0 ? 'cursor-pointer hover:border-[#2f0a4d] hover:bg-purple-50' : 'cursor-default'}`}
-                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily at about 10 am; LinkedIn about every 2 hours; watched company job boards about every hour. No scans between 10:15 pm and 10 am (India time).${
+                    title={`Last scan ${new Date(latestScan.startedAt).toLocaleString()}. All sources are searched daily; LinkedIn about every 2 hours; watched company job boards about every hour.${
                       latestFinds
                         ? ` ${latestFinds.shown} new ${latestFinds.shown === 1 ? 'lead' : 'leads'} from the scan of ${new Date(latestFinds.scanAt).toLocaleString()}${newShown > 0 ? ': click to see them' : ''}.`
                         : ''
