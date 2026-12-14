@@ -229,6 +229,8 @@ function classifyLinkedInPost(url, text) {
   if (cadCamNeed(ask.askOnly)) return { ok: false, reason: 'CAD / CAM software (not an Amzur service)' };
   if (salesforceNeed(ask.askOnly)) return { ok: false, reason: 'Salesforce work (not an Amzur service)' };
   if (sapNeed(ask.askOnly)) return { ok: false, reason: 'SAP work (not an Amzur service)' };
+  const otherErp = otherErpNeed(ask.askOnly, { before: ask.before });
+  if (otherErp) return { ok: false, reason: otherErpReason(otherErp) };
   if (cybersecurityNeed(ask.askOnly)) return { ok: false, reason: 'cybersecurity (not an Amzur service)' };
   if (!AMZUR_SERVICE.test(ask.askOnly)) return { ok: false, reason: 'not asking for an Amzur service' };
   return { ok: true, ask: ask.text };
@@ -333,6 +335,74 @@ function sapRole(title) {
   return SAP_TITLE.test(String(title || '').replace(/\bsap center\b/i, ''));
 }
 
+// ERP systems other than NetSuite: Amzur's ERP work is NetSuite only (user,
+// 2026-12-14: "We only do NetSuite ERPs", after Conduct, hiring for SAP, was
+// filed under ERP). "Sage", "Infor" and "Workday" are matched in capitals, and
+// "Dynamics" only as Microsoft's product; Dynamics CRM is not an ERP.
+const ERP_HELP = '(?= (erp|partners?|consult\\w*|implement\\w*|support|develop\\w*|experts?|specialists?|integrat\\w*|upgrade|migration|customi[sz]ation|rollout)\\b)';
+const OTHER_ERPS = [
+  ['Dynamics', new RegExp(`(\\b([Mm]icrosoft|MS) [Dd]ynamics\\b|\\b[Dd]ynamics (365|GP|NAV|AX|SL|gp|nav|ax|sl)\\b|\\b[Dd]365\\b|\\b[Bb]usiness [Cc]entral\\b|\\b[Nn]avision\\b|\\bDynamics\\b${ERP_HELP})(?! (365 )?(for )?(CRM|crm|[Ss]ales|[Cc]ustomer|[Mm]arketing|[Ff]ield)\\b)`)],
+  ['Odoo', /\bodoo\b/i],
+  ['ERPNext', /\berpnext\b/i],
+  ['Sage', new RegExp(`(\\b[Ss]age (50|100|200|300|500|1000|[Ii]ntacct|[Xx]3|[Ee]volution|ERP|erp)\\b|\\b[Ii]ntacct\\b|\\bSage\\b${ERP_HELP})`)],
+  ['Workday', /\bWorkday\b/],
+  ['Epicor', /\bepicor\b/i],
+  ['Acumatica', /\bacumatica\b/i],
+  ['Infor', /\bInfor\b/],
+  ['Syspro', /\bsyspro\b/i],
+  ['IFS', /\bIFS (cloud|erp|applications)\b/i],
+  ['Oracle', /\b(oracle (fusion|cloud erp|erp|ebs|e-?business suite|financials)|jd edwards|peoplesoft)\b/i],
+];
+const NETSUITE = /\bnet ?suite\b/i;
+// The system they are leaving: "moving off Sage 100", "replace our old Dynamics GP".
+const LEAVING = /\b((mov|migrat|transition|switch|convert|com|get)\w*( \w+){0,3}? (from|off)|replac\w*|sunset\w*|outgr[eo]w\w*|leav\w*|exit\w*|retir\w*)( (our|its|their|your|this|the|a|an|old|legacy|current|existing|microsoft|ms|of)){0,4} $/i;
+// They want an ERP and haven't chosen one: "looking for a new ERP", "ERP options".
+const NO_SYSTEM_CHOSEN =
+  /\b((an?|new|right|best|which|what|better|different|modern|another|other|various|several|replacement) ([\w-]+ ){0,2}?erps?\b(?! ([\w-]+ ){0,2}?(partners?|consult\w*|experts?|specialists?|implementers?|developers?|support|firm|company|agency))|erp (options|systems|platforms|alternatives)|alternatives? to)\b/i;
+const CHOSEN = /\b(chosen|chose|selected|decided (on|to)|going with|gone with|went with|picked|settled on|signed (up )?(for|with))\b/i;
+const COMPARING = /\b(or|vs\.?|versus|compar\w*|evaluat\w*|between|consider\w*|shortlist\w*|explor\w*|weigh\w*)\b/i;
+const ROLLING_OUT = /\b(implement\w*|roll(ing|ed)?[- ]?out|deploy\w*|go(ing)?[- ]live|chosen|chose|selected|upgrad\w*|customi[sz]\w*)\b[^.?!]{0,40}$/i;
+// The need is a software build that happens to connect to their ERP.
+const SOFTWARE_BUILD = /\b(custom (software|application|app|portal)|software development|(mobile|web) app(lication)?s?|app(lication)? development|(customer|supplier|patient|vendor) portal|machine learning|ai (solution|agent|assistant|development)|data (warehouse|platform|engineering))\b/i;
+
+/** The ERP systems other than NetSuite (and SAP, see mentionsSap) the text names. */
+function otherErpsNamed(text) {
+  const value = String(text || '');
+  return OTHER_ERPS.filter(([, pattern]) => pattern.test(value)).map(([name]) => name);
+}
+
+/** The ERP systems named, leaving out the ones they are moving away from. */
+function erpsWanted(text) {
+  const value = String(text || '');
+  return OTHER_ERPS.filter(([, pattern]) =>
+    [...value.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))].some((match) => !LEAVING.test(value.slice(0, match.index)))
+  ).map(([name, pattern]) => ({ name, pattern }));
+}
+
+/**
+ * A need for an ERP system other than NetSuite: Dynamics, Odoo, Sage, Workday ...
+ * Kept: NetSuite named too, moving off that system, no system chosen yet or
+ * comparing several, contract people (IT Staffing), and software builds.
+ * @param {string} ask What is asked for (the ask itself, or a headline).
+ * @param {{ before?: string }} [options] The post's text before the ask.
+ * @returns {string|null} the system's name
+ */
+function otherErpNeed(ask, { before = '' } = {}) {
+  const value = String(ask || '');
+  const all = `${before} ${value}`;
+  if (NETSUITE.test(all) || CONTRACT_STAFFING.test(value) || SOFTWARE_BUILD.test(value)) return null;
+  if (NO_SYSTEM_CHOSEN.test(all) && !CHOSEN.test(all)) return null;
+  const wanted = erpsWanted(value);
+  if (wanted.length) return wanted.length > 1 && COMPARING.test(value) ? null : wanted[0].name;
+  // "We are rolling out Odoo. Can anyone recommend an implementation partner?"
+  const earlier = erpsWanted(before);
+  if (earlier.length !== 1) return null;
+  const at = [...before.matchAll(new RegExp(earlier[0].pattern.source, `${earlier[0].pattern.flags}g`))];
+  return at.some((match) => ROLLING_OUT.test(before.slice(0, match.index))) ? earlier[0].name : null;
+}
+
+const otherErpReason = (name) => `${name === 'Oracle' ? 'Oracle ERP' : name} work (Amzur only does NetSuite ERP)`;
+
 // Telecoms infrastructure: phone systems, unified communications, VoIP, PBX,
 // handsets, cabling, radio and broadband networks. Amzur doesn't do it (user,
 // 2026-12-09, after the City of Durham's "RFP for Phone System Modernization",
@@ -375,4 +445,4 @@ function outOfScopeNeed(text) {
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, telecomsNeed, cybersecurityNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap };
+module.exports = { classifyLinkedInPost, outOfScopeNeed, telecomsNeed, cybersecurityNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap, otherErpNeed, otherErpsNamed, otherErpReason };

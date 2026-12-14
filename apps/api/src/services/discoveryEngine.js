@@ -5,7 +5,7 @@ import nonBuyers from '../config/non-buyers.json';
 import industryConfig from '../config/industries.json';
 import { findPublishedDate } from '../lib/publishedDate';
 import { findCompanyProfile, findLinkedInIndustry } from '../lib/companyProfile';
-import { classifyLinkedInPost, outOfScopeNeed, cadCamJob, salesforceRole, sapRole } from '../lib/linkedinFilters';
+import { classifyLinkedInPost, outOfScopeNeed, otherErpNeed, otherErpReason, cadCamJob, salesforceRole, sapRole } from '../lib/linkedinFilters';
 import { readLinkedInPost, requirementFromPost, postDeletedPerEmbed, structurePost } from '../lib/linkedinPost';
 import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
@@ -310,7 +310,7 @@ const SEARCHES = [
     kind: 'linkedin',
     depth: 'basic',
     // NetSuite / ERP recommendations
-    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "looking for recommendations" OR "seeking recommendations" OR "any recommendations for") (NetSuite OR ERP OR "Dynamics 365" OR "Business Central")' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "looking for recommendations" OR "seeking recommendations" OR "any recommendations for") (NetSuite OR ERP)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for a NetSuite / ERP partner',
   },
@@ -355,7 +355,7 @@ const SEARCHES = [
     depth: 'basic',
     dailyOnly: true,
     // E-invoicing rules (UAE and several EU countries, 2026-2028) force ERP changes.
-    query: 'site:linkedin.com/posts ("e-invoicing" OR "e-invoice" OR "electronic invoicing") (ERP OR NetSuite OR "Dynamics 365") ("looking for" OR recommend OR partner OR consultant) (UAE OR Dubai OR "Abu Dhabi" OR Germany OR Belgium OR France OR Poland OR Netherlands)' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("e-invoicing" OR "e-invoice" OR "electronic invoicing") (ERP OR NetSuite) ("looking for" OR recommend OR partner OR consultant) (UAE OR Dubai OR "Abu Dhabi" OR Germany OR Belgium OR France OR Poland OR Netherlands)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for ERP help with e-invoicing rules (UAE / Europe)',
   },
@@ -483,7 +483,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    query: 'site:linkedin.com/posts ("South Africa" OR Johannesburg OR Nigeria OR Lagos) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP OR Sage OR Odoo)' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts ("South Africa" OR Johannesburg OR Nigeria OR Lagos) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for an ERP / NetSuite partner in South Africa / Nigeria',
     dailyOnly: true,
@@ -491,7 +491,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Egypt OR Cairo) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP OR Sage OR Odoo)' + LINKEDIN_EXCLUDE,
+    query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Egypt OR Cairo) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for an ERP / NetSuite partner in Kenya / Egypt',
     dailyOnly: true,
@@ -1661,6 +1661,10 @@ export async function discoverFundedLeads(seenCompanies) {
     try {
       const skills = skillsFromJobs(it);
       const { lob, services } = servicesForRoles(it);
+      if (!lob) {
+        console.log(`   ⏭️  Skipped: ${name} (its IT roles are all on ERP systems Amzur doesn't do: NetSuite only)`);
+        continue;
+      }
       const raised = [funding.round, funding.amount].filter(Boolean).join(', ');
       const intentSignal = `Raised funding${raised ? ` (${raised})` : ''} · hiring ${it.length} IT roles`;
       const hiringIn = [...new Set(it.flatMap((job) => job.locations || [job.location]).filter(Boolean))].slice(0, 6);
@@ -2676,7 +2680,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         // So is a cybersecurity analyst / IAM job filed as IT Staffing (user, 2026-12-11); cybersecurity projects stay out.
         const staffingAllowed =
           staffingSalesforceJob && (/^Salesforce/.test(outOfScopeFound || '') || (/^cybersecurity/.test(outOfScopeFound || '') && securityStaffingRole(requirement?.headline || result.title || '')));
-        const outOfScope = staffingAllowed ? null : outOfScopeFound;
+        // ERP systems other than NetSuite (user, 2026-12-14). Not for job postings:
+        // contract Dynamics / Workday / Oracle people are IT Staffing leads.
+        const otherErp = isJobBoard(domain) || requirement?.kind === 'job' ? null : otherErpNeed(`${result.title || ''}. ${requirement?.headline || ''}`);
+        const outOfScope = staffingAllowed ? null : outOfScopeFound || (otherErp && otherErpReason(otherErp));
         if (outOfScope) {
           console.log(`   ⏭️  Skipped: ${companyName} (${outOfScope})`);
           return;

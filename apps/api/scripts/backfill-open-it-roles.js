@@ -49,7 +49,9 @@ async function fundedFields(lead, s, counted) {
   const jobs = (await boardJobs(board.kind, board.slug, { withText: true })) || [];
   const it = itJobs(jobs);
   const skills = skillsFromJobs(it);
-  const { lob, services } = servicesForRoles(it);
+  const mapped = servicesForRoles(it);
+  const { services } = mapped;
+  const lob = mapped.lob || lead.lob;
   const serviceNames = services.map((x) => `${LOB_SERVICES[x.lob] || x.lob} (${plural(x.roles, 'role')})`);
   const requirement = s.requirement || {};
   const sections = (requirement.sections || []).filter((x) => !/^(Skills and platforms|Maps to Amzur)/.test(x.title));

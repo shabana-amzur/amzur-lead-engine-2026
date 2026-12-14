@@ -9,6 +9,7 @@
 const { isItRole, hardwareRole } = require('./staffing');
 const { matchLob } = require('./lineOfBusiness');
 const { roleKey } = require('./distinctRoles');
+const { mentionsSap, sapRole, otherErpsNamed } = require('./linkedinFilters');
 
 // A lead needs at least this many open IT roles on the careers board.
 const MIN_FUNDED_IT_ROLES = 2;
@@ -112,12 +113,13 @@ function companyBeforeVerb(headline, index) {
 }
 
 // Skills and platforms named in IT job titles / descriptions, and the Amzur
-// service each points to (null: general engineering).
+// service each points to (null: general engineering, or work Amzur doesn't do:
+// its ERP work is NetSuite only, user 2026-12-14).
 const SKILLS = [
   ['NetSuite', /\bnetsuite\b/i, 'ERP'],
-  ['SAP', /\bsap\b/i, 'ERP'],
-  ['Dynamics 365', /\bdynamics( 365)?\b/i, 'ERP'],
-  ['Workday', /\bworkday\b/i, 'ERP'],
+  ['SAP', /\bsap\b/i, null],
+  ['Dynamics 365', /\bdynamics( 365)?\b/i, null],
+  ['Workday', /\bworkday\b/i, null],
   ['Salesforce', /\bsalesforce\b/i, null],
   ['ServiceNow', /\bservicenow\b/i, 'Cloud'],
   ['AWS', /\b(aws|amazon web services)\b/i, 'Cloud'],
@@ -166,19 +168,34 @@ function skillsFromJobs(jobs) {
 const SPECIFIC_LOBS = ['ERP', 'AI', 'Legacy Modernization', 'Process Automation', 'Cloud', 'Solution'];
 
 /**
- * The Amzur services the open IT roles map to.
+ * A role on an ERP system other than NetSuite (SAP Engineer, Workday Analyst,
+ * or an "ERP Manager" whose posting names only such systems): not Amzur work.
+ */
+function otherErpRole(job) {
+  const title = job.title || '';
+  if (/\bnetsuite\b/i.test(title)) return false;
+  if (sapRole(title) || otherErpsNamed(title).length) return true;
+  const text = job.text || '';
+  return /\berp\b/i.test(title) && !/\bnetsuite\b/i.test(text) && (mentionsSap(text) || otherErpsNamed(text).length > 0);
+}
+
+/**
+ * The Amzur services the open IT roles map to. Roles on other ERP systems map
+ * to none (Conduct was filed under ERP for its SAP jobs, 2026-12-14).
  * @param {{ title: string, text?: string }[]} jobs IT roles only.
- * @returns {{ lob: string, services: { lob: string, roles: number }[] }} `lob`: the lead's service.
+ * @returns {{ lob: string | null, services: { lob: string, roles: number }[] }} `lob`: the lead's service, null when none fits.
  */
 function servicesForRoles(jobs) {
   const counts = new Map();
   const add = (lob, n = 1) => counts.set(lob, (counts.get(lob) || 0) + n);
-  for (const job of jobs || []) {
+  const suited = (jobs || []).filter((job) => !otherErpRole(job));
+  if (!suited.length) return { lob: null, services: [] };
+  for (const job of suited) {
     // The title says what the role is; the skills it lists can name a platform.
     const lob = matchLob(job.title) || SKILLS.find(([, pattern, skillLob]) => skillLob && pattern.test(job.title || ''))?.[2] || 'Application Development';
     add(lob === 'Staffing' || lob === 'Offshore' || lob === 'Extended' ? 'Application Development' : lob);
   }
-  const itRoles = (jobs || []).length;
+  const itRoles = suited.length;
   // Several engineers at once: an extended team can cover them (no offshore
   // preference is stated in a job board, so Extended Team, not Offshore).
   if (itRoles >= 3) add('Extended', itRoles);
