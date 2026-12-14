@@ -1,5 +1,5 @@
 // Re-read press / news / RFP leads for intent (see src/lib/vendorIntent.js):
-// - delete those announcing a vendor already selected, a contract awarded, a
+// - move to Not relevant those announcing a vendor already selected, a contract awarded, a
 //   partnership, a go-live or a case study, or with no technology requirement;
 // - flag unclear ones as "Review required" (signals.vendorStatus = 'review');
 // - mark genuine open requirements (signals.vendorStatus = 'open').
@@ -15,7 +15,7 @@ require('dotenv').config();
 const { PrismaClient } = require('@prisma/client');
 // Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
 const { isWorkedOn } = require('../src/lib/followUp');
-const { markedNotRelevant } = require('../src/lib/notRelevant');
+const { markedNotRelevant, moveToNotRelevant, restoredByTeam } = require('../src/lib/notRelevant');
 const { classifyVendorIntent } = require('../src/lib/vendorIntent');
 const { isAtsUrl } = require('../src/lib/atsPostings');
 
@@ -43,11 +43,11 @@ async function main() {
   }
   const candidates = leads.filter((lead) => {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
-    if (NOT_READ_FOR_VENDOR.has(signals.leadType) || isJobPosting(signals) || markedNotRelevant(lead) || isWorkedOn(lead)) return false;
+    if (NOT_READ_FOR_VENDOR.has(signals.leadType) || isJobPosting(signals) || markedNotRelevant(lead) || isWorkedOn(lead) || restoredByTeam(lead)) return false;
     return recheck || !signals.vendorCheck;
   });
 
-  const toDelete = [];
+  const toMove = [];
   const updates = [];
   for (const lead of candidates) {
     const signals = lead.signals || {};
@@ -56,8 +56,8 @@ async function main() {
     const check = await classifyVendorIntent({ title, text, url: signals.tavilyUrl });
     const label = `${lead.companyName} | ${title.slice(0, 90)} -> ${check.decision} (${check.reason})`;
     if (check.decision === 'exclude') {
-      toDelete.push(lead.id);
-      console.log(`  delete  ${label}`);
+      toMove.push({ lead, reason: check.reason });
+      console.log(`  not relevant  ${label}`);
       continue;
     }
     const needsReview = check.decision === 'review';
@@ -77,7 +77,7 @@ async function main() {
   }
 
   console.log(
-    `${candidates.length} press/news leads checked: ${toDelete.length} to delete, ` +
+    `${candidates.length} press/news leads checked: ${toMove.length} to Not relevant, ` +
       `${updates.filter((u) => u.data.signals.vendorStatus === 'review').length} review required, ` +
       `${updates.filter((u) => u.data.signals.vendorStatus === 'open').length} open.`
   );
@@ -86,9 +86,9 @@ async function main() {
     return;
   }
 
-  if (toDelete.length) await prisma.lead.deleteMany({ where: { id: { in: toDelete } } });
+  for (const { lead, reason } of toMove) await moveToNotRelevant(prisma, lead, `No open requirement in the news story: ${reason}`);
   for (const update of updates) await prisma.lead.update({ where: { id: update.id }, data: update.data });
-  console.log(`Removed ${toDelete.length} leads; updated ${updates.length}.`);
+  console.log(`Moved ${toMove.length} leads to Not relevant; updated ${updates.length}.`);
 }
 
 main()

@@ -1,13 +1,13 @@
-// Delete leads for companies that sell rather than buy (IT services firms,
+// Move to Not relevant the leads for companies that sell rather than buy (IT services firms,
 // vendors, job aggregators, career sites), as listed in
 // src/config/non-buyers.json. Discovery skips these companies going forward;
-// this removes ones saved before that filter existed.
-// Safe to run repeatedly. DRY_RUN=1 lists what would be deleted.
+// this moves ones saved before that filter existed.
+// Safe to run repeatedly. DRY_RUN=1 lists what would be moved.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
 // Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
 const { isWorkedOn } = require('../src/lib/followUp');
-const { markedNotRelevant } = require(path.join(__dirname, '..', 'src', 'lib', 'notRelevant.js'));
+const { markedNotRelevant, moveToNotRelevant, restoredByTeam } = require(path.join(__dirname, '..', 'src', 'lib', 'notRelevant.js'));
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -25,28 +25,28 @@ function companyKey(name) {
 
 async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
-  // Inbound leads (someone contacted Amzur through amzur.com) are never removed here.
-  const toDelete = leads.filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead) && !isWorkedOn(lead) && nonBuyers.has(companyKey(lead.companyName)));
+  // Inbound leads (someone contacted Amzur through amzur.com) are never touched here.
+  const toMove = leads.filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead) && !isWorkedOn(lead) && !restoredByTeam(lead) && nonBuyers.has(companyKey(lead.companyName)));
 
-  if (toDelete.length === 0) {
+  if (toMove.length === 0) {
     console.log(`No non-buyer leads (${leads.length} leads checked).`);
     return;
   }
 
-  console.log(`Non-buyer leads: ${toDelete.map((lead) => lead.companyName).join(', ')}`);
+  console.log(`Non-buyer leads: ${toMove.map((lead) => lead.companyName).join(', ')}`);
 
   if (dryRun) {
-    console.log(`DRY RUN: would remove ${toDelete.length} of ${leads.length} leads.`);
+    console.log(`DRY RUN: would move ${toMove.length} of ${leads.length} leads to Not relevant.`);
     return;
   }
 
-  const { count } = await prisma.lead.deleteMany({ where: { id: { in: toDelete.map((lead) => lead.id) } } });
-  console.log(`Removed ${count} non-buyer leads; ${leads.length - count} remain.`);
+  for (const lead of toMove) await moveToNotRelevant(prisma, lead, 'On the list of companies that sell IT services or only list jobs (a competitor, vendor or job site), not a buyer');
+  console.log(`Moved ${toMove.length} non-buyer leads to Not relevant.`);
 }
 
 main()
   .catch((error) => {
-    console.error('Failed to remove non-buyer leads:', error);
+    console.error('Failed to move non-buyer leads:', error);
     process.exitCode = 1;
   })
   .finally(async () => {

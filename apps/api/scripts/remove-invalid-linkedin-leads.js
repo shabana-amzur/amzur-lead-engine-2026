@@ -1,21 +1,23 @@
 // Re-check saved LinkedIn-post leads with the current rules
-// (src/lib/linkedinFilters.js) and delete those that are job ads, recruiting
+// (src/lib/linkedinFilters.js) and move to Not relevant, with the reason (user,
+// 2026-12-14; they were deleted before), those that are job ads, recruiting
 // or self-promotion (e.g. a freelancer or agency advertising) rather than
 // someone asking to buy a service, whose post has since been deleted, or whose
 // author is based (LinkedIn profile location) or needs the work outside the
 // target regions. Each post is judged on its full public text when it can be
 // read (free), else on the search snippet. The author's location is looked up
 // once and stored (see src/lib/linkedinAuthor.js; at most one search credit).
-// Safe to run repeatedly. DRY_RUN=1 lists what would be deleted.
+// Safe to run repeatedly. DRY_RUN=1 lists what would be moved.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
-const { markedNotRelevant } = require(path.join(__dirname, '..', 'src', 'lib', 'notRelevant.js'));
+const { markedNotRelevant, moveToNotRelevant, restoredByTeam } = require(path.join(__dirname, '..', 'src', 'lib', 'notRelevant.js'));
 const { classifyLinkedInPost } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinFilters.js'));
 // Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
 const { isWorkedOn } = require('../src/lib/followUp');
 const { findRequirementDetails } = require(path.join(__dirname, '..', 'src', 'lib', 'requirementDetails.js'));
 const { readLinkedInPost, requirementFromPost } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinPost.js'));
 const { findAuthorLocation } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinAuthor.js'));
+const { notARequest } = require(path.join(__dirname, '..', 'src', 'lib', 'leadVisibility.js'));
 const { linkedInGeography } = require(path.join(__dirname, '..', 'src', 'lib', 'geography.js'));
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -31,8 +33,8 @@ const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, signals: true } });
-  // Leads the team marked not relevant stay in that list (not re-checked or deleted).
-  const linkedInLeads = leads.filter((lead) => lead.signals && lead.signals.leadType === 'linkedin_post' && !markedNotRelevant(lead) && !isWorkedOn(lead));
+  // Leads the team marked not relevant stay in that list (not re-checked).
+  const linkedInLeads = leads.filter((lead) => lead.signals && lead.signals.leadType === 'linkedin_post' && !markedNotRelevant(lead) && !isWorkedOn(lead) && !restoredByTeam(lead));
 
   const invalid = [];
   const valid = [];
@@ -42,15 +44,15 @@ async function main() {
     await pause(400);
     // Deleted on LinkedIn: search engines still list it, but there is no one to reply to.
     if (removed) {
-      invalid.push({ ...lead, reason: 'post deleted on LinkedIn' });
+      invalid.push({ ...lead, reason: 'The post was deleted on LinkedIn', expired: true });
       continue;
     }
     // Added by hand on the dashboard: someone chose it (possibly with "Save
-    // anyway"), so only a deleted post removes it.
+    // anyway"), so only a deleted post moves it.
     if (lead.signals.addedManually) continue;
     const verdict = classifyLinkedInPost(lead.signals.tavilyUrl, post ? post.body : lead.signals.searchContext || '');
     if (!verdict.ok) {
-      invalid.push({ ...lead, reason: `${verdict.reason}${post ? '' : ' (from the snippet)'}` });
+      invalid.push({ ...lead, reason: `${notARequest(verdict.reason)}${post ? ' (the post as it reads now)' : ' (from the search result text)'}` });
       continue;
     }
     // Where the author is based and where the work is needed.
@@ -122,12 +124,12 @@ async function main() {
   for (const lead of invalid) console.log(`- ${lead.companyName}: ${lead.reason}`);
 
   if (dryRun) {
-    console.log(`DRY RUN: would remove ${invalid.length} of ${linkedInLeads.length} LinkedIn leads.`);
+    console.log(`DRY RUN: would move ${invalid.length} of ${linkedInLeads.length} LinkedIn leads to Not relevant.`);
     return;
   }
 
-  const { count } = await prisma.lead.deleteMany({ where: { id: { in: invalid.map((lead) => lead.id) } } });
-  console.log(`LinkedIn lead check: removed ${count} leads (not requests to buy, deleted, or outside target regions).`);
+  for (const lead of invalid) await moveToNotRelevant(prisma, lead, lead.reason, { expired: !!lead.expired });
+  console.log(`LinkedIn lead check: moved ${invalid.length} leads to Not relevant (not requests to buy, deleted, or outside target regions).`);
 }
 
 main()

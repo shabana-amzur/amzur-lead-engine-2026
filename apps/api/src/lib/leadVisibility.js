@@ -14,46 +14,61 @@ const { leadProviderJobReason } = require('./providerHiring');
 const { HIRING_LOBS } = require('./searchValidation');
 const { isNetSuiteHiringLead } = require('./netsuiteHiring');
 const { netsuiteRelationship } = require('./netsuiteRelationship');
+const { restoredByTeam } = require('./notRelevant');
 
-// In a target region (or location unknown), and the kind of work wanted there
-// (Africa: ERP / NetSuite only).
-function inTargetRegion(lead) {
+// Why a lead is outside what the dashboard shows (region, buyer, kind of work),
+// or null when it's fine: in a target region (or location unknown), and the kind
+// of work wanted there (Africa: ERP / NetSuite only). The text is the reason
+// shown when a cleanup moves the lead to Not relevant.
+function offTargetReason(lead) {
   const s = lead.signals || {};
   // Someone who contacted Amzur is always shown, wherever they are.
-  if (s.leadType === 'inbound_form') return true;
+  if (s.leadType === 'inbound_form') return null;
   // Posts someone added by hand (and confirmed with "Save anyway" if a check failed).
-  if (s.addedManually) return true;
+  if (s.addedManually) return null;
+  // Moved back by the team after a cleanup marked it not relevant.
+  if (restoredByTeam(lead)) return null;
   // Outside the target regions (USA, UAE, Europe, Africa), e.g. India since 2026-12-01.
-  if (isOutsideRegion(s.geography)) return false;
+  if (isOutsideRegion(s.geography)) return `Outside the target regions (${s.geography})`;
   // Public bodies outside the USA are not Amzur leads (since 2026-12-01; US ones are since 2026-12-08).
-  if (leadPublicSectorReason(lead)) return false;
+  const publicBody = leadPublicSectorReason(lead);
+  if (publicBody) return `Public body or non-profit we don't sell to (${publicBody})`;
   // A job posting from an IT services / consulting / staffing firm is a competitor hiring,
   // unless the team decided otherwise: verified it, or moved it back after the
   // automatic NetSuite exclusion (Cologix, a data-centre company LinkedIn lists as
   // "IT Services and IT Consulting", 2026-12-07).
   const teamKept = !!s.workflow?.verified || (!!s.netsuiteExclusion && s.workflow?.status !== 'not_relevant');
   // A SaaS product company LinkedIn labels "IT services" is kept (lib/techCompany.js, 2026-12-08).
-  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry) && !teamKept && !isSaasProduct(lead)) return false;
+  if (jobBoardOf(s.tavilyUrl) && isServicesFirm(s.company?.linkedinIndustry) && !teamKept && !isSaasProduct(lead)) return `IT services firm hiring, a competitor (LinkedIn: ${s.company.linkedinIndustry})`;
   // Read on the job page itself: a competitor named in the title, a firm hiring
   // for its client or calling itself a consultancy, or government-contract work (2026-12-05).
-  if (leadProviderJobReason(lead)) return false;
+  const providerJob = leadProviderJobReason(lead);
+  if (providerJob) return `The job is from a firm that sells IT work: ${providerJob}`;
   // The job posting refuses outside staffing / recruiting firms (LeoLabs, 2026-12-08),
   // read on the board by the role recount; same team override.
-  if (HIRING_LOBS.has(lead.lob) && s.openItRoles?.agencyNotice && !teamKept) return false;
+  if (HIRING_LOBS.has(lead.lob) && s.openItRoles?.agencyNotice && !teamKept) return 'The job posting says it does not accept outside staffing firms';
   // The posting needs a US security clearance (P-1 AI, 2026-12-09), same team override.
-  if (s.openItRoles?.clearance && !teamKept) return false;
+  if (s.openItRoles?.clearance && !teamKept) return 'The job needs a US security clearance';
   // IT and software companies are not leads (2026-12-03), with the same team override.
-  if (techCompanyReason(lead) && !teamKept) return false;
+  const tech = teamKept ? null : techCompanyReason(lead);
+  if (tech) return tech;
   // A job posting is only an IT Staffing / Extended Team lead, not a requirement
   // for ERP, Cloud, AI or another service (2026-12-03), except a NetSuite
   // hiring signal (a job whose title names NetSuite, under NetSuite ERP).
-  if (jobBoardOf(s.tavilyUrl) && !s.addedManually && !HIRING_LOBS.has(lead.lob) && !isNetSuiteHiringLead(lead)) return false;
+  if (jobBoardOf(s.tavilyUrl) && !s.addedManually && !HIRING_LOBS.has(lead.lob) && !isNetSuiteHiringLead(lead)) return 'A job posting, not a request for this service';
   // Defence and military buyers are not leads (2026-12-03).
-  if (leadDefenseReason(lead)) return false;
+  const defense = leadDefenseReason(lead);
+  if (defense) return defense;
   const text = [lead.intentSignal, s.sourceTitle, s.searchContext, s.requirement?.headline, s.requirement?.summary]
     .filter(Boolean)
     .join(' ');
-  return regionAllows(s.geography, { lob: lead.lob, text }).ok;
+  const allowed = regionAllows(s.geography, { lob: lead.lob, text });
+  return allowed.ok ? null : `Not a service we offer in that region (${allowed.reason})`;
+}
+
+/** In a target region (or location unknown), and the kind of work wanted there. */
+function inTargetRegion(lead) {
+  return offTargetReason(lead) === null;
 }
 
 // An RFP whose deadline hasn't passed stays in the current view however old
@@ -96,6 +111,7 @@ function inOlderWindow(lead) {
 function stillOpen(lead) {
   const s = lead.signals || {};
   if (s.leadType === 'inbound_form' && assessEnquiry(s).status === 'internal') return false;
+  if (restoredByTeam(lead)) return true;
   // Leads the team is working on stay when the post or posting is gone (2026-12-07).
   // (The daily recheck also marks a deleted post isRequest: false; that alone doesn't hide it.)
   if (isWorkedOn(lead)) return !!s.linkedinPost?.removed || s.linkedinPost?.isRequest !== false;
@@ -116,13 +132,14 @@ function shownInMainList(lead, icp, { allowUnverifiedNetSuite = false } = {}) {
   const netsuite = netsuiteRelationship(lead);
   if (netsuite && netsuite.relationship !== 'end_user' && !(allowUnverifiedNetSuite && netsuite.relationship === 'unverified')) return false;
   if (!inCurrentWindow(lead) || !inTargetRegion(lead) || !stillOpen(lead)) return false;
-  return icp.status !== 'outside' || s.leadType === 'inbound_form';
+  return icp.status !== 'outside' || s.leadType === 'inbound_form' || restoredByTeam(lead);
 }
 
 /**
  * Whether the lead appears in any dashboard list: the main list, Older leads,
  * Not relevant, Verified, Enquiries or NetSuite unverified. Leads in none of
- * them are deleted on deploy (scripts/remove-hidden-leads.js, user 2026-12-09:
+ * them are cleaned up on deploy: moved to Not relevant with hiddenReason, or
+ * deleted when they only got too old (scripts/remove-hidden-leads.js, user 2026-12-09:
  * "Remove these hidden leads completely, so that our database will be lighter").
  * Errs on the side of keeping: a lead being NetSuite-verified, or whose dates
  * put it in either window, counts as listed.
@@ -137,8 +154,34 @@ function listedOnDashboard(lead, icp) {
   if (netsuite && netsuite.relationship === 'unverified') return true;
   if (netsuite && netsuite.relationship !== 'end_user') return false;
   if (!inTargetRegion(lead) || !stillOpen(lead)) return false;
-  if (icp.status === 'outside') return false;
+  if (icp.status === 'outside' && !restoredByTeam(lead)) return false;
   return inCurrentWindow(lead) || inOlderWindow(lead);
 }
 
-module.exports = { inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard };
+/**
+ * Why a lead that is in no dashboard list (listedOnDashboard) is hidden.
+ * null: it only got too old for the Older leads tab.
+ * @returns {{ reason: string, expired?: boolean }|null} expired: that posting
+ *   ended, but the company may come back with a new one.
+ */
+function hiddenReason(lead, icp) {
+  const s = lead.signals || {};
+  if (!inCurrentWindow(lead) && !inOlderWindow(lead)) return null;
+  const netsuite = netsuiteRelationship(lead);
+  if (netsuite && netsuite.relationship === 'provider') return { reason: `Sells NetSuite / IT services, not a buyer: ${netsuite.reason}` };
+  const offTarget = offTargetReason(lead);
+  if (offTarget) return { reason: offTarget };
+  if (s.jobOpen === false) return { reason: 'The job posting has closed', expired: true };
+  if (s.linkedinPost?.removed) return { reason: 'The post was deleted on LinkedIn', expired: true };
+  if (s.linkedinPost?.isRequest === false) return { reason: notARequest(s.linkedinPost.notRequestReason) };
+  const outside = Object.values((icp && icp.checks) || {}).filter((check) => check.status === 'outside').map((check) => check.reason);
+  if (icp && icp.status === 'outside') return { reason: `Outside the target company profile${outside.length ? `: ${outside.join('; ')}` : ''}` };
+  return { reason: 'No longer fits the dashboard rules' };
+}
+
+/** The reason for a LinkedIn post that isn't someone asking for a provider. */
+function notARequest(why) {
+  return `The LinkedIn post is not a request for a provider${why ? `: ${why}` : ''}`;
+}
+
+module.exports = { inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard, offTargetReason, hiddenReason, notARequest };

@@ -18,6 +18,7 @@
 // platforms are unchanged. Free: reads what the lead already holds.
 // CommonJS so scripts and tests can use it.
 
+const { restoredByTeam, moveToNotRelevant } = require('./notRelevant');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
 const { competitorByName } = require('./competitors');
 const { isServicesFirm } = require('./staffing');
@@ -66,7 +67,7 @@ function netsuiteRelationship(lead) {
   if (s.workflow && s.workflow.verified) {
     return { relationship: 'end_user', confidence: 'High', reason: 'Verified by the marketing team', evidence: null, evidenceUrl: sourceUrl };
   }
-  if (s.netsuiteExclusion && !(s.workflow && s.workflow.status === 'not_relevant')) {
+  if (restoredByTeam(lead) || (s.netsuiteExclusion && !(s.workflow && s.workflow.status === 'not_relevant'))) {
     return { relationship: 'end_user', confidence: 'High', reason: 'Moved back by the team after the automatic exclusion', evidence: null, evidenceUrl: sourceUrl };
   }
 
@@ -139,7 +140,7 @@ module.exports = { netsuiteRelationship, isNetSuiteCompanyLead, SELLS_NETSUITE }
 // 2026-12-07: "instead of fetching and keeping not relevant, can't we stop
 // fetching NetSuite service offering companies"). The scan skips them before
 // saving; one only recognised after saving (e.g. by the eligibility check) is
-// deleted and remembered here (SignalCheck, source 'netsuite_provider') so
+// moved to Not relevant with the reason (2026-12-14) and remembered here (SignalCheck, source 'netsuite_provider') so
 // later scans skip it without looking it up again.
 const PROVIDER_SOURCE = 'netsuite_provider';
 const keyOf = (name) =>
@@ -165,8 +166,8 @@ async function netsuiteProviderKeys(prisma) {
 }
 
 /**
- * Delete saved NetSuite leads that turn out to be NetSuite / IT service
- * providers, and remember the companies so they aren't fetched again. Leads the
+ * Move saved NetSuite leads that turn out to be NetSuite / IT service
+ * providers to Not relevant with the reason, and remember the companies so they aren't fetched again. Leads the
  * team is working on, or marked Not relevant by hand, are left alone. Runs on
  * each deploy and after each scan.
  * @returns {Promise<{ removed: object[], kept: object[] }>}
@@ -187,10 +188,10 @@ async function removeNetSuiteProviders(prisma, { dryRun = false, log = () => {} 
       continue;
     }
     removed.push({ name: lead.companyName, reason: relation.reason });
-    log(`NetSuite provider removed: ${lead.companyName} (${relation.reason})${dryRun ? ' (DRY RUN)' : ''}`);
+    log(`NetSuite provider moved to Not relevant: ${lead.companyName} (${relation.reason})${dryRun ? ' (DRY RUN)' : ''}`);
     if (dryRun) continue;
     await rememberNetSuiteProvider(prisma, lead.companyName, relation.reason);
-    await prisma.lead.delete({ where: { id: lead.id } });
+    await moveToNotRelevant(prisma, lead, `Sells NetSuite / IT services, not a buyer: ${relation.reason}`);
   }
   return { removed, kept };
 }

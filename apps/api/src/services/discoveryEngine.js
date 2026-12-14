@@ -44,6 +44,7 @@ import { netsuiteRelationship, rememberNetSuiteProvider, netsuiteProviderKeys, r
 import { cleanJobTitle, hiringIntent } from '../lib/jobIntent';
 import { ATS_HOST, atsPosting, isAtsUrl } from '../lib/atsPostings';
 import { dismissedKeys } from '../lib/dismissedLeads';
+import { onlyExpired } from '../lib/notRelevant';
 import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
 import { fetchAmzurJobSearch, rememberBoards, NAME as AMZUR_JOB_SEARCH, PROVIDER as AMZUR_JOB_SEARCH_PROVIDER } from '../lib/amzurJobSearch';
@@ -2105,7 +2106,9 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   // Skip companies we already have. Compare by company name: job-board results
   // all share a domain (jobs.lever.co), so domains can't identify a company.
   const existingLeads = await prisma.lead.findMany({ select: { companyName: true, signals: true } });
-  const seenCompanies = new Set(existingLeads.map((lead) => companyKey(lead.companyName)));
+  // Except one kept in Not relevant only because its posting ended: a new posting
+  // from that company is new (2026-12-14). The old link stays skipped below.
+  const seenCompanies = new Set(existingLeads.filter((lead) => !onlyExpired(lead)).map((lead) => companyKey(lead.companyName)));
   // Companies that sell NetSuite / IT services, found earlier: never fetched again (2026-12-07).
   for (const key of await netsuiteProviderKeys(prisma)) seenCompanies.add(key);
   // And by source link: a lead renamed by hand (LSP44 -> project44, 2026-12-07)
@@ -2852,12 +2855,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
   // NetSuite leads are for companies that use NetSuite themselves (2026-12-07):
   // a provider only recognised after saving (e.g. by the eligibility check
-  // above) is deleted and remembered, so it isn't fetched again. Free.
+  // above) is moved to Not relevant and remembered, so it isn't fetched again. Free.
   const netsuiteProviders = await removeNetSuiteProviders(prisma).catch((error) => {
     console.error('NetSuite provider check failed:', error.message);
     return { removed: [] };
   });
-  if (netsuiteProviders.removed.length) console.log(`🚫 NetSuite providers removed: ${netsuiteProviders.removed.map((p) => p.name).join(', ')}`);
+  if (netsuiteProviders.removed.length) console.log(`🚫 NetSuite providers moved to Not relevant: ${netsuiteProviders.removed.map((p) => p.name).join(', ')}`);
 
   // Email this scan's new leads to the marketing inboxes (lib/alerts.js): only
   // leads found by this scan, never earlier ones (decided 2026-12-03). A failed

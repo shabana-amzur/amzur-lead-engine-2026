@@ -1,13 +1,13 @@
-// Delete leads for very large enterprises Amzur can't realistically reach
+// Move to Not relevant the leads for very large enterprises Amzur can't realistically reach
 // (src/config/large-enterprises.json, or more than MAX_COMPANY_EMPLOYEES
 // employees in the company profile). Discovery skips these going forward;
-// this removes ones saved before that filter existed.
-// Safe to run repeatedly. DRY_RUN=1 lists what would be deleted.
+// this moves ones saved before that filter existed.
+// Safe to run repeatedly. DRY_RUN=1 lists what would be moved.
 require('dotenv').config();
 const { PrismaClient } = require('@prisma/client');
 // Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
 const { isWorkedOn } = require('../src/lib/followUp');
-const { markedNotRelevant } = require('../src/lib/notRelevant');
+const { markedNotRelevant, moveToNotRelevant, restoredByTeam } = require('../src/lib/notRelevant');
 const { largeEnterpriseReason } = require('../src/lib/largeEnterprise');
 
 const prisma = new PrismaClient();
@@ -15,32 +15,32 @@ const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
   const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, employees: true, signals: true } });
-  // Inbound leads (someone contacted Amzur through amzur.com) are never removed here.
-  const toDelete = leads
-    .filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead) && !isWorkedOn(lead))
+  // Inbound leads (someone contacted Amzur through amzur.com) are never touched here.
+  const toMove = leads
+    .filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead) && !isWorkedOn(lead) && !restoredByTeam(lead))
     .map((lead) => ({
       lead,
       reason: largeEnterpriseReason(lead.companyName, lead.employees ?? lead.signals?.company?.employees ?? null),
     }))
     .filter(({ reason }) => reason);
 
-  if (toDelete.length === 0) {
+  if (toMove.length === 0) {
     console.log(`No large-enterprise leads (${leads.length} leads checked).`);
     return;
   }
-  for (const { lead, reason } of toDelete) console.log(`  ${lead.companyName} (${reason})`);
+  for (const { lead, reason } of toMove) console.log(`  ${lead.companyName} (${reason})`);
 
   if (dryRun) {
-    console.log(`DRY RUN: would remove ${toDelete.length} of ${leads.length} leads.`);
+    console.log(`DRY RUN: would move ${toMove.length} of ${leads.length} leads to Not relevant.`);
     return;
   }
-  const { count } = await prisma.lead.deleteMany({ where: { id: { in: toDelete.map(({ lead }) => lead.id) } } });
-  console.log(`Removed ${count} large-enterprise leads; ${leads.length - count} remain.`);
+  for (const { lead, reason } of toMove) await moveToNotRelevant(prisma, lead, `Very large company, beyond our reach: ${reason}`);
+  console.log(`Moved ${toMove.length} large-enterprise leads to Not relevant.`);
 }
 
 main()
   .catch((error) => {
-    console.error('Failed to remove large-enterprise leads:', error);
+    console.error('Failed to move large-enterprise leads:', error);
     process.exitCode = 1;
   })
   .finally(async () => {

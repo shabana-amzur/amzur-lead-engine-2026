@@ -114,6 +114,7 @@ const { searchNews } = require('../lib/freeSources');
 const { filterCompanyNews, newsName, NEWS_VERSION } = require('../lib/companyNews');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { hasFollowUp, applyFollowUp, isWorkedOn } = require('../lib/followUp');
+const { restoredByTeam } = require('../lib/notRelevant');
 // Screenshots of verified leads' LinkedIn posts (2026-12-07).
 const { captureLinkedInSnapshot } = require('../lib/postSnapshot');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -261,9 +262,10 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
             (includeInternal || !(lead.signals?.leadType === 'inbound_form' && assessEnquiry(lead.signals).status === 'internal')) &&
             // Leads the team is working on stay listed when the post or posting is gone (2026-12-07).
             // (A deleted post is also marked isRequest: false by the daily recheck.)
-            (isWorkedOn(lead)
+            // Moved back by the team after a cleanup marked it not relevant (2026-12-14).
+            (restoredByTeam(lead) || (isWorkedOn(lead)
               ? !!lead.signals?.linkedinPost?.removed || lead.signals?.linkedinPost?.isRequest !== false
-              : lead.signals?.jobOpen !== false && !lead.signals?.linkedinPost?.removed && lead.signals?.linkedinPost?.isRequest !== false)
+              : lead.signals?.jobOpen !== false && !lead.signals?.linkedinPost?.removed && lead.signals?.linkedinPost?.isRequest !== false))
         );
     // Validate every lead against the ICP before it is shown (always current,
     // so older leads are covered without a backfill).
@@ -271,7 +273,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     // Inbound enquiries are shown even outside the ICP: someone asked Amzur directly.
     const inIcp = includeOutsideIcp
       ? checked
-      : checked.filter((lead: any) => lead.icp.status !== 'outside' || lead.signals?.leadType === 'inbound_form');
+      : checked.filter((lead: any) => lead.icp.status !== 'outside' || lead.signals?.leadType === 'inbound_form' || restoredByTeam(lead));
     // Leads the team marked "not relevant" are hidden unless includeNotRelevant=true.
     const includeNotRelevant = req.query.includeNotRelevant === 'true';
     // Most recent first: newest day found first, then the higher score within
@@ -832,7 +834,7 @@ router.post('/:id/linkedin/refresh', async (req: AuthRequest, res: Response) => 
     const { post, removed } = await readLinkedInPost(signals.tavilyUrl);
     if (removed) {
       // LinkedIn says the post no longer exists: the lead came from a search
-      // engine's stale copy. scripts/remove-invalid-linkedin-leads.js deletes these.
+      // engine's stale copy. scripts/remove-invalid-linkedin-leads.js moves these to Not relevant.
       const linkedinPost = {
         fetchedAt: new Date().toISOString(),
         removed: true,
