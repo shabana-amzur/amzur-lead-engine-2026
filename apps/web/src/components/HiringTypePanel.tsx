@@ -28,6 +28,12 @@ const NEXT_STEP: Record<string, string> = {
   direct_permanent: 'Not a staffing opportunity unless they also hire contractors.',
 };
 
+// Once the team has confirmed vendor use, that replaces "ask whether they use vendors".
+const CONFIRMED_NEXT_STEP: Record<string, string> = {
+  direct_contract: 'Offer contract staff, and ask which roles they fill through vendors: the posting shows they hire this contractor themselves.',
+  direct_permanent: 'Offer contract staff, and ask which roles they fill through vendors: this posting is for a permanent employee.',
+};
+
 export function hiringTypeTone(type: string) {
   return TONE[type] || TONE.unclear;
 }
@@ -59,15 +65,23 @@ export function HiringTypeTag({ lead }: { lead: any }) {
 export default function HiringTypePanel({ lead, onChange }: { lead: any; onChange?: () => void }) {
   const h = lead?.signals?.hiringType;
   if (lead?.lob !== 'Staffing' || !h?.type) return null;
+  // The team's "Vendor use confirmed" tick outranks what the posting says.
+  const confirmed = !!lead.signals?.workflow?.vendorConfirmed;
+  const nextStep = (confirmed && (CONFIRMED_NEXT_STEP[h.type] || NEXT_STEP.external_staffing)) || NEXT_STEP[h.type];
   const list = (items: string[] | undefined) => (items && items.length ? items.join(', ') : 'None found');
   return (
     <div className="mt-4 rounded-md border border-gray-200 bg-white px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium uppercase text-gray-500">Hiring type</span>
-        <span className={`rounded border px-2 py-0.5 text-xs font-medium ${hiringTypeTone(h.type)}`}>{h.label}</span>
-        <span className="text-xs text-gray-500">Confidence: {h.confidence}</span>
+        <span className={`rounded border px-2 py-0.5 text-xs font-medium ${confirmed ? TONE.external_staffing : hiringTypeTone(h.type)}`}>
+          {confirmed ? HIRING_TYPE_SHORT.external_staffing : h.label}
+        </span>
+        <span className="text-xs text-gray-500">{confirmed ? 'Confirmed by your team' : `Confidence: ${h.confidence}`}</span>
       </div>
-      <p className="mt-2 text-sm text-gray-800">{h.reason}</p>
+      <p className="mt-2 text-sm text-gray-800">
+        {confirmed && <span className="font-medium">From the job post alone: </span>}
+        {h.reason}
+      </p>
       <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div>
           <dt className="inline text-gray-500">Employee benefits: </dt>
@@ -88,10 +102,10 @@ export default function HiringTypePanel({ lead, onChange }: { lead: any; onChang
           </ul>
         </div>
       )}
-      {NEXT_STEP[h.type] && (
+      {nextStep && (
         <p className="mt-2 text-sm text-gray-800">
           <span className="font-medium">Next step: </span>
-          {NEXT_STEP[h.type]}
+          {nextStep}
         </p>
       )}
       <VendorConfirmed lead={lead} onChange={onChange} />
