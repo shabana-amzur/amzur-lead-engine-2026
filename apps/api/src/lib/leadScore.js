@@ -17,10 +17,18 @@
 //                                  Distribution, Financial Services)
 //   Target region        up to 10  USA 10 (first priority); UAE, Europe or Africa tier 1 5; Africa tier 2 3
 //   Contact found            5     a decision maker's email revealed
+//
+// IT Staffing has its own points (user, 2026-12-14: "ICP is not same for all
+// the LOBs"), see staffingBreakdown: vendor intent up to 35, IT Staffing ICP 25,
+// role fit 15, recency 15, USA 5, contact 5. No industry points (IT Staffing
+// takes any industry) and none for service words in the job text.
 // CommonJS so scripts can require it too.
 const { maxAgeFor, isHiringLead } = require('../config/recency');
 const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
+const { icpRules } = require('./icp');
+const { staffingPlatformRole, isItRole } = require('./staffing');
+const { cleanJobTitle } = require('./jobIntent');
 const industryConfig = require('../config/industries.json');
 
 const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.priority).map((i) => i.name));
@@ -148,6 +156,71 @@ function intentPoints(lead, signals) {
   return [10, 'Technology announcement'];
 }
 
+// The ICP that applied, by name: each service has its own (lib/icp.js).
+// LinkedIn asks use one size rule for every service, so they aren't named.
+function icpName(lead, signals) {
+  const label = signals.leadType === 'linkedin_post' ? null : icpRules(lead.lob, signals.geography).label;
+  return label ? `${label} ICP` : 'ICP';
+}
+
+function recencyItem(lead, signals) {
+  const days = signals.postedAt ? (Date.now() - new Date(signals.postedAt).getTime()) / 86400000 : null;
+  return {
+    label: days === null ? 'Posting date unknown' : `Posted ${Math.max(0, Math.floor(days))} day${Math.floor(days) === 1 ? '' : 's'} ago`,
+    points: days === null ? 0 : Math.max(0, Math.round(15 * (1 - Math.max(0, days) / maxAgeFor(lead.lob, isHiringLead(lead))))),
+    max: 15,
+  };
+}
+
+function contactItem(signals) {
+  const contact = (signals.apollo?.contacts || []).some((c) => c.email);
+  return { label: contact ? 'Decision maker’s email revealed' : 'No contact revealed yet', points: contact ? 5 : 0, max: 5 };
+}
+
+// IT Staffing's priority skill families (the IT Staffing slide, 2026-12-11):
+// Fabric / Databricks and Salesforce / ServiceNow (staffingPlatformRole), and
+// full-stack and AI-enabled engineering.
+const PRIORITY_STAFFING_TITLE = /\b(full[- ]?stack|ai|ml|machine learning|llm|gen ?ai|generative ai|agentic)\b/i;
+
+function staffingRoleItem(lead, signals) {
+  const req = signals.requirement || {};
+  const title = cleanJobTitle(req.headline || signals.sourceTitle || '', lead.companyName || '');
+  const text = [req.summary, ...(req.sections || []).flatMap((s) => s.bullets || []), signals.searchContext].filter(Boolean).join(' ');
+  if (staffingPlatformRole({ title, text }) || PRIORITY_STAFFING_TITLE.test(title)) return { label: `Priority IT Staffing skill: ${title}`, points: 15, max: 15 };
+  if (isItRole(title)) return { label: `Core IT role: ${title}`, points: 10, max: 15 };
+  return { label: 'Role not matched to an IT Staffing skill', points: 5, max: 15 };
+}
+
+// IT Staffing (2026-12-14): whether they use staffing vendors matters most, then
+// the IT Staffing ICP. A size known only from headcount isn't a full match.
+function staffingBreakdown(lead, signals, icp) {
+  const [intent, label] = intentPoints(lead, signals);
+  const status = icp?.status || 'unverified';
+  const name = icpName(lead, signals);
+  const revenue = lead.revenue ?? signals.company?.revenue;
+  const revenueKnown = typeof revenue === 'number' && revenue > 0;
+  return [
+    // Confirmed vendor use (30 of 30 elsewhere) is the full 35 here.
+    { label, points: intent === 30 ? 35 : intent, max: 35 },
+    {
+      label:
+        status === 'match'
+          ? `Matches the ${name}${revenueKnown ? '' : ' by headcount (revenue not confirmed)'}`
+          : status === 'outside'
+            ? `Outside the ${name}`
+            : `${name} not verified yet`,
+      points: status === 'match' ? (revenueKnown ? 25 : 20) : status === 'outside' ? 0 : 10,
+      max: 25,
+    },
+    staffingRoleItem(lead, signals),
+    recencyItem(lead, signals),
+    normalizeRegion(signals.geography) === 'USA' ? { label: 'In the USA (IT Staffing is USA only)', points: 5, max: 5 } : { label: 'Not confirmed in the USA', points: 0, max: 5 },
+    contactItem(signals),
+  ];
+}
+
+const total = (breakdown) => Math.min(100, breakdown.reduce((sum, item) => sum + item.points, 0));
+
 /**
  * @param {object} lead Lead row; `icp` (from checkIcp) when already computed.
  * @returns {{ score: number, breakdown: { label: string, points: number, max: number }[] }}
@@ -162,12 +235,17 @@ function scoreLead(lead, icp) {
     if (status !== 'genuine') return { score: 0, breakdown: [{ label: reason, points: 0, max: 100 }] };
   }
 
+  if (lead.lob === 'Staffing' && signals.leadType !== 'inbound_form') {
+    const items = staffingBreakdown(lead, signals, icp);
+    return { score: total(items), breakdown: items };
+  }
+
   const [intent, intentLabel] = intentPoints(lead, signals);
   breakdown.push({ label: intentLabel, points: intent, max: 30 });
 
   const icpStatus = icp?.status || 'unverified';
   breakdown.push({
-    label: icpStatus === 'match' ? 'Matches the ICP' : icpStatus === 'outside' ? 'Outside the ICP' : 'ICP not verified yet',
+    label: icpStatus === 'match' ? `Matches the ${icpName(lead, signals)}` : icpStatus === 'outside' ? `Outside the ${icpName(lead, signals)}` : `${icpName(lead, signals)} not verified yet`,
     points: icpStatus === 'match' ? 25 : icpStatus === 'outside' ? 0 : 10,
     max: 25,
   });
@@ -187,13 +265,7 @@ function scoreLead(lead, icp) {
     max: 15,
   });
 
-  const days = signals.postedAt ? (Date.now() - new Date(signals.postedAt).getTime()) / 86400000 : null;
-  const recency = days === null ? 0 : Math.max(0, Math.round(15 * (1 - Math.max(0, days) / maxAgeFor(lead.lob, isHiringLead(lead)))));
-  breakdown.push({
-    label: days === null ? 'Posting date unknown' : `Posted ${Math.max(0, Math.floor(days))} day${Math.floor(days) === 1 ? '' : 's'} ago`,
-    points: recency,
-    max: 15,
-  });
+  breakdown.push(recencyItem(lead, signals));
 
   const priority = PRIORITY_INDUSTRIES.has(lead.industry);
   breakdown.push({ label: priority ? `${lead.industry}: priority industry` : 'Not a priority industry', points: priority ? 5 : 0, max: 5 });
@@ -223,11 +295,9 @@ function scoreLead(lead, icp) {
     max: 10,
   });
 
-  const contact = (signals.apollo?.contacts || []).some((c) => c.email);
-  breakdown.push({ label: contact ? 'Decision maker’s email revealed' : 'No contact revealed yet', points: contact ? 5 : 0, max: 5 });
+  breakdown.push(contactItem(signals));
 
-  const score = Math.min(100, breakdown.reduce((sum, item) => sum + item.points, 0));
-  return { score, breakdown };
+  return { score: total(breakdown), breakdown };
 }
 
 module.exports = { scoreLead, jobOutsideHelp };

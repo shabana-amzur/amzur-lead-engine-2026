@@ -77,3 +77,31 @@ test('hiring leads (Extended Team, IT Staffing) keep a longer window (decided 20
   assert.ok(recencyOf('Staffing') > 0);
   assert.equal(recencyOf('ERP'), 0);
 });
+
+test('IT Staffing has its own points: vendor intent and its own ICP decide, not industry or service words (2026-12-14)', () => {
+  const staffing = (hiringType, extra = {}) => ({
+    companyName: 'Acme', lob: 'Staffing', industry: 'Other', intentSignal: 'Hiring Senior QA Engineer', ...extra,
+    signals: { tavilyUrl: 'https://jobs.ashbyhq.com/acme/1', geography: 'USA', postedAt: new Date().toISOString(), hiringType: { type: hiringType }, requirement: { headline: 'Senior QA Engineer', summary: 'Software, AI and cloud app testing (contract role).' }, ...(extra.signals || {}) },
+  });
+  const match = { status: 'match' };
+  const unclear = scoreLead(staffing('unclear'), match);
+  assert.equal(unclear.breakdown.reduce((sum, item) => sum + item.max, 0), 100);
+  assert.equal(points(unclear, /vendor intent unverified/), 12);
+  assert.equal(points(unclear, /IT Staffing ICP by headcount/), 20);
+  assert.equal(points(unclear, /Core IT role/), 10);
+  assert.equal(points(unclear, /industry|Amzur services/), null);
+  // An ordinary unverified posting isn't green (75+); a company that uses staffing vendors is.
+  assert.ok(unclear.score < 75, `score ${unclear.score}`);
+  assert.ok(scoreLead(staffing('external_staffing'), match).score >= 75);
+  assert.equal(points(scoreLead(staffing('unclear', { revenue: 20e6 }), match), /Matches the IT Staffing ICP$/), 25);
+  assert.equal(points(scoreLead(staffing('unclear', { signals: { requirement: { headline: 'ServiceNow Developer' } } }), match), /Priority IT Staffing skill/), 15);
+  // The best unverified posting stays below green until a contact is revealed.
+  const best = scoreLead(staffing('unclear', { revenue: 20e6, signals: { requirement: { headline: 'ServiceNow Developer' } } }), match);
+  assert.ok(best.score < 75, `best unverified ${best.score}`);
+});
+
+test('the ICP line names the service it was checked against', () => {
+  const label = (lob) => scoreLead({ companyName: 'A', lob, signals: {} }, { status: 'match' }).breakdown.map((b) => b.label).find((l) => /ICP/.test(l));
+  assert.equal(label('Extended'), 'Matches the Extended Teams ICP');
+  assert.equal(label('ERP'), 'Matches the NetSuite ERP ICP');
+});

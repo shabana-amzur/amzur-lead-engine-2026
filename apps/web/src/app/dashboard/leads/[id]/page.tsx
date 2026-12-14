@@ -755,7 +755,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     {[
                       ['Size', lead.icp.sizeBand || '$5M–$200M revenue', lead.icp.checks?.size],
                       ['Maturity', 'Established, existing systems', lead.icp.checks?.maturity],
-                      ['Role', 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
+                      ['Role', lead.icp.roleBand || 'CTO / COO / CIO / VP Tech / Head of DT', lead.icp.checks?.role],
                     ].map(([label, target, check]: any) => (
                       <div key={label} className="flex gap-2">
                         <span

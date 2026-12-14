@@ -35,7 +35,7 @@ test('A Texas state agency is not a federal body: it matches the ICP size as a D
   assert.match(icp.checks.size.reason, /DIR-CPO-6247/);
   assert.equal(icp.status, 'match');
   const score = scoreLead({ companyName: 'Texas Department of Transportation', lob: 'Application Development', signals: {} }, icp);
-  assert.ok(score.breakdown.some((b) => b.label === 'Matches the ICP' && b.points === 25));
+  assert.ok(score.breakdown.some((b) => b.label === 'Matches the Solutions / Software ICP' && b.points === 25));
 });
 
 test('NetSuite / ERP page signals', () => {

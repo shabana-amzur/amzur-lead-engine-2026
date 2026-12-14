@@ -63,6 +63,7 @@ const PRODUCT_LEADER_ROLE = /\b((vp|vice president|head|director)(,? of)? produc
 // CEO / Founder at smaller companies; funded startups fit (MVP work).
 const SOLUTIONS_ICP = {
   label: 'Solutions / Software',
+  rolesShort: 'Technology, Engineering or Product leaders',
   minRevenue: 5e6,
   maxRevenue: 500e6,
   minEmployees: 50,
@@ -84,6 +85,7 @@ const OPS_LEADER_ROLE =
 // Extended Teams (ICP sheet, 2026-12-01).
 const EXTENDED_TEAMS_ICP = {
     label: 'Extended Teams',
+    rolesShort: 'Engineering, Product or IT leaders, Talent Acquisition',
     allowFundedStartups: true,
     minRevenue: 5e6,
     maxRevenue: 500e6,
@@ -98,6 +100,7 @@ const EXTENDED_TEAMS_ICP = {
 const SERVICE_ICP = {
   Cloud: {
     label: 'Cloud & Managed Services',
+    rolesShort: 'IT Operations, Infrastructure or QA leaders',
     minRevenue: 5e6,
     maxRevenue: 500e6,
     minEmployees: 100,
@@ -123,6 +126,7 @@ const SERVICE_ICP = {
   // buyers are IT leaders and Talent Acquisition / Recruiting / HR leaders.
   Staffing: {
     label: 'IT Staffing',
+    rolesShort: 'IT leaders, Talent Acquisition or HR',
     minRevenue: 5e6,
     maxRevenue: 100e6,
     minEmployees: 50,
@@ -135,6 +139,7 @@ const SERVICE_ICP = {
   },
   ERP: {
     label: 'NetSuite ERP',
+    rolesShort: 'CFO / Finance leaders, CEO approves',
     minRevenue: 5e6,
     maxRevenue: 100e6,
     minEmployees: 50,
@@ -158,7 +163,7 @@ const REGION_ICP = {
 function icpRules(lob, region) {
   const service = SERVICE_ICP[lob] || {};
   const regional = REGION_ICP[`${lob}:${region}`] || {};
-  return { ...ICP, role: ICP_ROLE, rolesText: ROLES_TEXT, label: null, allowEmployeesUpTo: null, largeIsSecondary: false, allowFundedStartups: false, ...service, ...regional };
+  return { ...ICP, role: ICP_ROLE, rolesText: ROLES_TEXT, rolesShort: 'CTO / COO / CIO / VP Tech / Head of DT', label: null, allowEmployeesUpTo: null, largeIsSecondary: false, allowFundedStartups: false, ...service, ...regional };
 }
 
 const STARTUP =
@@ -336,7 +341,8 @@ function checkIcp(lead) {
         : values.filter((c) => c.status === 'unknown').map((c) => c.reason).join(' · ');
   // The size band that applied, for the lead page ("$10M–$100M revenue").
   const sizeBand = linkedIn ? LINKEDIN_BAND : `${band} revenue${forService}`;
-  return { status, checks, summary, sizeBand };
+  // The people to engage for this service, for the lead page.
+  return { status, checks, summary, sizeBand, roleBand: rules.rolesShort };
 }
 
 module.exports = { checkIcp, icpRules, ICP, ICP_ROLE, ROLES_TEXT, PUBLIC_BODY, LARGE_PUBLIC_BODY };
