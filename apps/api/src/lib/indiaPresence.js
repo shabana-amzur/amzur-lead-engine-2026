@@ -12,6 +12,7 @@
 // own engineers in India can still need project work (AI, cloud, NetSuite).
 const { isItRole } = require('./staffing');
 const { jobBoardOf, boardJobs } = require('./jobBoard');
+const { INDIA_PLACE } = require('./indiaPlaces');
 
 const CATEGORIES = {
   A: 'Own India engineering centre',
@@ -30,10 +31,6 @@ const MEANING = {
   E: 'No sign of staff in India: an offshore or extended team pitch can fit.',
   F: 'Not enough evidence either way: check before pitching an offshore team.',
 };
-
-// Indian cities and states job boards use as locations.
-const INDIA_PLACE =
-  /\b(india|bengaluru|bangalore|hyderabad|pune|chennai|mumbai|gurgaon|gurugram|noida|new delhi|delhi|kolkata|ahmedabad|kochi|cochin|trivandrum|thiruvananthapuram|coimbatore|jaipur|chandigarh|mohali|indore|vadodara|nagpur|visakhapatnam|bhubaneswar|mysore|mysuru|karnataka|telangana|maharashtra|tamil nadu|kerala|haryana)\b/i;
 
 const works = (n) => (n === 1 ? 'works' : 'work');
 

@@ -11,6 +11,7 @@ const { clearanceRequirement } = require('./clearance');
 const { roleKey, distinctRoles } = require('./distinctRoles');
 const { boardHiringSignals } = require('./hiringSignals');
 const { classifyHiring } = require('./hiringType');
+const { INDIA_PLACE } = require('./indiaPlaces');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -267,6 +268,9 @@ async function openItRoles(url) {
     }
   }
   const distinctNetsuite = distinctRoles(netsuite);
+  // IT roles open in India (lib/hiringSignals.js indiaHiring). Salesforce and SAP
+  // roles count here: they are part of an India IT team all the same.
+  const india = distinctRoles(itAll.filter((job) => INDIA_PLACE.test(job.location || '')));
   const salesforceJobs = itAll.filter((job) => !it.includes(job) && !sap.includes(job));
   const itLocations = new Set(it.map((job) => String(job.location || '').trim().toLowerCase()).filter(Boolean));
   return {
@@ -286,6 +290,8 @@ async function openItRoles(url) {
     vendorRoles,
     outsideHelp,
     signalsRule: 'positions-v3',
+    indiaItRoles: india.length,
+    indiaTitles: india.slice(0, 5).map((role) => role.title),
     salesforceRoles: distinctRoles(salesforceJobs).length,
     sapRoles: distinctRoles(sap).length,
     salesforceRule: 'title',

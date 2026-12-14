@@ -17,7 +17,7 @@ import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLea
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
 import { findAuthorLocation } from '../lib/linkedinAuthor';
 import { classifyHiring } from '../lib/hiringType';
-import { teamQualifies, teamOutsideHelp, extendedProspect } from '../lib/hiringSignals';
+import { teamQualifies, teamOutsideHelp, indiaHiring, extendedProspect } from '../lib/hiringSignals';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
 import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
@@ -1697,7 +1697,13 @@ export async function discoverFundedLeads(seenCompanies) {
         continue;
       }
       // Extended Team needs a sign of outside help, not just direct hires (2026-12-13).
-      if (lob === 'Extended' && !teamOutsideHelp(await openItRoles(board.url).catch(() => null))) {
+      const fundedBoard = lob === 'Extended' ? await openItRoles(board.url).catch(() => null) : null;
+      const indiaFunded = indiaHiring(fundedBoard);
+      if (indiaFunded) {
+        console.log(`   ⏭️  Skipped: ${name} (${indiaFunded})`);
+        continue;
+      }
+      if (lob === 'Extended' && !teamOutsideHelp(fundedBoard)) {
         console.log(`   ⏭️  Skipped: ${name} (direct hires only: no contract roles or staffing-vendor wording on its board)`);
         continue;
       }
@@ -2312,6 +2318,13 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           console.log(`   ⏭️  Skipped: ${companyName} (won't work with outside staffing firms: "${refusal.slice(0, 120)}")`);
           continue;
         }
+      }
+      // A company hiring its own IT team in India already has the offshore team
+      // Amzur would offer (Allwyn, user, 2026-12-14). Read from the job board, free.
+      const indiaTeam = HIRING_LOBS.has(lob) && !netsuiteHire ? indiaHiring(itOpen) : null;
+      if (indiaTeam) {
+        console.log(`   ⏭️  Skipped: ${companyName} (${indiaTeam})`);
+        continue;
       }
       // A job that needs a US security clearance is not a lead (P-1 AI, 2026-12-09).
       if (isJobBoard(domain)) {

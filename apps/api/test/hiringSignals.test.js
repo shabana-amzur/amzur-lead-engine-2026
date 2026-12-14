@@ -133,3 +133,26 @@ test('an IT Staffing company with a team of IT roles and outside help is also an
   assert.equal(extendedProspect({ itRoles: 8, contractRoles: 3 }, 'software / SaaS company ("payment platform")'), null);
   assert.equal(extendedProspect(null, null), null);
 });
+
+const { indiaHiring } = require('../src/lib/hiringSignals');
+test('a company with open IT roles in India has its own offshore team (Allwyn, 2026-12-14)', () => {
+  assert.equal(indiaHiring({ itRoles: 7, indiaItRoles: 2, indiaTitles: ['Test Automation Engineer (Offshore)', 'Senior- Full-Stack Software Engineer'] }), 'hiring its own IT team in India: 2 open IT roles there, e.g. Test Automation Engineer (Offshore)');
+  assert.equal(indiaHiring({ itRoles: 3, indiaItRoles: 0, indiaTitles: [] }), null);
+  assert.equal(indiaHiring({ itRoles: 3 }), null);
+  assert.equal(indiaHiring(null), null);
+});
+
+test('the job board reader counts IT roles in India only', async () => {
+  const axios = require('axios');
+  const { openItRoles } = require('../src/lib/jobBoard');
+  const job = (title, location) => ({ title, location, descriptionPlain: '', jobUrl: `https://jobs.ashbyhq.com/india-test/${title.length}`, publishedAt: '2026-12-07' });
+  const get = axios.get;
+  axios.get = async () => ({ data: { jobs: [job('Test Automation Engineer (Offshore)', 'Benguluru India'), job('Accountant', 'Hyderabad, India'), job('API Developer', 'US Remote'), job('Data Engineer', 'Indianapolis, Indiana')] } });
+  try {
+    const counted = await openItRoles('https://jobs.ashbyhq.com/india-test');
+    assert.equal(counted.indiaItRoles, 1);
+    assert.deepEqual(counted.indiaTitles, ['Test Automation Engineer (Offshore)']);
+  } finally {
+    axios.get = get;
+  }
+});

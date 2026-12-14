@@ -124,6 +124,20 @@ function teamOutsideHelp(counted) {
 }
 
 /**
+ * Why a company's job board shows its own India IT team being built, or null
+ * (user, 2026-12-14, on Allwyn: "Why we are picking the leads who are hiring in
+ * India"). Such a company already has the offshore team Amzur would offer, so
+ * it's no IT Staffing / Extended Team opportunity. One open IT role is enough.
+ * @param {{ indiaItRoles?: number, indiaTitles?: string[] } | null} counted lib/jobBoard.js openItRoles()
+ */
+function indiaHiring(counted) {
+  const roles = (counted && counted.indiaItRoles) || 0;
+  if (!roles) return null;
+  const example = counted.indiaTitles && counted.indiaTitles[0];
+  return `hiring its own IT team in India: ${roles} open IT role${roles === 1 ? '' : 's'} there${example ? `, e.g. ${example}` : ''}`;
+}
+
+/**
  * An IT Staffing company that's also an Extended Team prospect (user, 2026-12-13):
  * 3+ distinct IT roles (or one role for 3+ people) on its board, outside help
  * (contract roles that aren't Direct Contract, or staffing-vendor wording) and not
@@ -141,4 +155,4 @@ function extendedProspect(counted, softwareReason) {
   return { reason: `${team} · ${help}`, itRoles, outsideHelp: help };
 }
 
-module.exports = { statedVacancies, urgentWording, daysOpen, rolePositions, boardHiringSignals, teamQualifies, teamOutsideHelp, extendedProspect, LONG_OPEN_DAYS };
+module.exports = { statedVacancies, urgentWording, daysOpen, rolePositions, boardHiringSignals, teamQualifies, teamOutsideHelp, indiaHiring, extendedProspect, LONG_OPEN_DAYS };
