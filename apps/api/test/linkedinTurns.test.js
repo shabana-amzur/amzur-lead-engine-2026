@@ -1,4 +1,4 @@
-// LinkedIn every 2 hours with fewer Serper credits (user, 2026-12-14).
+// LinkedIn every 2 hours, in the daytime only, with fewer Serper credits (user, 2026-12-14).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { linkedInTurn } = require('../src/lib/linkedinTurns');
@@ -19,37 +19,43 @@ function simulate(hours) {
   });
 }
 
-test('every 2 hours: each search gets its turn and a day costs about 61 credits, not 280', () => {
-  const checks = simulate(Array.from({ length: 12 * 5 }, (_, i) => i * 2));
-  const lastDay = checks.slice(-24, -12).flat();
-  assert.ok(lastDay.length <= 62, `${lastDay.length} searches`);
+// The checks of `days` working days: about every 2 hours from 10 am, 7 a day.
+const workingDays = (days) => Array.from({ length: days * 7 }, (_, i) => 24 * Math.floor(i / 7) + 10 + (i % 7) * (11 / 6));
+
+test('7 daytime checks: every check searches, each search gets its turn, about 61 credits a day', () => {
+  const checks = simulate(workingDays(10));
+  for (let day = 3; day < 10; day++) {
+    const searched = checks.slice(day * 7, day * 7 + 7);
+    const all = searched.flat();
+    assert.ok(all.length >= 55 && all.length <= 63, `day ${day}: ${all.length} searches`);
+    assert.ok(searched.every((turn) => turn.length > 0 && turn.length <= 9), searched.map((t) => t.length).join(' '));
+  }
+  const lastWeek = checks.slice(-49).flat();
   for (const s of searches) {
-    const times = lastDay.filter((t) => t.query === s.query).length;
-    assert.ok(times >= (s.dailyOnly ? 0 : 1) && times <= 2, `${s.query}: ${times}`);
+    const perDay = lastWeek.filter((t) => t.query === s.query).length / 7;
+    assert.ok(s.dailyOnly ? perDay >= 0.85 && perDay <= 1.15 : perDay >= 1.7 && perDay <= 2.1, `${s.query}: ${perDay}`);
   }
-  assert.ok(checks.every((turn) => turn.length <= 5));
-  const twoDays = new Set(checks.slice(-24).flat().map((t) => t.query));
-  assert.equal(twoDays.size, searches.length);
 });
 
-test('searches that all ran at once spread out: nearly every check has some', () => {
-  const runs = [{ startedAt: new Date(0), sources: Object.fromEntries(searches.map((s) => [s.query, 1])) }];
-  const counts = [];
-  for (let hour = 12; hour < 24 * 5; hour += 2) {
-    const turn = linkedInTurn(searches, runs, { now: hour * HOUR });
-    runs.push({ startedAt: new Date(hour * HOUR), sources: Object.fromEntries(turn.map((s) => [s.query, 0])) });
-    counts.push(turn.length);
+test('after the night no search asks for less time than has passed since it last ran', () => {
+  const last = new Map();
+  for (const [i, turn] of simulate(workingDays(8)).entries()) {
+    const hour = workingDays(8)[i];
+    for (const s of turn) {
+      if (last.has(s.query)) assert.ok(s.recentDays * 24 >= hour - last.get(s.query), `${s.query} at ${hour}`);
+      last.set(s.query, hour);
+    }
   }
-  const lastTwoDays = counts.slice(-24);
-  assert.ok(lastTwoDays.filter((n) => n === 0).length <= 1, counts.join(' '));
 });
 
-test('a search that ran today asks for the last day; after a gap, the past week', () => {
+test('a search that ran today asks for the last day; after a night off 2 days; after a gap, the past week', () => {
   const now = 100 * HOUR;
   const ran = (hoursAgo) => linkedInTurn([searches[0]], [{ startedAt: new Date(now - hoursAgo * HOUR), sources: { 'often 0': 3 } }], { now })[0];
   assert.equal(ran(2), undefined);
   assert.equal(ran(12).recentDays, 1);
-  assert.equal(ran(30).recentDays, 7);
+  assert.equal(ran(22).recentDays, 2);
+  assert.equal(ran(30).recentDays, 2);
+  assert.equal(ran(47).recentDays, 7);
   assert.equal(linkedInTurn([searches[0]], [], { now })[0].recentDays, 7);
 });
 

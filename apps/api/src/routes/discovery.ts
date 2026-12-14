@@ -10,16 +10,19 @@ import { Response } from 'express';
 const { isJobSearch } = require('../lib/scanRuns');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { jobSearchDue } = require('../lib/amzurJobSearch');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { withinScanHours } = require('../lib/scanHours');
 
 const router = Router();
 
 // Lead scans spend paid web-search credits (Tavily / Serper / You.com), so
 // per calendar day there is ONE full scan of every source, and LinkedIn-only
-// refreshes (about 5 Google searches each, lib/linkedinTurns.js) whenever LINKEDIN_REFRESH_HOURS (default
-// 2, decided 2026-12-03) have passed since the last scan: at most 12 a day. Scans
-// are started by the scheduled job (POST /scheduled, from GitHub Actions) or by a
-// dashboard visit, whichever comes first; anything else just reloads the
-// saved leads. The day follows SCAN_TIMEZONE (default Asia/Kolkata). Set
+// refreshes (about 9 Google searches each, lib/linkedinTurns.js) whenever LINKEDIN_REFRESH_HOURS (default
+// 2, decided 2026-12-03) have passed since the last scan. Both only during the
+// day, 10:00 am to 10:15 pm (lib/scanHours.js): about 7 checks. Scans are started
+// by the timers (POST /scheduled, from cron-job.org, with GitHub Actions as a
+// backup) or by a dashboard visit, whichever comes first; anything else just
+// reloads the saved leads. The day follows SCAN_TIMEZONE (default Asia/Kolkata). Set
 // ALLOW_EXTRA_SCANS=true to lift the limit.
 const SCAN_TIMEZONE = process.env.SCAN_TIMEZONE || 'Asia/Kolkata';
 const ALLOW_EXTRA_SCANS = process.env.ALLOW_EXTRA_SCANS === 'true';
@@ -40,10 +43,12 @@ const scanDay = (date: Date) =>
  * while they may still be running; one that crashed part-way doesn't count.
  */
 async function dailyScanGate(): Promise<
-  { allowed: true; mode: 'full' | 'linkedin' } | { allowed: false; status: string; lastScanAt: Date }
+  { allowed: true; mode: 'full' | 'linkedin' } | { allowed: false; status: string; lastScanAt: Date | null }
 > {
   // The hourly job search is no scan: it doesn't hold one up or stand in for one.
   const latest = (await prisma.scanRun.findMany({ orderBy: { startedAt: 'desc' }, take: 10 })).find((scan) => !isJobSearch(scan));
+  // Never at night.
+  if (!withinScanHours()) return { allowed: false, status: 'skipped', lastScanAt: latest?.startedAt ?? null };
   if (!latest) return { allowed: true, mode: 'full' };
   const minutesSinceStart = (Date.now() - new Date(latest.startedAt).getTime()) / 60000;
   if (!latest.completedAt && minutesSinceStart < IN_PROGRESS_WINDOW_MINUTES) {
@@ -72,10 +77,10 @@ async function dailyScanGate(): Promise<
  * The hourly Amzur-job-search run (user, 2026-12-14: "every one hour, only
  * because it is free"): reads the watched job boards, no paid search. Not while
  * any scan is running. On its own timer, so the paid LinkedIn searches don't run
- * more often because of it. Returns null when it isn't due.
+ * more often because of it. Returns null when it isn't due, or at night.
  */
 async function runJobSearchIfDue() {
-  if (!(await jobSearchDue(prisma))) return null;
+  if (!withinScanHours() || !(await jobSearchDue(prisma))) return null;
   const running = await prisma.scanRun.findFirst({
     where: { completedAt: null, startedAt: { gte: new Date(Date.now() - IN_PROGRESS_WINDOW_MINUTES * 60000) } },
   });
@@ -183,8 +188,8 @@ router.post('/test-alert', async (req, res: Response) => {
   }
 });
 
-// Scheduled scans (GitHub Actions, every 10 minutes): runs whatever is due, the
-// day's full scan or a LinkedIn refresh, else does nothing. Needs the
+// Scheduled scans (cron-job.org, every 10 minutes): runs whatever is due, the
+// day's full scan or a LinkedIn refresh, else (and at night) does nothing. Needs the
 // CRON_SECRET as "Authorization: Bearer <secret>".
 router.post('/scheduled', async (req, res: Response) => {
   const secret = process.env.CRON_SECRET;
@@ -208,9 +213,8 @@ router.post('/scheduled', async (req, res: Response) => {
   }
 });
 
-// The hourly job search (GitHub Actions, job-search.yml). Called every few
-// minutes, because GitHub skips most scheduled runs; does nothing until an hour
-// has passed. Needs the CRON_SECRET, as above.
+// The hourly job search (cron-job.org; job-search.yml is the backup). Called
+// every 10 minutes; does nothing until an hour has passed, or at night. Needs the CRON_SECRET, as above.
 router.post('/scheduled-jobs', async (req, res: Response) => {
   const secret = process.env.CRON_SECRET;
   if (!secret) return res.status(503).json({ error: 'Scheduled scans are not set up (CRON_SECRET missing).' });

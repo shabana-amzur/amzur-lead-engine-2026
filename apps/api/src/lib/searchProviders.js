@@ -218,8 +218,8 @@ const PROVIDERS = [
           // Serper's free plan rejects more than 10 results per search
           // ("Query pattern not allowed for free accounts").
           num: Math.min(maxResults, 10),
-          // Google's "past day/week/month" filter; results are filtered by exact age afterwards.
-          ...(recentDays ? { tbs: recentDays <= 1 ? 'qdr:d' : recentDays <= 7 ? 'qdr:w' : 'qdr:m' } : {}),
+          // Google's "past day / 2 days / week / month" filter; results are filtered by exact age afterwards.
+          ...(recentDays ? { tbs: recentDays <= 1 ? 'qdr:d' : recentDays <= 2 ? 'qdr:d2' : recentDays <= 7 ? 'qdr:w' : 'qdr:m' } : {}),
         },
         { headers: { 'X-API-KEY': process.env.SERPER_API_KEY, 'Content-Type': 'application/json' }, timeout: TIMEOUT_MS }
       ));
