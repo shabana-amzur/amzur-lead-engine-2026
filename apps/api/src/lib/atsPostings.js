@@ -6,7 +6,8 @@
 //   Workday          {tenant}.wdN.myworkdayjobs.com: its public "cxs" JSON API
 //   SmartRecruiters  jobs.smartrecruiters.com: api.smartrecruiters.com postings API
 //   Workable         apply.workable.com: its public v2 job and v1 account APIs
-//   Breezy, JazzHR (applytojob.com), Jobvite, iCIMS: the JobPosting data
+//   Breezy, JazzHR (applytojob.com), Jobvite, iCIMS, and Workable's own job
+//                    site (jobs.workable.com, 2026-12-14): the JobPosting data
 //                    (schema.org JSON-LD) embedded in the job page
 //   Rippling         ats.rippling.com: api.rippling.com public job board API
 //   Oracle Recruiting Cloud  {host}.fa.{region}.oraclecloud.com Candidate
@@ -28,10 +29,10 @@ const SMARTRECRUITERS = /^https?:\/\/jobs\.smartrecruiters\.com\/([^/?#]+)\/(\d+
 const WORKABLE = /^https?:\/\/apply\.workable\.com\/([^/?#]+)\/j\/([A-Z0-9]+)/i;
 const RIPPLING = /^https?:\/\/ats\.rippling\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?([^/?#]+)\/jobs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 const ORACLE = /^https?:\/\/([a-z0-9-]+\.fa(?:\.[a-z0-9-]+)?\.oraclecloud\.com)\/hcmUI\/CandidateExperience\/[a-z-]+\/sites\/([^/?#]+)\/(?:[^?#]*\/)?job\/(\d+)/i;
-const JSON_LD_SITES = /^https?:\/\/([^/]+\.)?(breezy\.hr|applytojob\.com|jobs\.jobvite\.com|icims\.com)\//i;
+const JSON_LD_SITES = /^https?:\/\/([^/]+\.)?(breezy\.hr|applytojob\.com|jobs\.jobvite\.com|icims\.com|jobs\.workable\.com)\//i;
 
 /** The applicant-tracking sites this module reads, by host. */
-const ATS_HOST = /(^|\.)(myworkdayjobs\.com|jobs\.smartrecruiters\.com|apply\.workable\.com|breezy\.hr|applytojob\.com|jobs\.jobvite\.com|icims\.com|ats\.rippling\.com|fa(\.[a-z0-9-]+)?\.oraclecloud\.com)$/i;
+const ATS_HOST = /(^|\.)(myworkdayjobs\.com|jobs\.smartrecruiters\.com|apply\.workable\.com|breezy\.hr|applytojob\.com|jobs\.jobvite\.com|icims\.com|jobs\.workable\.com|ats\.rippling\.com|fa(\.[a-z0-9-]+)?\.oraclecloud\.com)$/i;
 
 /** True when the URL is a job posting on one of these sites. */
 function isAtsUrl(url) {
@@ -266,7 +267,7 @@ async function fromJsonLd(url) {
     company: (posting.hiringOrganization && (posting.hiringOrganization.name || posting.hiringOrganization)) || null,
     title: posting.title || null,
     postedAt: posting.datePosted || null,
-    location: place(address.addressLocality, address.addressRegion, countryName(country)) || (posting.jobLocationType === 'TELECOMMUTE' ? 'Remote' : null),
+    location: place(address.addressLocality, address.addressRegion, countryName(country)) || (posting.jobLocationType === 'TELECOMMUTE' ? place('Remote', countryName([].concat(posting.applicantLocationRequirements || [])[0]?.name)) : null),
     employmentType: [].concat(posting.employmentType || []).join(', ') || null,
     descriptionHtml: posting.description || '',
   };
@@ -301,6 +302,17 @@ function readPosting(link) {
   if (RIPPLING.test(link)) return fromRippling(link);
   if (ORACLE.test(link)) return fromOracle(link);
   return fromJsonLd(link);
+}
+
+/** Jobs on Workable's public job site (jobs.workable.com) for a search, every company's. */
+async function workableListings(query) {
+  const { data } = await axios.get('https://jobs.workable.com/api/v1/jobs', { params: { query }, timeout: TIMEOUT_MS, headers: HEADERS });
+  return ((data && data.jobs) || []).map((job) => ({
+    title: job.title || '',
+    company: (job.company && job.company.title) || '',
+    url: job.url || null,
+    locations: [].concat(job.locations || []).map(String).filter((where) => where !== 'TELECOMMUTE'),
+  }));
 }
 
 /** The API address that answers 404 once the posting is closed, or null. */
@@ -355,6 +367,24 @@ async function findOnAts(displayedLink, title) {
       return job && job.url;
     }
     const workable = shown.match(/apply\.workable\.com\s*›\s*([^\s›]+)/i);
+    // Workable's own job site: "Director of Engineering | Libra Solutions".
+    const [jobName, employer] = String(title || '').split(/\s+\|\s+/);
+    if (/jobs\.workable\.com/i.test(shown) && employer) {
+      const key = (name) => String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const job = pick((await workableListings(`${jobName} ${employer}`)).filter((item) => key(item.company) === key(employer)), normalize(jobName));
+      return job && job.url;
+    }
+    // Google cuts long company addresses short ("kooner-fleet-management..."):
+    // Workable's own job search gives the company and its posting.
+    const cut = workable && workable[1].match(/^(.+?)(?:\.{3}|…)$/);
+    if (cut) {
+      const start = cut[1].toLowerCase().replace(/[^a-z0-9]/g, '');
+      const jobs = (await workableListings(cleanTitle(title))).filter((job) => job.company.toLowerCase().replace(/[^a-z0-9]/g, '').startsWith(start));
+      // One job listed in several countries: the US listing first, India's last.
+      const order = (job) => (/united states/i.test(job.locations.join()) ? 0 : /\bindia\b/i.test(job.locations.join()) ? 2 : 1);
+      const job = pick(jobs.sort((a, b) => order(a) - order(b)), wanted);
+      return job && job.url;
+    }
     if (workable) {
       const { data } = await axios.post(
         `https://apply.workable.com/api/v3/accounts/${workable[1]}/jobs`,
@@ -387,4 +417,4 @@ function pick(jobs, wanted) {
   );
 }
 
-module.exports = { ATS_HOST, isAtsUrl, atsPosting, atsJobApiUrl, findOnAts, jobPostingFromHtml, countryName, usualSiteNames, workdayCompany, oracleCompany };
+module.exports = { ATS_HOST, isAtsUrl, atsPosting, atsJobApiUrl, findOnAts, workableListings, jobPostingFromHtml, countryName, usualSiteNames, workdayCompany, oracleCompany };

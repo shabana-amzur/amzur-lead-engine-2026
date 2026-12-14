@@ -53,6 +53,7 @@ import { linkedInTurn } from '../lib/linkedinTurns';
 import { fetchAmzurJobSearch, rememberBoards, NAME as AMZUR_JOB_SEARCH, PROVIDER as AMZUR_JOB_SEARCH_PROVIDER } from '../lib/amzurJobSearch';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
+import { outsideTeamWording, outsideTeamIntent, itJob, jobAd, sellsItServices, workableIndia } from '../lib/outsideTeam';
 import { fundingFromHeadline, itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } from '../lib/fundedCompanies';
 import { matchLob, inferLob } from '../lib/lineOfBusiness';
 import { isJobOpen, jobApiUrl } from '../lib/jobStatus';
@@ -118,6 +119,36 @@ const SEARCHES = [
   // opportunities now come from LinkedIn asks, and from job boards only when the
   // postings show outside help (contract roles, staffing-vendor wording):
   // teamOutsideHelp in lib/hiringSignals.js.
+  //
+  // Extended Team from job ads that name outside developers (user, 2026-12-14:
+  // "other industries like manufacturing, healthcare and other non IT industries
+  // which need help from companies like amzur for dedicated team"). The ad itself
+  // is the sign of outside help: "manage relationships with vendors and outsourced
+  // development partners" (Advanced Health Services). lib/outsideTeam.js reads the
+  // whole ad and keeps the quote; software and IT firms are skipped as for every
+  // Extended Team lead. No industry words: they add nothing (the tests of
+  // 2026-12-14 gave hardware and pharma jobs) and the rules already say any
+  // industry but software. Serper only (exact phrases), the past month, because a
+  // month holds fewer than 10 such ads: 2 credits a day. Not "external developers":
+  // those were the users of a developer platform (Perplexity, Gusto, OpenMined).
+  {
+    query: '(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com OR site:apply.workable.com OR site:jobs.workable.com) ("offshore team" OR "offshore developers" OR "offshore development" OR "outsourced development" OR "external development" OR "development vendors") (intitle:software OR intitle:technology OR intitle:engineering OR intitle:applications OR intitle:IT)',
+    lob: 'Extended',
+    service: 'Extended Team',
+    requireOutsideTeam: true,
+    intent: 'Job ad names outside developers (Greenhouse, Lever, Ashby, Workable)',
+    prefer: 'serper',
+    recentDays: 30,
+  },
+  {
+    query: '(site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:icims.com OR site:jobs.jobvite.com OR site:ats.rippling.com) ("offshore team" OR "offshore developers" OR "offshore development" OR "outsourced development" OR "external development" OR "development vendors") (intitle:software OR intitle:technology OR intitle:applications OR intitle:IT OR intitle:data)',
+    lob: 'Extended',
+    service: 'Extended Team',
+    requireOutsideTeam: true,
+    intent: 'Job ad names outside developers (Workday, SmartRecruiters, iCIMS and other job sites)',
+    prefer: 'serper',
+    recentDays: 30,
+  },
   // Companies still running VB6 or Oracle Forms applications: Amzur modernizes
   // both (amzur.com/vb6-applications-modernization-lp, /lp/oracle-forms-modernization;
   // user, 2026-12-07). A company hiring someone to keep them running is a
@@ -2247,6 +2278,14 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
   const inThisScan = new Set(boardLinks.map((link) => link.url));
   searchResults.push(...(await watchedBoards).map((group) => ({ ...group, results: group.results.filter((result) => !inThisScan.has(result.url)) })));
 
+  // Companies looked up for an earlier job ad that names outside developers.
+  const OUTSIDE_TEAM = 'outside-team:';
+  const outsideTeamSeen = new Map(
+    (await prisma.signalCheck.findMany({ where: { key: { startsWith: OUTSIDE_TEAM } }, select: { key: true, outcome: true, checkedAt: true } }).catch(() => []))
+      .filter((row) => stillRemembered(row))
+      .map((row) => [row.key, row.outcome])
+  );
+
   for (const { search, results: fetched } of searchResults) {
     const { query } = search;
     const results = fetched || [];
@@ -2346,6 +2385,38 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         continue;
       }
 
+      // Job ads that name outside developers: the whole ad must say so, and the
+      // job must be an IT one. Free, before any paid lookup (lib/outsideTeam.js).
+      let outsideTeam = null;
+      if (search.requireOutsideTeam) {
+        const memory = outsideTeamSeen.get(OUTSIDE_TEAM + key);
+        if (memory) {
+          console.log(`   ⏭️  Skipped: ${companyName} (looked up before: ${memory})`);
+          continue;
+        }
+        const ad = await jobAd(result.url);
+        const jobTitle = cleanJobTitle(ad?.title || result.title || '', companyName);
+        const found = ad && itJob(jobTitle) ? outsideTeamWording(ad.text) : null;
+        const seller = found ? sellsItServices(ad.text) : null;
+        const india = found && !seller ? await workableIndia(result.url, companyName, jobTitle) : null;
+        const no = !ad
+          ? 'the job ad can’t be read'
+          : !itJob(jobTitle)
+            ? 'not an IT job'
+            : !found
+              ? 'the ad doesn’t say they use outside developers'
+              : seller
+                ? `sells IT services itself: "${seller}"`
+                : india?.team
+                  ? `hiring its own IT team in India, e.g. ${india.team}`
+                  : null;
+        if (no) {
+          console.log(`   ⏭️  Skipped: ${companyName}, ${jobTitle} (${no})`);
+          continue;
+        }
+        outsideTeam = { ...found, jobTitle, ...(india?.sameJob ? { alsoInIndia: india.sameJob } : {}) };
+      }
+
       // Job posts get their own intent once the LOB is known (lib/jobIntent.js).
       let intentSignal = search.intent;
       // How many IT roles the company has open on its job board (free). 3+ is
@@ -2426,6 +2497,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
       // ("Hiring QA Automation Engineer · 9 open IT roles"), never the search's wording.
       if (netsuiteHire) intentSignal = netsuiteIntent(result.title || '', companyName, itOpen?.netsuiteRoles || 1);
       else if (isJobBoard(domain)) intentSignal = hiringIntent({ title: result.title || '', company: companyName, lob, itRoles: itOpen?.itRoles ?? null, roles: itOpen?.roles || [], sameRole: itOpen?.sameRole || null });
+      if (outsideTeam && !netsuiteHire) intentSignal = outsideTeamIntent(outsideTeam, outsideTeam.jobTitle);
       // Every other job posting is only an IT Staffing / Extended Team lead (2026-12-03).
       if (isJobBoard(domain) && !HIRING_LOBS.has(lob) && !netsuiteHire) {
         console.log(`   ⏭️  Skipped: ${companyName} (job posting filed as ${lob}: hiring, not a requirement)`);
@@ -2532,6 +2604,14 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
               findCompanyProfile(companyName, { industry, sourceUrl: result.url, text: `${result.title || ''} ${result.content || ''}` }).catch(() => null),
               fromFeed ? feedRequirement(result) : findRequirementDetails(result.url, { companyName, title: result.title, text: result.content }).catch(() => undefined),
             ]);
+        // Remembered once looked up: the same ads come back for a month, and each
+        // look-up costs a search credit. A saved lead is known by its company name.
+        if (outsideTeam) {
+          const outcome = profile ? 'company looked up' : 'company profile not found';
+          await prisma.signalCheck
+            .upsert({ where: { key: OUTSIDE_TEAM + key }, create: { key: OUTSIDE_TEAM + key, source: 'outside-team', outcome }, update: { source: 'outside-team', outcome, checkedAt: new Date() } })
+            .catch(() => null);
+        }
         const tooLargeByProfile = largeEnterpriseReason(companyName, profile?.employees);
         if (tooLargeByProfile) {
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
@@ -2604,7 +2684,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           const jobTitle = cleanJobTitle(result.title || '', companyName);
           // Cybersecurity analysts and IAM people are IT Staffing roles only (user, 2026-12-11).
           const securityStaffing = lob === 'Staffing' && securityStaffingRole(jobTitle);
-          if (!securityStaffing && (!isItRole(jobTitle, jobText) || hardwareRole(jobTitle, jobText))) {
+          if (!securityStaffing && !outsideTeam && (!isItRole(jobTitle, jobText) || hardwareRole(jobTitle, jobText))) {
             console.log(`   ⏭️  Skipped: ${companyName} (not an IT role)`);
             return;
           }
@@ -2674,7 +2754,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         }
         // Extended Team from a job board needs a sign the company uses outside
         // help, not just direct hires (user, 2026-12-13).
-        if ((lob === 'Extended' || lob === 'Offshore') && !netsuiteHire && isJobBoard(domain) && !teamOutsideHelp(itOpen)) {
+        if ((lob === 'Extended' || lob === 'Offshore') && !netsuiteHire && isJobBoard(domain) && !outsideTeam && !teamOutsideHelp(itOpen)) {
           console.log(`   ⏭️  Skipped: ${companyName} (direct hires only: no contract roles or staffing-vendor wording on its board)`);
           return;
         }
@@ -2811,6 +2891,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
                 intentSignal,
                 ...(vendorCheck ? [needsReview ? `Review required: ${vendorCheck.reason}` : vendorCheck.reason] : []),
                 ...(extendedTeam ? [`Also an Extended Team prospect: ${extendedTeam.reason}`] : []),
+                ...(outsideTeam ? [`Their job ad says: “${outsideTeam.quote}”`] : []),
                 `Found via ${lob} search`,
                 `Source: ${domain}`,
               ],
@@ -2831,6 +2912,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
               ...(itOpen ? { openItRoles: { ...itOpen, checkedAt: new Date().toISOString() } } : {}),
               ...(netsuiteHiring ? { netsuiteHiring } : {}),
               ...(hiringType ? { hiringType } : {}),
+              ...(outsideTeam ? { outsideTeam: { ...outsideTeam, checkedAt: new Date().toISOString() } } : {}),
               ...(extendedTeam ? { extendedProspect: { ...extendedTeam, checkedAt: new Date().toISOString() } } : {}),
               postedAt: published ? published.date : null,
               postedAtSource: published ? published.method : null,
@@ -3093,7 +3175,7 @@ export async function searchCatalog() {
       schedule: kind === 'linkedin' && !search.dailyOnly ? 'Twice a day' : 'Daily',
       provider: kind === 'news' ? 'Google News' : search.only === 'exa' ? 'Exa' : search.prefer === 'exa' ? 'Exa, Serper as fallback' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
-      filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireLegacyTech', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
+      filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireLegacyTech', 'requireOutsideTeam', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),
     };
   });
 }

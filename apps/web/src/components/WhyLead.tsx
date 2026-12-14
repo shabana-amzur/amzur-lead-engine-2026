@@ -130,6 +130,20 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
         </>
       );
       offer = 'Amzur covers the NetSuite work while they recruit, or takes it on as a managed service.';
+    } else if (s.outsideTeam?.quote) {
+      // Their own job ad names outside developers (api lib/outsideTeam.js, 2026-12-14).
+      const ownStaffPossible = s.outsideTeam.kind !== 'vendor';
+      why = (
+        <>
+          {company} <B>{ownStaffPossible ? 'works with an offshore team' : 'already uses outside developers'}</B>. The job ad for its{' '}
+          {s.outsideTeam.jobTitle || role || 'IT role'} says: &ldquo;{String(s.outsideTeam.quote).replace(/[.;,]+$/, '')}&rdquo;.{' '}
+          {ownStaffPossible
+            ? 'The ad doesn’t say whether that team is a supplier or their own staff abroad, so ask that first.'
+            : 'They probably have a supplier today, so ask what is working and where they need more capacity.'}
+          {s.outsideTeam.alsoInIndia ? ` The same job is also listed in India (${s.outsideTeam.alsoInIndia}), so ask if they plan their own team there.` : ''}
+        </>
+      );
+      offer = 'Amzur can be an additional development partner: a dedicated team that works as part of theirs.';
     } else if (teamView && roles !== null) {
       // openItRoles.itLocations is a count; the places come from the roles themselves.
       const roleList: any[] = Array.isArray(s.openItRoles?.roles) ? s.openItRoles.roles : [];

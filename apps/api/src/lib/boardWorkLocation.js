@@ -147,4 +147,4 @@ async function boardWorkLocation(url, { region } = {}) {
   }
 }
 
-module.exports = { boardWorkLocation, workLocationFromFields, postingFields };
+module.exports = { boardWorkLocation, workLocationFromFields, postingFields, plain };

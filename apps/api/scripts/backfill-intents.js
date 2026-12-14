@@ -23,6 +23,7 @@ const prisma = new PrismaClient();
 function intentFor(lead) {
   const s = lead.signals || {};
   const req = s.requirement || {};
+  if (s.outsideTeam) return null; // says it already (lib/outsideTeam.js)
   if (s.netsuiteHiring) return netsuiteIntent(s.netsuiteHiring.jobTitle, lead.companyName, s.netsuiteHiring.netsuiteRoles);
   if (jobBoardOf(s.tavilyUrl) || req.kind === 'job') {
     const title = s.sourceTitle || req.headline;

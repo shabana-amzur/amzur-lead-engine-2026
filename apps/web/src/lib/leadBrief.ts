@@ -548,6 +548,8 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
         ? `A NetSuite hire is a potential need, not a confirmed buyer. Amzur can cover the work through its ${netsuiteHiring.service || service} service while they recruit, or take it on as a managed service.`
         : lead.lob === 'Staffing'
           ? `Amzur’s IT Staffing can submit vetted candidates for this role quickly, on a contract or contract-to-hire basis.`
+          : s.outsideTeam?.quote
+            ? `Their own job ad ${s.outsideTeam.kind === 'vendor' ? 'says they use outside developers' : 'names an offshore team'}, so a dedicated team is familiar to them. Amzur can be an additional partner.`
           : hiringLob
             ? `${openItRoles >= 2 ? `With ${openItRoles} IT roles open, ` : ''}Amzur can provide ${article(service)} ${service} that works as part of their team and covers several of these roles at once.`
             : `A hire means capacity they don’t have yet. Amzur can supply that capacity faster than recruiting, as ${article(service)} ${service} team rather than one person.`
@@ -847,6 +849,8 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
       ? `Thank you for contacting Amzur about ${needPhrase(need, 90)}.`
       : kind === 'rfp'
       ? `I saw ${possessive(company)} call for proposals: ${quoted(need, 110)}.`
+      : kind === 'job' && s.outsideTeam?.quote
+        ? `I saw ${possessive(company)} job ad for ${article(s.outsideTeam.jobTitle || role || 'IT role')} ${s.outsideTeam.jobTitle || role || 'IT role'}, and that the role works with ${s.outsideTeam.kind === 'vendor' ? 'outside development partners' : 'an offshore team'}.`
       : kind === 'job'
         ? `I noticed ${company} is hiring ${role ? `${article(role)} ${role}` : 'engineers'}${team ? ` for its ${team} team` : ''}${jobPlace ? ` in ${jobPlace}` : ''}${topTwo ? `, working on ${topTwo}` : ''}.`
         : kind === 'linkedin'
@@ -860,6 +864,8 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
       ? `I'd be glad to help. Amzur Technologies works with teams on ${service}${themeLabels.length ? ` (${themeLabels.slice(0, 2).join(', ')})` : ''}, and I can share how similar companies approached it.`
       : kind === 'rfp'
       ? `Amzur Technologies delivers ${service}${themeLabels.length ? `, including ${themeLabels.slice(0, 3).join(', ')}` : ''}, and we're preparing to respond. Could you confirm the right contact for clarification questions?`
+      : kind === 'job' && s.outsideTeam?.quote
+        ? `Amzur Technologies provides dedicated development teams that work as part of yours${topTwo ? `, with experience in ${topTwo}` : ''}. If you need more capacity or a second partner, we can start with one or two engineers.`
       : kind === 'job'
         ? `While you recruit, Amzur Technologies can provide engineers with exactly this experience, usually within a couple of weeks, as a bridge or as a dedicated team.`
         : kind === 'linkedin'
@@ -891,7 +897,7 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
         : kind === 'rfp'
         ? `${company}: ${clip(need, 60)}`
         : kind === 'job'
-          ? `${role ? `${role} capacity` : 'Engineering capacity'} for ${company}`
+          ? s.outsideTeam?.quote ? `A dedicated development team for ${company}` : `${role ? `${role} capacity` : 'Engineering capacity'} for ${company}`
           : kind === 'linkedin'
             ? `Your post on ${needPhrase(need, 55)}`
             : funding

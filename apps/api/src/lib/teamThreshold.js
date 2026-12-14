@@ -6,6 +6,8 @@
 // stays Extended Team, flagged below the threshold on the lead page.
 // Only a contract posting becomes IT Staffing, which is contract roles only
 // (2026-12-10); a full-time one stays Extended Team, flagged below the threshold.
+// Leads found by their ad's mention of outside developers (signals.outsideTeam,
+// 2026-12-14) stay Extended Team whatever the count.
 // Leads added by hand keep the service they were given, and so do leads whose
 // own posting isn't one of the counted IT roles (Proconex's hardware "Sr.
 // Systems Engineer II"): there is no IT role to staff.
@@ -39,6 +41,7 @@ function staffingInstead(lead, itRoles, roles, sameRole = null) {
     lead.lob === 'Extended' &&
     s.leadType !== 'funded_hiring' &&
     !s.addedManually &&
+    !s.outsideTeam &&
     s.geography === 'USA' &&
     typeof itRoles === 'number' &&
     itRoles < MIN_TEAM_ROLES &&

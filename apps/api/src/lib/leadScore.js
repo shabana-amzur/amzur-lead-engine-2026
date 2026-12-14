@@ -135,6 +135,14 @@ function intentPoints(lead, signals) {
     if (several) return [20, `${netsuiteRoles} NetSuite roles open: the team is growing`];
     return jobOutsideHelp(lead, signals) ? [15, 'NetSuite hire with a sign of outside help'] : [10, 'One NetSuite hire (a potential need, not a confirmed buyer)'];
   }
+  // The job ad itself names outside developers (lib/outsideTeam.js, 2026-12-14). An
+  // "offshore team" can be their own staff abroad, so it counts for less. A team's
+  // worth of open IT roles can count for more.
+  if (signals.outsideTeam) {
+    const outside = signals.outsideTeam.kind === 'vendor' ? [22, 'Their job ad says they use outside developers'] : [16, 'Their job ad names an offshore team (it may be their own staff)'];
+    const team = teamIntent(signals);
+    return team && team[0] > outside[0] ? team : outside;
+  }
   if (/greenhouse\.io|lever\.co|\/\/jobs\./i.test(signals.tavilyUrl || '') || /^hiring\b/i.test(lead.intentSignal || '')) {
     const team = TEAM_LOBS.has(lead.lob) && signals.leadType !== 'funded_hiring' ? teamIntent(signals) : null;
     if (team) return team;
