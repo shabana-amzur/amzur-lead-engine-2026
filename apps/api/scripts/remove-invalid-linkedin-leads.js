@@ -69,8 +69,14 @@ async function main() {
       const { post, authorLocation, geo } = lead;
       // Post unreadable right now (or a lead added by hand without a post link):
       // keep the requirement already saved rather than rebuilding it from a snippet.
+      // A requirement already read from the full post keeps its title and text
+      // (user, 2026-12-14: don't correct saved titles); only the likes and
+      // comments are refreshed.
+      const saved = lead.signals.requirement;
       const requirement = post
-        ? requirementFromPost(post)
+        ? saved && saved.headline && saved.from === 'LinkedIn post (full text)'
+          ? { ...saved, facts: requirementFromPost(post).facts }
+          : requirementFromPost(post)
         : lead.signals.requirement || (await findRequirementDetails(lead.signals.tavilyUrl, { text: lead.signals.searchContext }));
       const author = (post && post.author) || authorFromText(lead.signals.searchContext);
       await prisma.lead.update({
