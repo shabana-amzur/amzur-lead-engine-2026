@@ -22,8 +22,8 @@ test('a LinkedIn ask for a dedicated team scores Qualified', () => {
   );
   assert.equal(points(result, 'Outsourcing / external team intent'), 20);
   assert.equal(points(result, 'Technical capability & project match'), 20);
-  // 70: Qualified. High Priority also needs expansion wording, several projects or an own tech team.
-  assert.equal(result.score, 70);
+  // 75: Qualified. High Priority also needs expansion wording, several projects or an own tech team.
+  assert.equal(result.score, 75);
   assert.equal(result.classification.key, 'qualified');
 });
 
@@ -58,9 +58,9 @@ test('exclusions: no outsourcing interest, one-off task, no agencies', () => {
   assert.equal(refused.score, 0);
 });
 
-test('recency follows the model: 10 / 7 / 3 / 0', () => {
+test('recency: 15 / 7 / 3 / 0 (last 7 days raised to 15, user 2026-12-15)', () => {
   const r = (days) => scoreExtended(lead({ postedAt: daysAgo(days) }), inside, now).breakdown[4].points;
-  assert.deepEqual([r(2), r(10), r(20), r(45)], [10, 7, 3, 0]);
+  assert.deepEqual([r(2), r(10), r(20), r(45)], [15, 7, 3, 0]);
 });
 
 test('Europe keeps the lead but not the USA points; other services keep their score', () => {

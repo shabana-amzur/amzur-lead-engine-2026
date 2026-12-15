@@ -6,7 +6,7 @@
 //   Outsourcing / external team intent      25  outsourcing or external partner 10, dedicated team 5, offshore / nearshore / remote team 5, existing vendor 5
 //   Technical capability & project match    20  Amzur technologies 10, app development / modernisation / platform build 5, multi-skill 5
 //   Company profile & geography             15  USA 5, company size 5, own technology / product development 5
-//   Project / opportunity recency           15  0-7 days 10, 8-14 days 7, 15-30 days 3 (as the model lists them)
+//   Project / opportunity recency           15  0-7 days 15 (user, 2026-12-15: the image said 10), 8-14 days 7, 15-30 days 3
 //
 // 80-100 High Priority, 60-79 Qualified, 40-59 Potential, 0-39 Low Priority (lib/staffingScore.js classify).
 // Exclusions from the model: no sign of outsourcing interest, only a one-off small
@@ -80,7 +80,7 @@ function recency(signals, now) {
   const at = signals.postedAt ? new Date(signals.postedAt).getTime() : NaN;
   if (!Number.isFinite(at)) return { label: 'Date unknown', max: 15, points: 0, evidence: null };
   const days = Math.max(0, Math.floor((now - at) / 86400000));
-  const points = days <= 7 ? 10 : days <= 14 ? 7 : days <= 30 ? 3 : 0;
+  const points = days <= 7 ? 15 : days <= 14 ? 7 : days <= 30 ? 3 : 0;
   return { label: `Posted ${plural(days, 'day')} ago`, max: 15, points, evidence: null };
 }
 
