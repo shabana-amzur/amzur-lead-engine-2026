@@ -193,8 +193,10 @@ export default function LeadNotes({ lead, onChange }: { lead: any; onChange?: ()
   );
 }
 
-// Dashboard rows (Verified list): an empty box to write and save a note, with
-// the latest note under it. Clicking in it never opens the lead.
+// Dashboard rows (Verified list): the box to write a note shows only while the
+// lead has no notes. Once it has one, the latest note shows with Edit and
+// Delete, and no box (user, 2026-12-15); more notes can be added on the lead
+// page. Clicking in it never opens the lead.
 export function QuickNote({ lead, onChange, className = 'w-56' }: { lead: any; onChange?: () => void; className?: string }) {
   const notes = leadNotes(lead);
   const latest = notes[0];
@@ -218,6 +220,15 @@ export function QuickNote({ lead, onChange, className = 'w-56' }: { lead: any; o
     }
   };
 
+  if (latest) {
+    return (
+      <div className={className} onClick={(event) => event.stopPropagation()}>
+        <NoteItem key={latest.at} lead={lead} note={latest} onChange={onChange} small />
+        {notes.length > 1 && <p className="mt-0.5 text-[11px] text-gray-400">{notes.length} notes · open the lead to see all</p>}
+      </div>
+    );
+  }
+
   return (
     <div className={className} onClick={(event) => event.stopPropagation()}>
       <textarea
@@ -230,7 +241,7 @@ export function QuickNote({ lead, onChange, className = 'w-56' }: { lead: any; o
         placeholder="Write the lead's status…"
         className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
       />
-      <div className="mt-1 flex items-center justify-between gap-2">
+      <div className="mt-1 flex items-center gap-2">
         <button
           type="button"
           onClick={save}
@@ -239,14 +250,8 @@ export function QuickNote({ lead, onChange, className = 'w-56' }: { lead: any; o
         >
           {saving ? 'Saving…' : 'Save'}
         </button>
-        {notes.length > 1 && <span className="text-[11px] text-gray-400">{notes.length} notes</span>}
       </div>
       {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
-      {latest && (
-        <div className="mt-1.5 border-t border-gray-100 pt-1.5">
-          <NoteItem key={latest.at} lead={lead} note={latest} onChange={onChange} small />
-        </div>
-      )}
     </div>
   );
 }
