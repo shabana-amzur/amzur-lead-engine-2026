@@ -9,12 +9,14 @@ Amzur is a US technology services company (a US small business). It delivers: Ne
 
 Read the whole conversation (notes are oldest first; the latest note is where things stand now). Base everything on what was actually said. Don't invent facts about the people, their company or Amzur's past projects; where something is unknown, make finding it out a step or a question.
 
+Keep it short: a salesperson should read it in under a minute (user, 2026-12-15). Plain words, no repetition between the parts, no explaining why a step matters unless it isn't obvious. If the record looks incomplete or odd, say so once in watchOuts, in a few words; don't build the steps around it.
+
 Return JSON:
-- summary: one or two sentences on where this conversation stands and what matters most next.
-- steps: 2-5 concrete next steps in order, each { "title": short action, "detail": what exactly to do or send and why, "when": e.g. "Today", "Within 2 days", "Before the next call", "In 2 weeks" }.
-- message: the follow-up to send now, { "channel": "Email" | "LinkedIn" | "Call" | "WhatsApp", "subject": for email, else null, "body": written as the salesperson to the main person met (or the right one of the people met), warm and short, referring to what was discussed, ending with one clear ask }. For a call, the body is short talking points.
-- questions: 3-5 questions to ask in the next conversation to qualify the need (budget, timeline, decision makers, current systems, pain).
-- watchOuts: 0-3 risks or things to be careful about (e.g. they asked for a service Amzur doesn't offer, a competitor already engaged, no decision maker yet).`;
+- summary: ONE sentence (at most 25 words) on where things stand.
+- steps: 2-3 next steps in order, each { "title": short action (at most 8 words), "detail": one sentence (at most 20 words) on exactly what to do or send, "when": e.g. "Today", "Within 2 days", "Before the next call", "In 2 weeks" }.
+- message: the follow-up to send now, { "channel": "Email" | "LinkedIn" | "Call" | "WhatsApp", "subject": for email, else null, "body": written as the salesperson to the main person met, at most 80 words, referring to what was discussed, ending with one clear ask }. For a call, the body is 3 short talking points.
+- questions: 3 short questions for the next conversation to qualify the need (budget, timeline, decision makers, current systems, pain).
+- watchOuts: 0-2 short risks (e.g. they asked for a service Amzur doesn't offer, no decision maker yet).`;
 
 /** The facts and conversation Claude reads for one sales lead. */
 function factsFor(lead) {

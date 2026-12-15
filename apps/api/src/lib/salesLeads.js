@@ -191,7 +191,7 @@ function cleanSuggestions(answer, now = new Date()) {
   const steps = (Array.isArray(answer.steps) ? answer.steps : [])
     .map((step) => ({ title: text(step && step.title, 140), detail: longText(step && step.detail, 600), when: text(step && step.when, 60) || null }))
     .filter((step) => step.title)
-    .slice(0, 6);
+    .slice(0, 4);
   if (!summary || !steps.length) return { error: 'a summary and at least one step are needed' };
   const m = answer.message && typeof answer.message === 'object' ? answer.message : null;
   const message = m && longText(m.body, 3000)
@@ -205,8 +205,8 @@ function cleanSuggestions(answer, now = new Date()) {
       summary,
       steps,
       message,
-      questions: list(answer.questions, 6),
-      watchOuts: list(answer.watchOuts, 4),
+      questions: list(answer.questions, 4),
+      watchOuts: list(answer.watchOuts, 3),
     },
   };
 }
