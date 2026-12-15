@@ -44,6 +44,8 @@ const { techStack } = require('../lib/jobBoard');
 const { netsuiteOpportunity } = require('../lib/netsuiteOpportunity');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { netsuiteRelationship } = require('../lib/netsuiteRelationship');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { isSalesLead, buildSalesLead, nextStepsStatus } = require('../lib/salesLeads');
 
 // A job posting's tech stack. Leads read before 2026-12-07 have none stored:
 // it comes from the stored posting text instead (title, summary, key bullets).
@@ -113,7 +115,7 @@ function creditUser(req: AuthRequest, res: Response) {
 const { searchNews } = require('../lib/freeSources');
 const { filterCompanyNews, newsName, NEWS_VERSION } = require('../lib/companyNews');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { hasFollowUp, applyFollowUp, isWorkedOn } = require('../lib/followUp');
+const { hasFollowUp, applyFollowUp, isWorkedOn, LEAD_STATUSES } = require('../lib/followUp');
 const { restoredByTeam } = require('../lib/notRelevant');
 const { deleteNotRelevant } = require('../lib/deleteNotRelevant');
 // Screenshots of verified leads' LinkedIn posts (2026-12-07).
@@ -185,7 +187,25 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
 
     // The posting date lives in the signals JSON, so recency is filtered here
     // and pagination applied afterwards (lead volumes are small).
-    const matching = await prisma.lead.findMany({ where, orderBy: { leadScore: 'desc' } });
+    const everything = await prisma.lead.findMany({ where, orderBy: { leadScore: 'desc' } });
+    // Leads the sales team added after a conversation (lib/salesLeads.js) have
+    // their own page (view=sales) and are never in the found-opportunity lists.
+    const salesLeads = everything.filter(isSalesLead);
+    const salesCount = salesLeads.length;
+    if (req.query.view === 'sales') {
+      const lastTouch = (lead: any) =>
+        Math.max(new Date(lead.discoveredAt).getTime(), ...((lead.signals?.activity || []) as any[]).map((entry: any) => new Date(entry?.at || 0).getTime()));
+      const listed = salesLeads
+        .map((lead: any) => ({ ...withChecks(lead), nextStepsStatus: nextStepsStatus(lead) }))
+        .sort((a: any, b: any) => lastTouch(b) - lastTouch(a));
+      return res.json({
+        leads: listed.slice((page - 1) * limit, page * limit),
+        view: 'sales',
+        salesCount,
+        pagination: { total: listed.length, page, limit, totalPages: Math.ceil(listed.length / limit) },
+      });
+    }
+    const matching = everything.filter((lead: any) => !isSalesLead(lead));
     const isNotRelevant = (lead: any) => lead.signals?.workflow?.status === 'not_relevant';
     const notRelevantCount = matching.filter(isNotRelevant).length;
     // "Verified" group: leads the team ticked as verified by marketing (not also not relevant).
@@ -204,6 +224,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         view: 'verified',
         verifiedCount,
         notRelevantCount,
+        salesCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
       hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
         pagination: { total: verified.length, page, limit, totalPages: Math.ceil(verified.length / limit) },
@@ -223,6 +244,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         leads: marked.slice((page - 1) * limit, page * limit),
         view: 'not_relevant',
         notRelevantCount,
+        salesCount,
         verifiedCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
       hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
@@ -302,6 +324,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         view: 'netsuite_unverified',
         netsuiteUnverifiedCount: netsuiteUnverified.length,
         notRelevantCount,
+        salesCount,
         verifiedCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
         hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
@@ -322,6 +345,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       recentDays: includeOlder ? null : recentDays,
       view: olderView ? 'older' : 'current',
       notRelevantCount,
+      salesCount,
       netsuiteUnverifiedCount: netsuiteUnverified.length,
       verifiedCount,
       // The latest scan that found leads, and how many of them are in this list.
@@ -384,7 +408,7 @@ router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) =>
       return res.status(404).json({ error: 'Lead not found' });
     }
 
-    res.json({ lead: withChecks(lead) });
+    res.json({ lead: isSalesLead(lead) ? { ...withChecks(lead), nextStepsStatus: nextStepsStatus(lead) } : withChecks(lead) });
   } catch (error) {
     console.error('Error fetching lead:', error);
     res.status(500).json({ error: 'Failed to fetch lead', code: (error as any)?.code ?? (error as any)?.errorCode ?? (error as any)?.name });
@@ -419,6 +443,66 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Error creating lead:', error);
     res.status(500).json({ error: 'Failed to create lead' });
+  }
+});
+
+// The sales team adds a lead after meeting someone and pitching Amzur's
+// services (user, 2026-12-15). Needs a Google sign-in: the lead records who
+// added it. The conversation becomes the lead's first team note.
+router.post('/sales', async (req: AuthRequest, res: Response) => {
+  try {
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google to add a lead.' });
+    const built = buildSalesLead(req.body || {}, user, { lobs: Object.keys(LOB_SERVICES), statuses: LEAD_STATUSES });
+    if (built.error) return res.status(400).json({ error: built.error });
+    const data = { ...built.data, recommendedService: (built.data.lob && LOB_SERVICES[built.data.lob]) || null };
+    const lead = await prisma.lead.create({ data });
+    res.status(201).json({ lead: withChecks(lead) });
+  } catch (error) {
+    console.error('Adding a sales lead failed:', error);
+    res.status(500).json({ error: 'Could not add the lead' });
+  }
+});
+
+// Delete a sales lead added by mistake: only the person who added it, or the admin.
+router.delete('/sales/:id', async (req: AuthRequest, res: Response) => {
+  try {
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google to delete a lead.' });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead || !isSalesLead(lead)) return res.status(404).json({ error: 'Sales lead not found' });
+    const addedBy = String((lead.signals as any)?.sales?.addedByEmail || '').toLowerCase();
+    if (addedBy !== user.email.toLowerCase() && !isAdmin(user.email)) {
+      return res.status(403).json({ error: 'Only the person who added this lead can delete it.' });
+    }
+    await prisma.lead.delete({ where: { id: lead.id } });
+    res.json({ deleted: true });
+  } catch (error) {
+    console.error('Deleting a sales lead failed:', error);
+    res.status(500).json({ error: 'Could not delete the lead' });
+  }
+});
+
+// "Ask for next steps" on a sales lead: records the request. Claude answers it
+// in chat (scripts/next-steps-in-chat.js), as for "Can Amzur apply?": there is
+// no AI API budget (2026-12-08).
+router.post('/:id/next-steps', async (req: AuthRequest, res: Response) => {
+  try {
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google to ask for next steps.' });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead || !isSalesLead(lead)) return res.status(404).json({ error: 'Sales lead not found' });
+    const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
+    req.user = { userId: user.userId, email: user.email };
+    const request = { at: new Date().toISOString(), by: user.name || user.email, byEmail: user.email };
+    const updated = await prisma.lead.update({
+      where: { id: lead.id },
+      data: { signals: { ...signals, nextSteps: { ...(signals.nextSteps || {}), request }, activity: logActivity(signals, req, 'next_steps_asked', 'Asked for next steps') } },
+    });
+    res.json({ lead: { ...withChecks(updated), nextStepsStatus: nextStepsStatus(updated) } });
+  } catch (error) {
+    console.error('Next-steps request failed:', error);
+    res.status(500).json({ error: 'Could not send the request' });
   }
 });
 

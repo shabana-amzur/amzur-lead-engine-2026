@@ -866,6 +866,21 @@ export default function DashboardPage() {
                   </>
                 )}
                 {section(
+                  'sales',
+                  'Sales',
+                  <>
+                    {item({
+                      id: 'sales',
+                      icon: 'user',
+                      label: 'Sales leads',
+                      count: leadsData?.salesCount ?? '',
+                      active: false,
+                      onClick: () => router.push('/dashboard/sales'),
+                      title: 'People the sales team met and pitched to: add a lead after a meeting and ask for next steps',
+                    })}
+                  </>
+                )}
+                {section(
                   'website',
                   'Website',
                   <>

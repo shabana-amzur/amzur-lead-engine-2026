@@ -7,12 +7,14 @@
 const { PrismaClient } = require('@prisma/client');
 const { deliveryOptions, travelQuote } = require('../src/lib/workLocation');
 const { postingFields } = require('../src/lib/boardWorkLocation');
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
+  // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
+  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } })).filter((lead) => !isSalesLead(lead));
   let updated = 0;
   for (const lead of leads) {
     const s = lead.signals || {};

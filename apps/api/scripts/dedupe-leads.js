@@ -7,6 +7,7 @@ const { PrismaClient } = require('@prisma/client');
 // Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
 const { isWorkedOn } = require('../src/lib/followUp');
 const { markedNotRelevant, restoredByTeam, onlyExpired } = require('../src/lib/notRelevant');
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 const dryRun = process.env.DRY_RUN === '1';
 
@@ -49,6 +50,8 @@ async function dedupe(prisma) {
   for (const lead of leads) {
     // Inbound leads (someone contacted Amzur through amzur.com) are never removed here.
     if (lead.signals?.leadType === 'inbound_form') continue;
+    // Sales leads (src/lib/salesLeads.js) are kept even when the scan found the same company.
+    if (isSalesLead(lead)) continue;
     const key = companyKey(lead.companyName);
     if (!key) continue;
     if (!groups.has(key)) groups.set(key, []);

@@ -23,6 +23,7 @@ const { isWorkedOn } = require('../src/lib/followUp');
 const { checkIcp } = require('../src/lib/icp');
 const { listedOnDashboard, hiddenReason } = require('../src/lib/leadVisibility');
 const { moveToNotRelevant } = require('../src/lib/notRelevant');
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 // A broken rule or bad data must not empty the database: above this share of
 // all leads, nothing is changed and the deploy log says why.
@@ -40,7 +41,8 @@ function teamTouched(lead) {
 }
 
 async function main() {
-  const leads = await prisma.lead.findMany();
+  // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
+  const leads = (await prisma.lead.findMany()).filter((lead) => !isSalesLead(lead));
   const hidden = leads.filter((lead) => !teamTouched(lead) && !listedOnDashboard(lead, checkIcp(lead)));
 
   if (hidden.length === 0) {

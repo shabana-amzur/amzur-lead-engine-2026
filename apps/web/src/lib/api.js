@@ -157,6 +157,13 @@ export const leadsAPI = {
 
   // Run the eligibility agent again on one lead (needs Google sign-in; uses the AI model).
   checkEligibility: async (id) => fetchAPI(`/api/leads/${id}/eligibility`, { method: 'POST' }),
+
+  // Sales leads: people the sales team met and pitched to (needs Google sign-in).
+  getSales: async () => fetchAPI('/api/leads?view=sales&limit=500'),
+  addSalesLead: async (form) => fetchAPI('/api/leads/sales', { method: 'POST', body: JSON.stringify(form) }),
+  deleteSalesLead: async (id) => fetchAPI(`/api/leads/sales/${id}`, { method: 'DELETE' }),
+  // "Ask for next steps": recorded; Claude answers it in chat (no AI budget).
+  askNextSteps: async (id) => fetchAPI(`/api/leads/${id}/next-steps`, { method: 'POST' }),
 };
 
 // Apollo contacts for a lead. Search is free; reveal and company lookup use

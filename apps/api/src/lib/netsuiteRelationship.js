@@ -24,6 +24,7 @@ const { competitorByName } = require('./competitors');
 const { isServicesFirm } = require('./staffing');
 const { leadProviderJobReason } = require('./providerHiring');
 const { jobBoardOf } = require('./jobBoard');
+const { isSalesLead } = require('./salesLeads');
 
 // A company describing NetSuite services it sells. Read on the company's own
 // description and its own (non-job) pages only: an end user's job posting can
@@ -174,7 +175,8 @@ async function netsuiteProviderKeys(prisma) {
  */
 async function removeNetSuiteProviders(prisma, { dryRun = false, log = () => {} } = {}) {
   const { isWorkedOn } = require('./followUp');
-  const leads = await prisma.lead.findMany({ where: { lob: 'ERP' } });
+  // Sales leads (salesLeads.js) are the team's own: never judged here.
+  const leads = (await prisma.lead.findMany({ where: { lob: 'ERP' } })).filter((lead) => !isSalesLead(lead));
   const removed = [];
   const kept = [];
   for (const lead of leads) {

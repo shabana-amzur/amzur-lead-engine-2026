@@ -1448,7 +1448,8 @@ export async function enrichExistingLeads(limit = 15) {
       geography: !signals.geography,
     };
   };
-  const pending = leads.filter((lead) => Object.values(needs(lead)).some(Boolean)).slice(0, limit);
+  // Sales leads (lib/salesLeads.js) have nothing to look up.
+  const pending = leads.filter((lead) => lead.signals?.leadType !== 'sales_meeting' && Object.values(needs(lead)).some(Boolean)).slice(0, limit);
 
   let updated = 0;
   await Promise.all(

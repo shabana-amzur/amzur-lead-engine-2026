@@ -21,6 +21,7 @@ const { shownInMainList } = require('./leadVisibility');
 const WEEKLY_CREDITS = 100;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const industryConfig = require(path.join(__dirname, '..', 'config', 'industries.json'));
+const { isSalesLead } = require('./salesLeads');
 
 /** The company's website only when it was actually found (as on the lead page). */
 const verifiedWebsite = (signals) => signals.company?.website || signals.apollo?.company?.website || null;
@@ -58,7 +59,7 @@ function leadsToEnrich(leads) {
   return leads
     .filter((lead) => {
       const s = lead.signals || {};
-      if (s.leadType === 'inbound_form' || s.apollo?.company || s.apolloAuto || !verifiedWebsite(s)) return false;
+      if (s.leadType === 'inbound_form' || isSalesLead(lead) || s.apollo?.company || s.apolloAuto || !verifiedWebsite(s)) return false;
       const icp = checkIcp(lead);
       // Only to learn the size: a company whose size is already known isn't looked up.
       // Unverified NetSuite leads too: the company profile is what can verify them.

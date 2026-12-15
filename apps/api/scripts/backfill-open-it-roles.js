@@ -32,6 +32,7 @@ const { hiringIntent } = require('../src/lib/jobIntent');
 const { staffingInstead } = require('../src/lib/teamThreshold');
 const { extendedProspect } = require('../src/lib/hiringSignals');
 const { softwareCompanyReason } = require('../src/lib/techCompany');
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -83,7 +84,8 @@ async function fundedFields(lead, s, counted) {
 }
 
 async function main() {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, intentSignal: true, signals: true } });
+  // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
+  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, intentSignal: true, signals: true } })).filter((lead) => !isSalesLead(lead));
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;

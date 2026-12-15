@@ -10,6 +10,7 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 const industryConfig = require(path.join(__dirname, '..', 'src', 'config', 'industries.json'));
+const { isSalesLead } = require('../src/lib/salesLeads');
 const priorityIndustries = new Set(industryConfig.industries.filter((i) => i.priority).map((i) => i.name));
 
 // Must match classifyIndustry() in src/services/discoveryEngine.js.
@@ -68,6 +69,7 @@ async function main() {
 
   const changes = [];
   for (const lead of leads) {
+    if (isSalesLead(lead)) continue; // the sales team's own leads
     // Industries checked company by company (signals.industryChecked, 2026-12-08) stay as set.
     if (lead.signals?.industryChecked) continue;
     const context = lead.signals && typeof lead.signals === 'object' ? lead.signals.searchContext || '' : '';

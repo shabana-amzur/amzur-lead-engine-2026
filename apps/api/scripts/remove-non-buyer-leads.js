@@ -14,6 +14,7 @@ const dryRun = process.env.DRY_RUN === '1';
 const { competitorKeys } = require(path.join(__dirname, '..', 'src', 'lib', 'competitors.js'));
 // Non-buyers, and Amzur's competitors (config/competitors.json, 2026-12-02).
 const nonBuyers = new Set([...require(path.join(__dirname, '..', 'src', 'config', 'non-buyers.json')).companies, ...competitorKeys()]);
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 // Must match companyKey() in src/services/discoveryEngine.js.
 function companyKey(name) {
@@ -24,7 +25,8 @@ function companyKey(name) {
 }
 
 async function main() {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
+  // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
+  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } })).filter((lead) => !isSalesLead(lead));
   // Inbound leads (someone contacted Amzur through amzur.com) are never touched here.
   const toMove = leads.filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead) && !isWorkedOn(lead) && !restoredByTeam(lead) && nonBuyers.has(companyKey(lead.companyName)));
 

@@ -18,6 +18,7 @@ const { isWorkedOn } = require('../src/lib/followUp');
 const { markedNotRelevant, moveToNotRelevant, restoredByTeam } = require('../src/lib/notRelevant');
 const { classifyVendorIntent } = require('../src/lib/vendorIntent');
 const { isAtsUrl } = require('../src/lib/atsPostings');
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -32,7 +33,8 @@ const isJobPosting = (signals) =>
 const NOT_READ_FOR_VENDOR = new Set(['linkedin_post', 'funded_hiring', 'trigger_event']);
 
 async function main() {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, leadScore: true, signals: true } });
+  // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
+  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, leadScore: true, signals: true } })).filter((lead) => !isSalesLead(lead));
   // Undo vendor flags put on trigger-event leads by earlier runs.
   for (const lead of leads) {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};

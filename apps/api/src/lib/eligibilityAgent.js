@@ -44,6 +44,7 @@ const { cleanWorkLocation } = require('./workLocation');
 const { ashbyPosting } = require('./jobBoard');
 const { boardWorkLocation } = require('./boardWorkLocation');
 const { checkIcp } = require('./icp');
+const { isSalesLead } = require('./salesLeads');
 
 // 2: the buyer check names what the organisation sells first (v1 passed SaaS
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
@@ -401,7 +402,7 @@ function waitsForSize(lead) {
 /** Leads the agent looks at: everything the team can see, except website enquiries. */
 function needsCheck(lead, { force = false } = {}) {
   const s = lead.signals || {};
-  if (s.leadType === 'inbound_form') return false;
+  if (s.leadType === 'inbound_form' || isSalesLead(lead)) return false;
   if (s.workflow?.status === 'not_relevant') return false;
   if (!inCurrentWindow(lead) || !inTargetRegion(lead) || !stillOpen(lead)) return false;
   if (checkIcp(lead).status === 'outside' || waitsForSize(lead)) return false;

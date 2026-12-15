@@ -11,6 +11,7 @@
 const { PrismaClient } = require('@prisma/client');
 const { notOfficial, DATA_VENDOR_SITE, siteResemblesName } = require('../src/lib/companyProfile');
 const { companyKey } = require('./dedupe-leads');
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -38,7 +39,8 @@ function statedWebsite(company, companyName) {
 }
 
 async function main() {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, website: true, outreachEmail: true, signals: true } });
+  // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
+  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, website: true, outreachEmail: true, signals: true } })).filter((lead) => !isSalesLead(lead));
   let changed = 0;
   for (const lead of leads) {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};

@@ -16,6 +16,7 @@ const nodemailer = require('nodemailer');
 const { checkIcp } = require('./icp');
 const { scoreLead } = require('./leadScore');
 const { shownInMainList } = require('./leadVisibility');
+const { isSalesLead } = require('./salesLeads');
 
 const HOT_SCORE = 75;
 // IT Staffing's High Priority starts at 80 (lib/staffingScore.js, 2026-12-14).
@@ -43,6 +44,8 @@ const escapeHtml = (value) =>
 /** The new leads worth emailing, hot first, each with its score. */
 function alertLeads(leads, { includeAlerted = false } = {}) {
   return leads
+    // Sales leads (salesLeads.js) were added by the team itself: no alert.
+    .filter((lead) => !isSalesLead(lead))
     .filter((lead) => includeAlerted || !(lead.signals && lead.signals.alertedAt))
     .map((lead) => {
       const icp = checkIcp(lead);

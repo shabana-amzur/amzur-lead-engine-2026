@@ -31,6 +31,7 @@ import PostSnapshot from '@/components/PostSnapshot';
 import { InboundContact, InboundJourney, InboundSummary, cameFromLabel, deviceLabel } from '@/components/InboundPanels';
 import Icon from '@/components/SidebarIcon';
 import EligibilityPanel, { EligibilityBadge } from '@/components/EligibilityPanel';
+import { SalesLeadView } from '@/components/SalesLeads';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -230,6 +231,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   const lead = data.lead;
+  // Leads the sales team added after a meeting have their own, simpler page (2026-12-15).
+  if (lead.signals?.leadType === 'sales_meeting') return <SalesLeadView lead={lead} onChange={() => mutate()} />;
   const signals = lead.signals || {};
   const context: string = signals.searchContext || '';
   // Google News links (news.google.com/rss/articles/...) are redirects that

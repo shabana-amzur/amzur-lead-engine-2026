@@ -9,6 +9,7 @@
 // for companies hiring several IT roles) becomes "Extended Team"; it is not an
 // offshore request. Safe to run on every deploy. DRY_RUN=1 lists only.
 const { PrismaClient } = require('@prisma/client');
+const { isSalesLead } = require('../src/lib/salesLeads');
 
 const OFFSHORE = /\b(offshore|nearshore|team in india|india[- ]based (team|developers|engineers)|global capability cent(er|re)|offshore development cent(er|re)|odc|outsourc\w+ (to|in) (india|another country|abroad))\b/i;
 
@@ -44,7 +45,7 @@ function relabelled(signals) {
 async function main() {
   // Old label inside saved summaries, on any lead (funded leads keep it in
   // "Maps to Amzur services" even when their main service is another one).
-  const labelled = await prisma.lead.findMany({ select: { id: true, signals: true } });
+  const labelled = (await prisma.lead.findMany({ select: { id: true, signals: true } })).filter((lead) => !isSalesLead(lead));
   let summaries = 0;
   for (const lead of labelled) {
     const signals = relabelled(lead.signals);
@@ -54,7 +55,7 @@ async function main() {
   }
   if (summaries) console.log(`Extended Team split: old label replaced in ${summaries} lead summaries${dryRun ? ' (DRY RUN)' : ''}`);
 
-  const leads = await prisma.lead.findMany({ where: { lob: 'Offshore' }, select: { id: true, companyName: true, intentSignal: true, recommendedService: true, signals: true } });
+  const leads = (await prisma.lead.findMany({ where: { lob: 'Offshore' }, select: { id: true, companyName: true, intentSignal: true, recommendedService: true, signals: true } })).filter((lead) => !isSalesLead(lead));
   let extended = 0;
   let offshore = 0;
   for (const lead of leads) {
