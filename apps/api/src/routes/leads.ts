@@ -45,7 +45,7 @@ const { netsuiteOpportunity } = require('../lib/netsuiteOpportunity');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { netsuiteRelationship } = require('../lib/netsuiteRelationship');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { isSalesLead, buildSalesLead, nextStepsStatus } = require('../lib/salesLeads');
+const { isSalesLead, buildSalesLead, nextStepsStatus, cleanPerson, peopleOf, MAX_PEOPLE } = require('../lib/salesLeads');
 
 // A job posting's tech stack. Leads read before 2026-12-07 have none stored:
 // it comes from the stored posting text instead (title, summary, key bullets).
@@ -480,6 +480,45 @@ router.delete('/sales/:id', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Deleting a sales lead failed:', error);
     res.status(500).json({ error: 'Could not delete the lead' });
+  }
+});
+
+// People met at a sales lead's company: add one more (after a later meeting)
+// or remove one (index in the list). Any signed-in team member; logged.
+router.patch('/sales/:id/people', async (req: AuthRequest, res: Response) => {
+  try {
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google to change the people met.' });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead || !isSalesLead(lead)) return res.status(404).json({ error: 'Sales lead not found' });
+    const signals: any = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
+    const people: any[] = [...peopleOf(lead)];
+    const body = req.body || {};
+    let detail: string;
+    if (body.add) {
+      const cleaned = cleanPerson(body.add);
+      if (cleaned.error) return res.status(400).json({ error: cleaned.error });
+      if (!cleaned.person) return res.status(400).json({ error: 'Enter at least a name, email or phone.' });
+      if (people.length >= MAX_PEOPLE) return res.status(400).json({ error: `At most ${MAX_PEOPLE} people per lead.` });
+      people.push(cleaned.person);
+      detail = `Added ${cleaned.person.name || cleaned.person.email || 'a person'} to the people met`;
+    } else if (Number.isInteger(body.remove) && body.remove >= 0 && body.remove < people.length) {
+      const [gone] = people.splice(body.remove, 1);
+      detail = `Removed ${gone?.name || gone?.email || 'a person'} from the people met`;
+    } else {
+      return res.status(400).json({ error: 'Nothing to change.' });
+    }
+    req.user = { userId: user.userId, email: user.email };
+    const sales = { ...(signals.sales || {}), people };
+    delete sales.person;
+    const updated = await prisma.lead.update({
+      where: { id: lead.id },
+      data: { signals: { ...signals, sales, activity: logActivity(signals, req, 'people', detail) } },
+    });
+    res.json({ lead: { ...withChecks(updated), nextStepsStatus: nextStepsStatus(updated) } });
+  } catch (error) {
+    console.error('Changing the people met failed:', error);
+    res.status(500).json({ error: 'Could not save the change' });
   }
 });
 

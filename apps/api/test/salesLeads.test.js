@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildSalesLead, nextStepsStatus, cleanSuggestions, isSalesLead, conversation } = require('../src/lib/salesLeads');
+const { buildSalesLead, nextStepsStatus, cleanSuggestions, isSalesLead, conversation, peopleOf, cleanPerson } = require('../src/lib/salesLeads');
 const { needsCheck } = require('../src/lib/eligibilityAgent');
 const { alertLeads } = require('../src/lib/alerts');
 
@@ -28,7 +28,9 @@ test('sales lead: built from the form', () => {
   assert.equal(data.lob, 'ERP');
   assert.equal(data.signals.leadType, 'sales_meeting');
   assert.equal(data.signals.addedManually, true);
-  assert.equal(data.signals.sales.person.name, 'Jane Doe');
+  assert.equal(peopleOf(data).length, 1);
+  assert.equal(peopleOf(data)[0].name, 'Jane Doe');
+  assert.equal(peopleOf(data)[0].title, 'CFO');
   assert.equal(data.signals.sales.metOn, '2026-12-12');
   assert.equal(data.signals.workflow.verified, true);
   assert.equal(data.signals.workflow.leadStatus, 'positive');
@@ -84,4 +86,27 @@ test('sales leads: no eligibility check and no alert email', () => {
   const lead = { id: 'x', discoveredAt: new Date(), leadScore: null, ...data };
   assert.equal(needsCheck(lead, { force: true }), false);
   assert.equal(alertLeads([lead]).length, 0);
+});
+
+test('sales lead: any number of people met, empty rows dropped', () => {
+  const people = [
+    { name: 'Jane Doe', title: 'CFO', email: 'jane@acme.com' },
+    { name: '', title: '', email: '' },
+    { name: 'Raj Patel', title: 'Controller', phone: '+1 512 555 0100', linkedinUrl: 'linkedin.com/in/rajp' },
+    { name: 'Ana Ruiz', title: 'IT Manager' },
+  ];
+  const { data } = buildSalesLead({ ...FORM, people }, USER, OPTS);
+  const met = peopleOf(data);
+  assert.equal(met.length, 3);
+  assert.equal(met[1].linkedinUrl, 'https://linkedin.com/in/rajp');
+  assert.match(buildSalesLead({ ...FORM, people: [{ name: 'X', email: 'bad' }] }, USER, OPTS).error, /bad/);
+  // Nobody named is fine: the company and conversation are what count.
+  assert.equal(peopleOf(buildSalesLead({ ...FORM, people: [] }, USER, OPTS).data).length, 0);
+});
+
+test('sales lead: a person added later must have something filled in', () => {
+  assert.equal(cleanPerson({ name: ' ' }).person, null);
+  assert.equal(cleanPerson({ phone: '123' }).person.phone, '123');
+  // Leads saved before the change kept one person.
+  assert.equal(peopleOf({ signals: { sales: { person: { name: 'Old One' } } } })[0].name, 'Old One');
 });

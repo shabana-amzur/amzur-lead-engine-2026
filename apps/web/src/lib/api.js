@@ -162,6 +162,8 @@ export const leadsAPI = {
   getSales: async () => fetchAPI('/api/leads?view=sales&limit=500'),
   addSalesLead: async (form) => fetchAPI('/api/leads/sales', { method: 'POST', body: JSON.stringify(form) }),
   deleteSalesLead: async (id) => fetchAPI(`/api/leads/sales/${id}`, { method: 'DELETE' }),
+  // People met: { add: person } or { remove: index }.
+  changeSalesPeople: async (id, change) => fetchAPI(`/api/leads/sales/${id}/people`, { method: 'PATCH', body: JSON.stringify(change) }),
   // "Ask for next steps": recorded; Claude answers it in chat (no AI budget).
   askNextSteps: async (id) => fetchAPI(`/api/leads/${id}/next-steps`, { method: 'POST' }),
 };

@@ -12,7 +12,7 @@ import { serviceBadge, serviceLabel } from '@/lib/lobs';
 import { useMarketingUser } from '@/lib/marketingUser';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { LEAD_STATUSES } from '@/components/FollowUpControls';
-import { AddSalesLeadForm, NEXT_STEPS_LABEL } from '@/components/SalesLeads';
+import { AddSalesLeadForm, NEXT_STEPS_LABEL, peopleOf } from '@/components/SalesLeads';
 import { leadNotes } from '@/components/LeadNotes';
 
 const formatDate = (iso?: string | null) =>
@@ -109,7 +109,8 @@ export default function SalesLeadsPage() {
               )}
               {leads.map((lead) => {
                 const sales = lead.signals?.sales || {};
-                const person = sales.person || {};
+                const people = peopleOf(lead);
+                const person = people[0] || {};
                 const status = LEAD_STATUSES.find((s) => s.value === lead.signals?.workflow?.leadStatus);
                 const latest = leadNotes(lead)[0];
                 const next = NEXT_STEPS_LABEL[lead.nextStepsStatus || 'none'];
@@ -120,8 +121,9 @@ export default function SalesLeadsPage() {
                       {lead.hq && <span className="block text-xs text-gray-500">{lead.hq}</span>}
                     </td>
                     <td className="px-4 py-3 text-gray-700">
-                      {person.name || '—'}
+                      {person.name || person.email || '—'}
                       {person.title && <span className="block text-xs text-gray-500">{person.title}</span>}
+                      {people.length > 1 && <span className="block text-xs text-gray-500">+{people.length - 1} more</span>}
                     </td>
                     <td className="px-4 py-3 text-gray-700">
                       {formatDate(sales.metOn)}

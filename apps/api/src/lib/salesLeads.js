@@ -42,6 +42,53 @@ function cleanDate(value, now = new Date()) {
   return (date > now ? now : date).toISOString().slice(0, 10);
 }
 
+// No limit that matters: anyone they met at the company (user, 2026-12-15:
+// "we should not limit number people they meet").
+const MAX_PEOPLE = 50;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/**
+ * One person met, from the form. Returns null when every field is empty.
+ * @returns {{ error: string } | { person: object|null }}
+ */
+function cleanPerson(raw = {}) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  const email = text(p.email, 160);
+  if (email && !EMAIL.test(email)) return { error: `The email address “${email}” doesn’t look right.` };
+  const person = {
+    name: text(p.name, 100) || null,
+    title: text(p.title, 120) || null,
+    email: email || null,
+    phone: text(p.phone, 40) || null,
+    linkedinUrl: cleanUrl(p.linkedinUrl),
+  };
+  return { person: Object.values(person).some(Boolean) ? person : null };
+}
+
+/**
+ * Everyone in the form: body.people (any number), or the older single-person fields.
+ * @returns {{ error: string } | { people: object[] }}
+ */
+function cleanPeople(body = {}) {
+  const raw = Array.isArray(body.people)
+    ? body.people
+    : [{ name: body.personName, title: body.personTitle, email: body.email, phone: body.phone, linkedinUrl: body.linkedinUrl }];
+  const people = [];
+  for (const entry of raw.slice(0, MAX_PEOPLE)) {
+    const cleaned = cleanPerson(entry);
+    if (cleaned.error) return { error: cleaned.error };
+    if (cleaned.person) people.push(cleaned.person);
+  }
+  return { people };
+}
+
+/** The people met at the lead's company (older leads kept one, as sales.person). */
+function peopleOf(lead) {
+  const sales = (lead && lead.signals && lead.signals.sales) || {};
+  if (Array.isArray(sales.people)) return sales.people;
+  return sales.person && Object.values(sales.person).some(Boolean) ? [sales.person] : [];
+}
+
 /**
  * The lead to save from the "Add lead" form.
  * @param {object} body the form
@@ -54,22 +101,15 @@ function buildSalesLead(body = {}, user, { lobs = [], statuses = [], now = new D
   if (!company) return { error: 'Enter the company name.' };
   const notes = longText(body.notes, 4000);
   if (notes.length < 10) return { error: 'Write a few lines about the conversation: what they need and what you pitched.' };
-  const email = text(body.email, 160);
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'That email address doesn’t look right.' };
+  const met = cleanPeople(body);
+  if (met.error) return { error: met.error };
   const lob = lobs.includes(body.lob) ? body.lob : null;
   const metAt = MET_AT.includes(body.metAt) ? body.metAt : 'Other';
   const leadStatus = statuses.includes(body.leadStatus) ? body.leadStatus : null;
   const at = now.toISOString();
   const who = user.name || user.email;
-  const person = {
-    name: text(body.personName, 100) || null,
-    title: text(body.personTitle, 120) || null,
-    email: email || null,
-    phone: text(body.phone, 40) || null,
-    linkedinUrl: cleanUrl(body.linkedinUrl),
-  };
   const sales = {
-    person,
+    people: met.people,
     metAt,
     metWhere: text(body.metWhere, 160) || null,
     metOn: cleanDate(body.metOn, now),
@@ -171,4 +211,4 @@ function cleanSuggestions(answer, now = new Date()) {
   };
 }
 
-module.exports = { SALES_LEAD, MET_AT, isSalesLead, buildSalesLead, conversation, nextStepsStatus, cleanSuggestions, CHANNELS };
+module.exports = { SALES_LEAD, MET_AT, MAX_PEOPLE, isSalesLead, cleanPerson, cleanPeople, peopleOf, buildSalesLead, conversation, nextStepsStatus, cleanSuggestions, CHANNELS };

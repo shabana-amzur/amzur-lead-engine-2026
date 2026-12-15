@@ -25,15 +25,12 @@ const formatTime = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 
 const today = () => new Date().toISOString().slice(0, 10);
+type Person = { name: string; title: string; email: string; phone: string; linkedinUrl: string };
+const NO_PERSON: Person = { name: '', title: '', email: '', phone: '', linkedinUrl: '' };
 const EMPTY = {
   company: '',
   website: '',
   location: '',
-  personName: '',
-  personTitle: '',
-  email: '',
-  phone: '',
-  linkedinUrl: '',
   metAt: 'Meeting',
   metWhere: '',
   metOn: '',
@@ -44,9 +41,50 @@ const EMPTY = {
 
 const input = 'mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
+/** One person's fields: name, title, email, phone, LinkedIn. onRemove shows a Remove link. */
+function PersonFields({ person, onChange, onRemove, label }: { person: Person; onChange: (person: Person) => void; onRemove?: () => void; label: string }) {
+  const set = (key: keyof Person, value: string) => onChange({ ...person, [key]: value });
+  return (
+    <div className="rounded-md border border-gray-200 bg-white p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-gray-700">{label}</span>
+        {onRemove && (
+          <button type="button" onClick={onRemove} className="text-xs text-gray-500 hover:text-red-600">
+            Remove
+          </button>
+        )}
+      </div>
+      <div className="mt-1 grid gap-3 md:grid-cols-5">
+        <label className="text-xs text-gray-600">
+          Name
+          <input value={person.name} onChange={(e) => set('name', e.target.value)} className={input} />
+        </label>
+        <label className="text-xs text-gray-600">
+          Title
+          <input value={person.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. CFO" className={input} />
+        </label>
+        <label className="text-xs text-gray-600">
+          Email
+          <input type="email" value={person.email} onChange={(e) => set('email', e.target.value)} className={input} />
+        </label>
+        <label className="text-xs text-gray-600">
+          Phone
+          <input value={person.phone} onChange={(e) => set('phone', e.target.value)} className={input} />
+        </label>
+        <label className="text-xs text-gray-600">
+          LinkedIn profile
+          <input value={person.linkedinUrl} onChange={(e) => set('linkedinUrl', e.target.value)} placeholder="linkedin.com/in/…" className={input} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 /** The "Add lead" form. onSaved gets the new lead. */
 export function AddSalesLeadForm({ onSaved, onCancel }: { onSaved: (lead: any) => void; onCancel: () => void }) {
   const [values, setValues] = useState({ ...EMPTY, metOn: today() });
+  // Everyone they met at the company: no limit (user, 2026-12-15).
+  const [people, setPeople] = useState<Person[]>([{ ...NO_PERSON }]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (key: keyof typeof EMPTY, value: string) => setValues((current) => ({ ...current, [key]: value }));
@@ -57,7 +95,7 @@ export function AddSalesLeadForm({ onSaved, onCancel }: { onSaved: (lead: any) =
     setSaving(true);
     setError('');
     try {
-      const { lead } = await leadsAPI.addSalesLead(values);
+      const { lead } = await leadsAPI.addSalesLead({ ...values, people });
       onSaved(lead);
     } catch (e: any) {
       setError(e?.message || 'Could not add the lead');
@@ -81,26 +119,6 @@ export function AddSalesLeadForm({ onSaved, onCancel }: { onSaved: (lead: any) =
         <label className="text-xs text-gray-600">
           Location
           <input value={values.location} onChange={(e) => set('location', e.target.value)} placeholder="City, country" className={input} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Person met
-          <input value={values.personName} onChange={(e) => set('personName', e.target.value)} placeholder="Name" className={input} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Their title
-          <input value={values.personTitle} onChange={(e) => set('personTitle', e.target.value)} placeholder="e.g. CFO" className={input} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Email
-          <input type="email" value={values.email} onChange={(e) => set('email', e.target.value)} className={input} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Phone
-          <input value={values.phone} onChange={(e) => set('phone', e.target.value)} className={input} />
-        </label>
-        <label className="text-xs text-gray-600">
-          LinkedIn profile
-          <input value={values.linkedinUrl} onChange={(e) => set('linkedinUrl', e.target.value)} placeholder="linkedin.com/in/…" className={input} />
         </label>
         <label className="text-xs text-gray-600">
           Service pitched
@@ -144,6 +162,27 @@ export function AddSalesLeadForm({ onSaved, onCancel }: { onSaved: (lead: any) =
             </select>
           </label>
         </div>
+      </div>
+      <div className="mt-4">
+        <p className="text-xs font-medium text-gray-700">People met</p>
+        <div className="mt-1 space-y-2">
+          {people.map((person, i) => (
+            <PersonFields
+              key={i}
+              label={`Person ${i + 1}`}
+              person={person}
+              onChange={(next) => setPeople((current) => current.map((p, j) => (j === i ? next : p)))}
+              onRemove={people.length > 1 ? () => setPeople((current) => current.filter((_, j) => j !== i)) : undefined}
+            />
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setPeople((current) => [...current, { ...NO_PERSON }])}
+          className="mt-2 rounded-md border border-dashed border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:border-gray-400 hover:bg-gray-50"
+        >
+          + Add another person
+        </button>
       </div>
       <label className="mt-3 block text-xs text-gray-600">
         The conversation *
@@ -307,13 +346,125 @@ export function NextStepsPanel({ lead, onChange }: { lead: any; onChange?: () =>
   );
 }
 
+/** The people met at a sales lead's company, from leads saved with one person or many. */
+export function peopleOf(lead: any): any[] {
+  const sales = lead?.signals?.sales || {};
+  if (Array.isArray(sales.people)) return sales.people;
+  return sales.person && Object.values(sales.person).some(Boolean) ? [sales.person] : [];
+}
+
+/** Everyone met, with their contact details; "+ Add person" after a later meeting. */
+function PeopleMet({ lead, people, onChange }: { lead: any; people: any[]; onChange?: () => void }) {
+  const user = useMarketingUser();
+  const [adding, setAdding] = useState(false);
+  const [person, setPerson] = useState<Person>({ ...NO_PERSON });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const change = async (body: any) => {
+    if (busy) return false;
+    setBusy(true);
+    setError('');
+    try {
+      await leadsAPI.changeSalesPeople(lead.id, body);
+      onChange?.();
+      return true;
+    } catch (e: any) {
+      setError(e?.message || 'Could not save the change');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-4 border-t border-gray-100 pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium uppercase text-gray-500">
+          People met{people.length ? <span className="ml-1.5 font-normal text-gray-400">{people.length}</span> : null}
+        </span>
+        {user && !adding && (
+          <button type="button" onClick={() => setAdding(true)} className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50">
+            + Add person
+          </button>
+        )}
+      </div>
+      {people.length === 0 && !adding && <p className="mt-1 text-sm text-gray-500">No one named yet.</p>}
+      {people.length > 0 && (
+        <ul className="mt-2 divide-y divide-gray-100 rounded-md border border-gray-100">
+          {people.map((p, i) => (
+            <li key={i} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-3 py-2 text-sm">
+              <div className="min-w-0">
+                <span className="font-medium text-gray-900">{p.name || 'Name not given'}</span>
+                {p.title && <span className="text-gray-600">, {p.title}</span>}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {p.email && (
+                  <a href={`mailto:${p.email}`} className="text-blue-600 hover:underline">
+                    {p.email}
+                  </a>
+                )}
+                {p.phone && (
+                  <a href={`tel:${p.phone}`} className="text-blue-600 hover:underline">
+                    {p.phone}
+                  </a>
+                )}
+                {p.linkedinUrl && (
+                  <a href={p.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                    LinkedIn
+                  </a>
+                )}
+                {user && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => window.confirm(`Remove ${p.name || 'this person'} from the people met?`) && change({ remove: i })}
+                    className="text-xs text-gray-400 hover:text-red-600 disabled:opacity-50"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding && (
+        <div className="mt-2">
+          <PersonFields label="New person" person={person} onChange={setPerson} />
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (await change({ add: person })) {
+                  setPerson({ ...NO_PERSON });
+                  setAdding(false);
+                }
+              }}
+              className="rounded-md bg-[#2f0a4d] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#45136e] disabled:opacity-50"
+            >
+              {busy ? 'Saving…' : 'Save person'}
+            </button>
+            <button type="button" onClick={() => setAdding(false)} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
 /** The lead page for a sales lead: who was met, next steps, and the conversation. */
 export function SalesLeadView({ lead, onChange }: { lead: any; onChange?: () => void }) {
   const router = useRouter();
   const user = useMarketingUser();
   const { data: session } = useSWR(user ? '/api/auth/verify' : null, () => authAPI.verify());
   const sales = lead.signals?.sales || {};
-  const person = sales.person || {};
+  const people: any[] = peopleOf(lead);
+  const first = people[0] || {};
   const canDelete = !!user && (String(sales.addedByEmail || '').toLowerCase() === String(user.email || '').toLowerCase() || !!session?.admin);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
@@ -332,9 +483,6 @@ export function SalesLeadView({ lead, onChange }: { lead: any; onChange?: () => 
   };
 
   const contact: [string, React.ReactNode][] = [
-    ...(person.email ? ([['Email', <a key="e" href={`mailto:${person.email}`} className="text-blue-600 hover:underline">{person.email}</a>]] as [string, React.ReactNode][]) : []),
-    ...(person.phone ? ([['Phone', <a key="p" href={`tel:${person.phone}`} className="text-blue-600 hover:underline">{person.phone}</a>]] as [string, React.ReactNode][]) : []),
-    ...(person.linkedinUrl ? ([['LinkedIn', <a key="l" href={person.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Profile</a>]] as [string, React.ReactNode][]) : []),
     ...(lead.website ? ([['Website', <a key="w" href={lead.website} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">{lead.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>]] as [string, React.ReactNode][]) : []),
   ];
 
@@ -354,8 +502,9 @@ export function SalesLeadView({ lead, onChange }: { lead: any; onChange?: () => 
                 <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${serviceBadge(lead)}`}>{lead.lob ? serviceLabel(lead) : 'Service not chosen'}</span>
               </div>
               <p className="mt-1 text-sm text-gray-700">
-                {person.name || 'Person not named'}
-                {person.title ? `, ${person.title}` : ''}
+                {first.name || (people.length ? first.email || 'Person not named' : 'No one named yet')}
+                {first.title ? `, ${first.title}` : ''}
+                {people.length > 1 ? ` and ${people.length - 1} more` : ''}
                 {lead.hq ? ` · ${lead.hq}` : ''}
               </p>
               <p className="mt-1 text-xs text-gray-500">
@@ -379,6 +528,7 @@ export function SalesLeadView({ lead, onChange }: { lead: any; onChange?: () => 
               ))}
             </dl>
           )}
+          <PeopleMet lead={lead} people={people} onChange={onChange} />
           <div className="mt-3 border-t border-gray-100 pt-3">
             <FollowUpControls lead={lead} onChange={onChange} />
           </div>
