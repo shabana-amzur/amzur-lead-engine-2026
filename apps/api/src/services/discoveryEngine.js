@@ -212,7 +212,7 @@ const SEARCHES = [
     intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Greenhouse, Lever, Ashby)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   // Rippling and Oracle Recruiting Cloud joined this search (user, 2026-12-11,
@@ -227,7 +227,7 @@ const SEARCHES = [
     intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Workday, Rippling, Oracle and other job sites)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   // Other technical roles on contract (user, 2026-12-10: "we can fetch all
@@ -249,7 +249,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (software, Java, .NET, Python, full stack)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   {
@@ -259,7 +259,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (React, Next.js, Node.js, mobile)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   {
@@ -269,7 +269,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (data, AI / LLM, QA / test automation)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   {
@@ -279,7 +279,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (DevOps, AWS / Azure, Kubernetes, databases, BA / PM)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   // The rest of the IT Staffing slide's skill families (user, 2026-12-11, "we
@@ -299,7 +299,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (data platforms: Snowflake, ETL, BI / Power BI, data architects)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   {
@@ -309,7 +309,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (integration, Dynamics 365, Workday, Oracle)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   // The rest of Amzur's IT job ad (user, 2026-12-11: ".Net & JAVA, ETL,
@@ -326,7 +326,7 @@ const SEARCHES = [
     intent: 'Hiring technical contractors (SharePoint, Ruby on Rails, ERP business systems analysts, cybersecurity analysts, IAM)',
     requireRegion: 'USA', // IT Staffing is USA only
     allowUnknownRegion: true,
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
   },
   // RFPs, RFQs, RFIs and tenders are no longer collected (user, 2026-12-11: "we have to stop RFPs
