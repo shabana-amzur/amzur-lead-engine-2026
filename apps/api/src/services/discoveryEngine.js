@@ -1952,7 +1952,7 @@ const TRIGGER_WHY = {
 };
 
 /** Checks every trigger lead must pass; returns the reason it doesn't qualify, or the qualified details. */
-async function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousCio = false }) {
+async function triggerQualifies({ name, title, lob, profile, industry, geo, ambiguousCio = false, role = null }) {
   const tooLarge = largeEnterpriseReason(name, profile?.employees);
   if (tooLarge) return { skip: tooLarge };
   // Public bodies are buyers only in the USA (2026-12-08).
@@ -1965,6 +1965,12 @@ async function triggerQualifies({ name, title, lob, profile, industry, geo, ambi
   if (defenseTrigger) return { skip: defenseTrigger };
   const techTrigger = techCompanyReason({ industry, signals: { company: triggerCompany } });
   if (techTrigger) return { skip: techTrigger };
+  // Acquisition news counts only for companies outside IT: a software company
+  // combines the systems with its own engineers (user, 2026-12-15, Medallion).
+  if (role === 'acquirer' || role === 'carve-out') {
+    const software = softwareCompanyReason({ signals: { company: triggerCompany } });
+    if (software) return { skip: `${software}: has its own software team, so acquisition news isn't a need` };
+  }
   if (ambiguousCio && INVESTMENT_FIRM.test(`${profile?.linkedinIndustry || ''} ${profile?.description || ''} ${industry}`)) {
     return { skip: '"CIO" at an investment / real-estate firm means Chief Investment Officer' };
   }
@@ -2109,7 +2115,7 @@ export async function discoverTriggerLeads(seenCompanies) {
       }
       const industry = classifyIndustry(`${name} ${item.title} ${profile.linkedinIndustry || ''} ${profile.description || ''}`, name);
       const geo = classifyGeography({ locations: [profile.headquarters], text: item.title });
-      const result = await triggerQualifies({ name, title: item.title, lob, profile, industry, geo, ambiguousCio: !!event.ambiguous });
+      const result = await triggerQualifies({ name, title: item.title, lob, profile, industry, geo, ambiguousCio: !!event.ambiguous, role: event.role });
       if (result.skip) {
         await remember(key, item.type, rememberedReason(result.skip, profile));
         console.log(`   ⏭️  Skipped: ${name} (${result.skip})`);

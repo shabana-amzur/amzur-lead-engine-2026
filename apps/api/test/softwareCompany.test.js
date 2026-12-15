@@ -20,3 +20,11 @@ test('software / SaaS companies are recognised for the Extended Team rule', () =
   assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'Machinery Manufacturing', description: 'A leading supplier of power and energy technology solutions.' })), null);
   assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'utilities', aiIndustry: 'Other industry: clean energy technology' })), null);
 });
+
+test('acquisition news: "AI-assisted ... platform" companies are software companies (Medallion, user 2026-12-15)', () => {
+  assert.ok(softwareCompanyReason(co({ linkedinIndustry: 'Hospitals and Health Care', description: 'Medallion is the only AI-assisted credentialing and enrollment platform with expert oversight — built to deliver speed and accuracy at scale.' })));
+  assert.ok(softwareCompanyReason(co({ description: 'An AI-powered revenue cycle platform for hospitals.' })));
+  // A hospital or distributor that only mentions AI stays a buyer.
+  assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'Hospitals and Health Care', description: 'A community hospital network serving Ohio since 1920.' })), null);
+  assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'Wholesale', description: 'A food distributor using AI-powered forecasting across 40 warehouses.' })), null);
+});

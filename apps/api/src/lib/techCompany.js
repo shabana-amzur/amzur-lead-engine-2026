@@ -55,11 +55,13 @@ function techCompanyReason(lead) {
 // Software / SaaS / internet product companies are not Extended Team
 // opportunities (user, 2026-12-13, "Remove software saas companies, go with A"):
 // they run large in-house engineering teams. They still count for other services.
+// Also used for acquisition news (user, 2026-12-15: "fetch only those acquisition
+// leads which are not in IT, if they are in IT, they will have software team").
 // Signals, any one of which decides: the AI's reading, the eligibility check,
 // the LinkedIn / Apollo industry, or the company's own description.
 const SOFTWARE_LINKEDIN_INDUSTRY = /\b(software development|computer software|internet( marketplace platforms| publishing)?|technology,? information (and|&) (internet|media)|information technology (&|and) services|it services)\b/i;
 const SOFTWARE_DESCRIPTION =
-  /\b(saas|software[- ]as[- ]a[- ]service|(ai|software|cloud|data|api|developer|security|automation|analytics|intelligence|commerce|payments?|fintech|crypto|identity|privacy|sales|marketing|hr|payroll|customer experience|observability|devops|devsecops)[- ](platform|software)|(platform|app|software) (for|that helps|that lets)|open[- ]source|our (app|software|platform)|operating system for|(mobile|web) app)\b/i;
+  /\b(saas|software[- ]as[- ]a[- ]service|(ai|software|cloud|data|api|developer|security|automation|analytics|intelligence|commerce|payments?|fintech|crypto|identity|privacy|sales|marketing|hr|payroll|customer experience|observability|devops|devsecops)[- ](platform|software)|(platform|app|software) (for|that helps|that lets)|open[- ]source|our (app|software|platform)|operating system for|(mobile|web) app|ai[- ](assisted|powered|driven|native|enabled|first) [\w ,&-]{0,60}?platform)\b/i;
 
 /** Why the lead's company is a software / SaaS / internet product company, or null. */
 function softwareCompanyReason(lead) {
