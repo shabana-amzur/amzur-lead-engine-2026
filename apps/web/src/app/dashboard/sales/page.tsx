@@ -7,7 +7,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
-import { leadsAPI } from '@/lib/api';
+import { authAPI, leadsAPI } from '@/lib/api';
 import { serviceBadge, serviceLabel } from '@/lib/lobs';
 import { useMarketingUser } from '@/lib/marketingUser';
 import GoogleSignIn from '@/components/GoogleSignIn';
@@ -23,6 +23,25 @@ export default function SalesLeadsPage() {
   const user = useMarketingUser();
   const { data, error, mutate } = useSWR('/api/leads?view=sales', () => leadsAPI.getSales());
   const [adding, setAdding] = useState(false);
+  // Delete: only the person who added a lead, or the admin (the API checks too).
+  const { data: session } = useSWR(user ? '/api/auth/verify' : null, () => authAPI.verify());
+  const [deleting, setDeleting] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const canDelete = (lead: any) =>
+    !!user && (String(lead.signals?.sales?.addedByEmail || '').toLowerCase() === String(user.email || '').toLowerCase() || !!session?.admin);
+  const remove = async (lead: any) => {
+    if (deleting || !window.confirm(`Delete the lead ${lead.companyName}? Its people, notes and suggestions are deleted too.`)) return;
+    setDeleting(lead.id);
+    setDeleteError('');
+    try {
+      await leadsAPI.deleteSalesLead(lead.id);
+      await mutate();
+    } catch (e: any) {
+      setDeleteError(e?.message || 'Could not delete the lead');
+    } finally {
+      setDeleting('');
+    }
+  };
   const leads: any[] = data?.leads || [];
   const waiting = leads.filter((lead) => lead.nextStepsStatus === 'asked').length;
 
@@ -66,6 +85,7 @@ export default function SalesLeadsPage() {
           </div>
         )}
 
+        {deleteError && <p className="mb-3 text-xs text-red-600">{deleteError}</p>}
         {waiting > 0 && (
           <p className="mb-3 text-xs text-amber-800">
             {waiting} lead{waiting === 1 ? ' is' : 's are'} waiting for next-step suggestions from Claude.
@@ -84,26 +104,29 @@ export default function SalesLeadsPage() {
                 <th className="px-4 py-2.5">Latest note</th>
                 <th className="px-4 py-2.5">Next steps</th>
                 <th className="px-4 py-2.5">Added by</th>
+                <th className="px-4 py-2.5">
+                  <span className="sr-only">Delete</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {error && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-red-600">
+                  <td colSpan={9} className="px-4 py-6 text-center text-red-600">
                     Sales leads are unavailable right now.
                   </td>
                 </tr>
               )}
               {!error && !data && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-6 text-center text-gray-500">
                     Loading…
                   </td>
                 </tr>
               )}
               {data && leads.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-6 text-center text-gray-500">
                     No sales leads yet. Use &ldquo;Add lead&rdquo; after a meeting.
                   </td>
                 </tr>
@@ -146,6 +169,19 @@ export default function SalesLeadsPage() {
                     <td className="px-4 py-3 text-gray-700">
                       {sales.addedBy || '—'}
                       {sales.addedAt && <span className="block text-xs text-gray-500">{formatDate(sales.addedAt)}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
+                      {canDelete(lead) && (
+                        <button
+                          type="button"
+                          onClick={() => remove(lead)}
+                          disabled={!!deleting}
+                          title="Delete this lead"
+                          className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                        >
+                          {deleting === lead.id ? 'Deleting…' : 'Delete'}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
