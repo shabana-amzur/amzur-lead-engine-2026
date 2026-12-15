@@ -1467,14 +1467,13 @@ export default function DashboardPage() {
                 {/* Fixed column widths: Company takes the free width; Intent
                     Signal is kept narrow (2026-12-07). The minimum width keeps
                     Company readable on smaller screens (the table scrolls). */}
-                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1500px]' : notRelevantView ? 'min-w-[1240px]' : 'min-w-[1050px]'}`}>
+                <table className={`w-full table-fixed ${verifiedView ? 'min-w-[1330px]' : notRelevantView ? 'min-w-[1240px]' : 'min-w-[1050px]'}`}>
                   {verifiedView ? (
-                    // Verified list: one width per column, in column order (it has Follow-up stage,
-                    // Lead status and Notes). Company takes the free width.
+                    // Verified list: one width per column, in column order (it has Lead status
+                    // and Notes; Follow-up stage removed, user 2026-12-15). Company takes the free width.
                     <colgroup>
                       <col style={{ width: '64px' }} />
                       <col />
-                      <col style={{ width: '176px' }} />
                       <col style={{ width: '116px' }} />
                       <col style={{ width: '224px' }} />
                       <col style={{ width: '128px' }} />
@@ -1528,11 +1527,6 @@ export default function DashboardPage() {
                         </th>
                       )}
                       <th className={`px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap`}>Company</th>
-                      {verifiedView && (
-                        <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Primary email sent, and who the call is scheduled with">
-                          Follow-up stage
-                        </th>
-                      )}
                       {verifiedView && (
                         <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap" title="Cold, Negative, Positive or Closure">
                           Lead status
@@ -1633,12 +1627,7 @@ export default function DashboardPage() {
                         </td>
                         {verifiedView && (
                           <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact part="stage" />
-                          </td>
-                        )}
-                        {verifiedView && (
-                          <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact part="status" />
+                            <FollowUpControls lead={lead} onChange={() => refreshLeads()} compact />
                           </td>
                         )}
                         {verifiedView && (

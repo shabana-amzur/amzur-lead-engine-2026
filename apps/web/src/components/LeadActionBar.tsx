@@ -1,8 +1,8 @@
 'use client';
 
 // The strip at the top of a lead: the explainable lead score and its
-// breakdown, Verified / Not relevant, and (verified leads only) follow-up:
-// email sent, call scheduled with whom, lead status. (Owner and next action
+// breakdown, Verified / Not relevant, and (verified leads only) the lead
+// status (Follow-up stage removed, user 2026-12-15). (Owner and next action
 // are hidden for now; the API still supports them via PATCH /api/leads/:id/workflow.)
 import { Fragment, useState } from 'react';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
@@ -73,10 +73,9 @@ export default function LeadActionBar({ lead, onChange, embedded = false }: { le
         </div>
       </div>
 
-      {/* Follow-up: only once the lead is verified. */}
+      {/* Lead status: only once the lead is verified (Follow-up stage removed, user 2026-12-15). */}
       {lead.signals?.workflow?.verified && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-100 pt-3">
-          <span className="text-xs font-medium uppercase text-gray-500">Follow-up stage</span>
           <FollowUpControls lead={lead} onChange={onChange} />
         </div>
       )}
