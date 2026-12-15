@@ -83,26 +83,27 @@ export default function SalesLeadsPage() {
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Latest note</th>
                 <th className="px-4 py-2.5">Next steps</th>
+                <th className="px-4 py-2.5">Added by</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {error && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-red-600">
+                  <td colSpan={8} className="px-4 py-6 text-center text-red-600">
                     Sales leads are unavailable right now.
                   </td>
                 </tr>
               )}
               {!error && !data && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={8} className="px-4 py-6 text-center text-gray-500">
                     Loading…
                   </td>
                 </tr>
               )}
               {data && leads.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={8} className="px-4 py-6 text-center text-gray-500">
                     No sales leads yet. Use &ldquo;Add lead&rdquo; after a meeting.
                   </td>
                 </tr>
@@ -128,7 +129,7 @@ export default function SalesLeadsPage() {
                     <td className="px-4 py-3 text-gray-700">
                       {formatDate(sales.metOn)}
                       <span className="block text-xs text-gray-500">
-                        {sales.metWhere || sales.metAt} · {sales.addedBy}
+                        {sales.metWhere || sales.metAt}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -141,6 +142,11 @@ export default function SalesLeadsPage() {
                       <span className="line-clamp-2">{latest?.detail || '—'}</span>
                     </td>
                     <td className={`px-4 py-3 text-xs font-medium ${next.className}`}>{next.label}</td>
+                    {/* The signed-in person who added the lead (user, 2026-12-15). */}
+                    <td className="px-4 py-3 text-gray-700">
+                      {sales.addedBy || '—'}
+                      {sales.addedAt && <span className="block text-xs text-gray-500">{formatDate(sales.addedAt)}</span>}
+                    </td>
                   </tr>
                 );
               })}
