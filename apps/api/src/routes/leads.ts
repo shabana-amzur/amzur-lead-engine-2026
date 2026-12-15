@@ -131,7 +131,7 @@ const router = Router();
 
 // In a target region, and the kind of work wanted there: lib/leadVisibility.js (shared with the alert email).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { inTargetRegion, openDeadline, foundRecently, inOlderWindow } = require('../lib/leadVisibility');
+const { inTargetRegion, openDeadline, foundRecently, inOlderWindow, usesOffshoreTeam, inOffshoreList } = require('../lib/leadVisibility');
 
 // Get all leads with pagination and filters (protected route)
 router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -208,6 +208,26 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const matching = everything.filter((lead: any) => !isSalesLead(lead));
     const isNotRelevant = (lead: any) => lead.signals?.workflow?.status === 'not_relevant';
     const notRelevantCount = matching.filter(isNotRelevant).length;
+    // "Use offshore teams": companies whose job ad shows they already work with an
+    // offshore or outside team, with no current need stated (lib/leadVisibility.js,
+    // user 2026-12-15). Their own list, left out of All leads and Older leads.
+    const offshoreUsers = matching.filter((lead: any) => inOffshoreList(lead, checkIcp(lead)));
+    const offshoreUsersCount = offshoreUsers.length;
+    if (req.query.view === 'offshore_users') {
+      const listed = offshoreUsers
+        .map(withChecks)
+        .sort((a: any, b: any) => new Date(b.discoveredAt).getTime() - new Date(a.discoveredAt).getTime());
+      return res.json({
+        leads: listed.slice((page - 1) * limit, page * limit),
+        view: 'offshore_users',
+        notRelevantCount,
+        salesCount,
+        offshoreUsersCount,
+        olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
+        hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
+        pagination: { total: listed.length, page, limit, totalPages: Math.ceil(listed.length / limit) },
+      });
+    }
     // "Verified" group: leads the team ticked as verified by marketing (not also not relevant).
     const isVerified = (lead: any) => lead.signals?.workflow?.verified === true && !isNotRelevant(lead);
     const verifiedCount = matching.filter(isVerified).length;
@@ -225,6 +245,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         verifiedCount,
         notRelevantCount,
         salesCount,
+        offshoreUsersCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
       hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
         pagination: { total: verified.length, page, limit, totalPages: Math.ceil(verified.length / limit) },
@@ -245,12 +266,14 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         view: 'not_relevant',
         notRelevantCount,
         salesCount,
+        offshoreUsersCount,
         verifiedCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
       hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
         olderCount: matching.filter(
           (lead: any) =>
             !isNotRelevant(lead) &&
+            !usesOffshoreTeam(lead) &&
             inOlderWindow(lead) &&
             inTargetRegion(lead) &&
             lead.signals?.jobOpen !== false &&
@@ -325,6 +348,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
         netsuiteUnverifiedCount: netsuiteUnverified.length,
         notRelevantCount,
         salesCount,
+        offshoreUsersCount,
         verifiedCount,
         olderWindow: { from: LEAD_MAX_AGE_DAYS, to: LEAD_ARCHIVE_DAYS },
         hiringWindow: { current: HIRING_MAX_AGE_DAYS, from: HIRING_MAX_AGE_DAYS, to: HIRING_ARCHIVE_DAYS },
@@ -333,6 +357,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     }
     const visible = (includeNotRelevant ? inIcp : inIcp.filter((lead: any) => lead.signals?.workflow?.status !== 'not_relevant'))
       .filter((lead: any) => !lead.netsuiteRelation || lead.netsuiteRelation.relationship === 'end_user')
+      .filter((lead: any) => !usesOffshoreTeam(lead))
       .map((lead: any) => ({ ...lead, isNew: isNew(lead) }))
       .sort(
         (a: any, b: any) => Number(b.isNew) - Number(a.isNew) || foundDay(b).localeCompare(foundDay(a)) || b.leadScore - a.leadScore
@@ -346,6 +371,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       view: olderView ? 'older' : 'current',
       notRelevantCount,
       salesCount,
+      offshoreUsersCount,
       netsuiteUnverifiedCount: netsuiteUnverified.length,
       verifiedCount,
       // The latest scan that found leads, and how many of them are in this list.
@@ -357,6 +383,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       // For the sidebar: leads in the Older tab (same region / closed-job rules).
       olderCount: matching.filter(
         (lead: any) => inOlderWindow(lead) &&
+          !usesOffshoreTeam(lead) &&
           inTargetRegion(lead) &&
           lead.signals?.jobOpen !== false &&
           (checkIcp(lead).status !== 'outside' || lead.signals?.leadType === 'inbound_form')

@@ -96,3 +96,42 @@ test('the quote is a sentence, not a heading', () => {
   const found = outsideTeamWording('External Development & Vendor Management\nOwn day-to-day technical coordination with third-party development vendors.');
   assert.equal(found.quote, 'Own day-to-day technical coordination with third-party development vendors.');
 });
+
+test('"Use offshore teams": its own list, out of All leads and alerts (user, 2026-12-15)', () => {
+  const { usesOffshoreTeam, inOffshoreList, shownInMainList, listedOnDashboard } = require('../src/lib/leadVisibility');
+  const { alertLeads } = require('../src/lib/alerts');
+  const daysAgo = (days) => new Date(Date.now() - days * 864e5).toISOString();
+  const lead = (extra = {}, workflow = {}) => ({
+    companyName: 'Libra Solutions',
+    lob: 'Extended',
+    intentSignal: 'Works with an offshore team · hiring Director of Engineering',
+    discoveredAt: daysAgo(2),
+    signals: {
+      geography: 'USA',
+      postedAt: daysAgo(6),
+      leadType: 'job_posting',
+      outsideTeam: { kind: 'offshore', quote: 'Lead a blended team that includes onshore and offshore team members', jobTitle: 'Director of Engineering' },
+      workflow,
+      ...extra,
+    },
+  });
+  const inside = { status: 'inside' };
+  assert.equal(usesOffshoreTeam(lead()), true);
+  assert.equal(inOffshoreList(lead(), inside), true);
+  assert.equal(shownInMainList(lead(), inside), false);
+  assert.equal(alertLeads([lead()]).length, 0);
+  // Kept by the deploy cleanup whatever its age or job status.
+  assert.equal(listedOnDashboard(lead({ postedAt: daysAgo(200), jobOpen: false }), inside), true);
+  assert.equal(inOffshoreList(lead({ jobOpen: false }), inside), true);
+  // Verified by the team: back in the usual lists.
+  assert.equal(usesOffshoreTeam(lead({}, { verified: true })), false);
+  assert.equal(inOffshoreList(lead({}, { verified: true }), inside), false);
+  // Not relevant, outside the regions or the profile: not in the list.
+  assert.equal(inOffshoreList(lead({}, { status: 'not_relevant' }), inside), false);
+  assert.equal(inOffshoreList(lead({ geography: 'India' }), inside), false);
+  assert.equal(inOffshoreList(lead(), { status: 'outside' }), false);
+  // Vendor wording (Kooner) goes in the same list.
+  assert.equal(inOffshoreList(lead({ outsideTeam: { kind: 'vendor', quote: 'Own day-to-day technical coordination with third-party development vendors.' } }), inside), true);
+  // Other leads are untouched.
+  assert.equal(usesOffshoreTeam(lead({ outsideTeam: undefined })), false);
+});

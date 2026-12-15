@@ -472,12 +472,12 @@ export default function DashboardPage() {
     scrollToTable();
   };
 
-  const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant' | 'verified' | 'netsuite-unverified') => {
+  const selectView = (view: 'dashboard' | 'all' | 'older' | 'not-relevant' | 'verified' | 'netsuite-unverified' | 'offshore-users') => {
     setActiveView(view);
     // The list opened, for the admin's journey view (the page itself is recorded by AuthGate).
     if (view !== activeView) activityAPI.view('/dashboard', view);
     setFilters(NO_FILTERS);
-    if (view === 'dashboard' || view === 'older' || view === 'not-relevant' || view === 'verified' || view === 'netsuite-unverified') {
+    if (view === 'dashboard' || view === 'older' || view === 'not-relevant' || view === 'verified' || view === 'netsuite-unverified' || view === 'offshore-users') {
       document.getElementById('dashboard-main')?.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       scrollToTable();
@@ -493,7 +493,10 @@ export default function DashboardPage() {
   const verifiedView = activeView === 'verified';
   // "Unverified NetSuite": NetSuite leads not yet shown to be NetSuite users (2026-12-07).
   const netsuiteUnverifiedView = activeView === 'netsuite-unverified';
-  const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : verifiedView ? 'verified' : netsuiteUnverifiedView ? 'netsuite_unverified' : null;
+  // "Use offshore teams": companies whose job ad shows they already work with an
+  // offshore or outside team, no current need stated (user, 2026-12-15).
+  const offshoreUsersView = activeView === 'offshore-users';
+  const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : verifiedView ? 'verified' : netsuiteUnverifiedView ? 'netsuite_unverified' : offshoreUsersView ? 'offshore_users' : null;
   // With a date range picked, the list covers the whole 30-day window, so leads
   // from the Older group (posted 20-30 days ago) show when they fall in the range.
   const dateRangeActive = filters.dateFrom !== 'all' || filters.dateTo !== 'all';
@@ -517,6 +520,11 @@ export default function DashboardPage() {
   useEffect(() => {
     if (typeof leadsData?.netsuiteUnverifiedCount === 'number') setNetsuiteUnverifiedCount(leadsData.netsuiteUnverifiedCount);
   }, [leadsData?.netsuiteUnverifiedCount]);
+  // Kept from the last list that reported it (the Older list doesn't).
+  const [offshoreUsersCount, setOffshoreUsersCount] = useState(0);
+  useEffect(() => {
+    if (typeof leadsData?.offshoreUsersCount === 'number') setOffshoreUsersCount(leadsData.offshoreUsersCount);
+  }, [leadsData?.offshoreUsersCount]);
   // The Older tab's count, from whichever list is loaded (both report it).
   const olderCount: number = leadsData?.olderCount ?? 0;
 
@@ -862,6 +870,15 @@ export default function DashboardPage() {
                       onClick: () => selectView('netsuite-unverified'),
                       title: 'NetSuite leads not yet shown to use NetSuite themselves: kept out of All leads until checked',
                     })}
+                    {item({
+                      id: 'offshore-users',
+                      icon: 'globe',
+                      label: 'Use offshore teams',
+                      count: offshoreUsersCount,
+                      active: offshoreUsersView,
+                      onClick: () => selectView('offshore-users'),
+                      title: 'Companies whose job ads show they already work with an offshore or outside development team. No current need is stated.',
+                    })}
                     {item({ id: 'searches', icon: 'search', label: 'Searches', active: false, onClick: () => router.push('/dashboard/searches'), title: 'How each lead search performs: runs, results and the leads it found' })}
                   </>
                 )}
@@ -972,7 +989,7 @@ export default function DashboardPage() {
           {/* Header */}
           <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
             <div>
-              <h1 className="text-xl font-semibold text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : netsuiteUnverifiedView ? 'Unverified NetSuite leads' : 'Lead Discovery Dashboard'}</h1>
+              <h1 className="text-xl font-semibold text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : netsuiteUnverifiedView ? 'Unverified NetSuite leads' : offshoreUsersView ? 'Companies that use offshore teams' : 'Lead Discovery Dashboard'}</h1>
               <p className="text-sm text-gray-500 mt-1">
                 {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 {olderView
@@ -1070,6 +1087,18 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {offshoreUsersView && (
+            <div className="mb-5 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+              Companies whose job ads show they <span className="font-medium">already work with an offshore or outside development team</span>.
+              No current need is stated, so they are not open requests and are kept out of All leads. They already buy this kind of
+              help, so they suit a relationship pitch: introduce Amzur as an additional partner for when they need more capacity. Tick{' '}
+              <span className="font-medium">Verified</span> on one you&apos;ve confirmed has a need to move it into All leads.{' '}
+              <button type="button" onClick={() => selectView('dashboard')} className="font-medium text-blue-700 hover:text-blue-900">
+                ← Back to current leads
+              </button>
+            </div>
+          )}
+
           {notRelevantView && (
             <div className="mb-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
               Leads the team marked not relevant, most recent first. They are left out of every other list and count. Untick
@@ -1083,7 +1112,7 @@ export default function DashboardPage() {
           {/* Metrics: each card opens the leads it counts. The total card also
               shows how the total splits by signal type (High Intent is a score,
               so it overlaps all of them). */}
-          {!olderView && !notRelevantView && !verifiedView && !netsuiteUnverifiedView && (() => {
+          {!olderView && !notRelevantView && !verifiedView && !netsuiteUnverifiedView && !offshoreUsersView && (() => {
             const composition = SIGNAL_TYPES.map(({ value, label }, index) => ({
               value,
               label,
@@ -1230,6 +1259,8 @@ export default function DashboardPage() {
                 ? 'Not relevant'
                 : netsuiteUnverifiedView
                   ? 'Unverified NetSuite'
+                  : offshoreUsersView
+                  ? 'Use offshore teams'
                   : olderView
                   ? `Posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
                   : `Last ${leadsData?.recentDays ?? 20} days (hiring leads: ${leadsData?.hiringWindow?.current ?? 45})`;

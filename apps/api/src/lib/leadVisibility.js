@@ -119,6 +119,27 @@ function stillOpen(lead) {
 }
 
 /**
+ * Companies whose IT job ad shows they already work with an offshore or outside
+ * development team (signals.outsideTeam, lib/outsideTeam.js). No current need is
+ * stated, so they have their own list, "Use offshore teams", and are left out of
+ * All leads, Older leads, alerts and automatic company lookups (user,
+ * 2026-12-15: "we have to show them in tool in different way stating that these
+ * companies used to hire offshore team"). Ticking Verified moves one back into
+ * the usual lists.
+ */
+function usesOffshoreTeam(lead) {
+  const s = lead.signals || {};
+  return !!(s.outsideTeam && s.outsideTeam.quote) && s.workflow?.verified !== true;
+}
+
+/** Whether the "Use offshore teams" list shows the lead: whatever its age or job status (the fact stays true). */
+function inOffshoreList(lead, icp) {
+  const s = lead.signals || {};
+  if (!usesOffshoreTeam(lead) || s.workflow?.status === 'not_relevant' || s.leadType === 'sales_meeting') return false;
+  return inTargetRegion(lead) && (icp.status !== 'outside' || restoredByTeam(lead));
+}
+
+/**
  * Whether the dashboard's main list shows the lead.
  * @param {object} lead
  * @param {{ status: string }} icp from checkIcp(lead)
@@ -128,6 +149,7 @@ function stillOpen(lead) {
 function shownInMainList(lead, icp, { allowUnverifiedNetSuite = false } = {}) {
   const s = lead.signals || {};
   if (s.workflow?.status === 'not_relevant') return false;
+  if (usesOffshoreTeam(lead)) return false;
   // NetSuite leads: only companies that use NetSuite themselves (2026-12-07).
   const netsuite = netsuiteRelationship(lead);
   if (netsuite && netsuite.relationship !== 'end_user' && !(allowUnverifiedNetSuite && netsuite.relationship === 'unverified')) return false;
@@ -137,7 +159,7 @@ function shownInMainList(lead, icp, { allowUnverifiedNetSuite = false } = {}) {
 
 /**
  * Whether the lead appears in any dashboard list: the main list, Older leads,
- * Not relevant, Verified, Enquiries or NetSuite unverified. Leads in none of
+ * Not relevant, Verified, Enquiries, NetSuite unverified or Use offshore teams. Leads in none of
  * them are cleaned up on deploy: moved to Not relevant with hiddenReason, or
  * deleted when they only got too old (scripts/remove-hidden-leads.js, user 2026-12-09:
  * "Remove these hidden leads completely, so that our database will be lighter").
@@ -150,6 +172,7 @@ function listedOnDashboard(lead, icp) {
   const s = lead.signals || {};
   if (s.leadType === 'inbound_form' || s.addedManually) return true;
   if (s.workflow?.status === 'not_relevant' || s.workflow?.verified) return true;
+  if (inOffshoreList(lead, icp)) return true;
   const netsuite = netsuiteRelationship(lead);
   if (netsuite && netsuite.relationship === 'unverified') return true;
   if (netsuite && netsuite.relationship !== 'end_user') return false;
@@ -184,4 +207,4 @@ function notARequest(why) {
   return `The LinkedIn post is not a request for a provider${why ? `: ${why}` : ''}`;
 }
 
-module.exports = { inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard, offTargetReason, hiddenReason, notARequest };
+module.exports = { usesOffshoreTeam, inOffshoreList, inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard, offTargetReason, hiddenReason, notARequest };

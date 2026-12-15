@@ -46,10 +46,10 @@ const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 const firstPlace = (location?: string | null) => (location ? String(location).split(/;\s*/)[0].trim() : '');
 
 /** The box itself: shared with FundedNeed. */
-export function WhyLeadBox({ why, service, offer }: { why: ReactNode; service?: string | null; offer?: string | null }) {
+export function WhyLeadBox({ why, service, offer, title = 'Why this is an opportunity' }: { why: ReactNode; service?: string | null; offer?: string | null; title?: string }) {
   return (
     <div className="mt-4 rounded-md border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm leading-relaxed text-gray-800">
-      <p className="font-medium text-gray-900">Why this is an opportunity</p>
+      <p className="font-medium text-gray-900">{title}</p>
       <p className="mt-1">{why}</p>
       {service && (
         <p className="mt-2">
@@ -74,6 +74,7 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
   const place = firstPlace(s.location);
   let why: ReactNode = null;
   let offer: string | null = (lob && PROJECT_OFFER[lob]) || null;
+  let title: string | undefined;
 
   if (kind === 'inbound') {
     if (lead.enquiry && lead.enquiry.status && lead.enquiry.status !== 'genuine') return null;
@@ -132,18 +133,21 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
       offer = 'Amzur covers the NetSuite work while they recruit, or takes it on as a managed service.';
     } else if (s.outsideTeam?.quote) {
       // Their own job ad names outside developers (api lib/outsideTeam.js, 2026-12-14).
+      // Listed under "Use offshore teams", not as an open need (user, 2026-12-15).
       const ownStaffPossible = s.outsideTeam.kind !== 'vendor';
+      title = 'Why this company is listed';
       why = (
         <>
           {company} <B>{ownStaffPossible ? 'works with an offshore team' : 'already uses outside developers'}</B>. The job ad for its{' '}
           {s.outsideTeam.jobTitle || role || 'IT role'} says: &ldquo;{String(s.outsideTeam.quote).replace(/[.;,]+$/, '')}&rdquo;.{' '}
+          <B>No current need is stated</B>: the ad is for one role, not a request for a team. {' '}
           {ownStaffPossible
-            ? 'The ad doesn’t say whether that team is a supplier or their own staff abroad, so ask that first.'
-            : 'They probably have a supplier today, so ask what is working and where they need more capacity.'}
+            ? 'It doesn’t say whether that team is a supplier or their own staff abroad, so ask that first.'
+            : 'They probably have a supplier today, so ask what is working and where they would want more capacity.'}
           {s.outsideTeam.alsoInIndia ? ` The same job is also listed in India (${s.outsideTeam.alsoInIndia}), so ask if they plan their own team there.` : ''}
         </>
       );
-      offer = 'Amzur can be an additional development partner: a dedicated team that works as part of theirs.';
+      offer = 'introduce Amzur as an additional development partner for when they need more capacity (a relationship pitch, not a response to a request).';
     } else if (teamView && roles !== null) {
       // openItRoles.itLocations is a count; the places come from the roles themselves.
       const roleList: any[] = Array.isArray(s.openItRoles?.roles) ? s.openItRoles.roles : [];
@@ -178,5 +182,5 @@ export default function WhyLead({ lead, kind, teamView = false }: { lead: any; k
     );
   }
 
-  return <WhyLeadBox why={why} service={service} offer={offer} />;
+  return <WhyLeadBox why={why} service={service} offer={offer} title={title} />;
 }
