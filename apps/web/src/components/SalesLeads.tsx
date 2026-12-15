@@ -3,9 +3,10 @@
 // Sales leads: people the sales team met and pitched Amzur's services to
 // (user, 2026-12-15). "Add lead" saves who they met, where, what was pitched
 // and the conversation (api lib/salesLeads.js); the lead page keeps the
-// conversation as team notes. "Ask for next steps" records a request that
-// Claude answers in chat (api scripts/next-steps-in-chat.js), as for
-// "Can Amzur apply?": there is no AI API budget.
+// conversation as team notes. "Get next steps with Claude" shows a prompt to
+// paste into your own Claude chat and saves the answer pasted back; "ask the
+// marketing team" records a request answered in chat (api
+// scripts/next-steps-in-chat.js). There is no AI API budget.
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -233,10 +234,111 @@ function CopyText({ text }: { text: string }) {
   );
 }
 
+/**
+ * "Get next steps with Claude": copy the prompt into your own Claude chat,
+ * then paste Claude's answer back here (no AI API cost; user, 2026-12-15).
+ */
+function ClaudeNextSteps({ lead, onClose, onSaved }: { lead: any; onClose: () => void; onSaved?: () => void }) {
+  const { data, error: loadError } = useSWR(`next-steps-prompt-${lead.id}`, () => leadsAPI.getNextStepsPrompt(lead.id), { revalidateOnFocus: false });
+  const prompt: string = data?.prompt || '';
+  const [copied, setCopied] = useState(false);
+  const [answer, setAnswer] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const copy = () =>
+    navigator.clipboard?.writeText(prompt).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await leadsAPI.saveNextStepsAnswer(lead.id, answer);
+      onSaved?.();
+      onClose();
+    } catch (e: any) {
+      setError(e?.message || 'Could not save the answer');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" onClick={onClose}>
+      <div className="mt-10 w-full max-w-2xl rounded-lg bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold text-gray-900">Get next steps with Claude</h3>
+            <p className="mt-0.5 text-xs text-gray-500">Uses your own Claude chat, so there is no API cost.</p>
+          </div>
+          <button type="button" onClick={onClose} className="text-xl leading-none text-gray-400 hover:text-gray-600" aria-label="Close">
+            ×
+          </button>
+        </div>
+
+        <ol className="mt-4 space-y-4 text-sm">
+          <li>
+            <p className="font-medium text-gray-900">1. Copy the prompt</p>
+            <p className="text-xs text-gray-500">It holds the company, the people met and every conversation note.</p>
+            {loadError ? (
+              <p className="mt-1 text-xs text-red-600">{loadError.message || 'Could not load the prompt'}</p>
+            ) : (
+              <>
+                <textarea readOnly value={prompt || 'Loading…'} className="mt-2 h-28 w-full rounded-md border border-gray-200 bg-gray-50 p-2 font-mono text-[11px] text-gray-600" />
+                <button
+                  type="button"
+                  onClick={copy}
+                  disabled={!prompt}
+                  className="mt-1 rounded-md bg-[#2f0a4d] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#45136e] disabled:opacity-50"
+                >
+                  {copied ? '✓ Copied' : 'Copy prompt'}
+                </button>
+              </>
+            )}
+          </li>
+          <li>
+            <p className="font-medium text-gray-900">2. Paste it into Claude</p>
+            <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="mt-1 inline-block rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+              Open Claude ↗
+            </a>
+          </li>
+          <li>
+            <p className="font-medium text-gray-900">3. Paste Claude&rsquo;s whole answer here</p>
+            <textarea
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder='{ "summary": "...", "steps": [...], ... }'
+              className="mt-2 h-36 w-full rounded-md border border-gray-300 p-2 font-mono text-xs focus:border-[#2f0a4d] focus:outline-none"
+            />
+            {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+            <div className="mt-2 flex justify-end gap-2">
+              <button type="button" onClick={onClose} className="rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={save}
+                disabled={saving || !answer.trim()}
+                className="rounded-md bg-[#2f0a4d] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#45136e] disabled:opacity-50"
+              >
+                {saving ? 'Checking…' : 'Check and save'}
+              </button>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </div>
+  );
+}
+
 /** Next steps: the "Ask for next steps" button, where the request stands, and Claude's suggestions. */
 export function NextStepsPanel({ lead, onChange }: { lead: any; onChange?: () => void }) {
   const user = useMarketingUser();
   const [asking, setAsking] = useState(false);
+  const [withClaude, setWithClaude] = useState(false);
   const [error, setError] = useState('');
   const status: string = lead.nextStepsStatus || 'none';
   const request = lead.signals?.nextSteps?.request;
@@ -261,14 +363,24 @@ export function NextStepsPanel({ lead, onChange }: { lead: any; onChange?: () =>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Next steps</h2>
         {user ? (
-          <button
-            type="button"
-            onClick={ask}
-            disabled={asking || status === 'asked'}
-            className="rounded-md bg-[#2f0a4d] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#45136e] disabled:opacity-50"
-          >
-            {asking ? 'Sending…' : status === 'asked' ? 'Asked' : s ? 'Ask again' : 'Ask for next steps'}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={ask}
+              disabled={asking || status === 'asked'}
+              className="text-xs text-gray-500 underline-offset-2 hover:text-gray-700 hover:underline disabled:no-underline disabled:opacity-60"
+              title="The marketing team runs it in their Claude chat later"
+            >
+              {asking ? 'Sending…' : status === 'asked' ? 'Asked the marketing team' : 'or ask the marketing team'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWithClaude(true)}
+              className="rounded-md bg-[#2f0a4d] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#45136e]"
+            >
+              {s ? 'Update with Claude' : 'Get next steps with Claude'}
+            </button>
+          </div>
         ) : (
           <span className="flex items-center gap-2 text-xs text-gray-500">
             Sign in to ask <GoogleSignIn size="small" />
@@ -283,14 +395,14 @@ export function NextStepsPanel({ lead, onChange }: { lead: any; onChange?: () =>
         </p>
       )}
       {status === 'outdated' && (
-        <p className="mt-2 text-xs text-blue-700">Notes were added after these suggestions. Ask again to have them updated.</p>
+        <p className="mt-2 text-xs text-blue-700">Notes were added after these suggestions. Use &ldquo;Update with Claude&rdquo; to have them updated.</p>
       )}
 
       {!s ? (
         status !== 'asked' && (
           <p className="mt-2 text-sm text-gray-500">
-            No suggestions yet. Write the conversation in the notes below, then ask: Claude suggests what to do next, a follow-up message
-            and questions for the next conversation.
+            No suggestions yet. Write the conversation in the notes below, then click &ldquo;Get next steps with Claude&rdquo;: Claude
+            suggests what to do next, a follow-up message and questions for the next conversation.
           </p>
         )
       ) : (
@@ -338,10 +450,11 @@ export function NextStepsPanel({ lead, onChange }: { lead: any; onChange?: () =>
               </ul>
             </div>
           )}
-          <p className="text-[11px] text-gray-400">Suggested {formatTime(s.at)} by Claude from the conversation notes · check before sending</p>
+          <p className="text-[11px] text-gray-400">Suggested {formatTime(s.at)} by Claude from the conversation notes{s.by && s.by.includes('via Claude chat') ? ` (added by ${s.by.replace(' (via Claude chat)', '')})` : ''} · check before sending</p>
         </div>
       )}
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      {withClaude && <ClaudeNextSteps lead={lead} onClose={() => setWithClaude(false)} onSaved={onChange} />}
     </section>
   );
 }

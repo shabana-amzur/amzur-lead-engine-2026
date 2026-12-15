@@ -166,6 +166,8 @@ export const leadsAPI = {
   changeSalesPeople: async (id, change) => fetchAPI(`/api/leads/sales/${id}/people`, { method: 'PATCH', body: JSON.stringify(change) }),
   // "Ask for next steps": recorded; Claude answers it in chat (no AI budget).
   askNextSteps: async (id) => fetchAPI(`/api/leads/${id}/next-steps`, { method: 'POST' }),
+  getNextStepsPrompt: async (id) => fetchAPI(`/api/leads/${id}/next-steps/prompt`),
+  saveNextStepsAnswer: async (id, answer) => fetchAPI(`/api/leads/${id}/next-steps/answer`, { method: 'POST', body: JSON.stringify({ answer }) }),
 };
 
 // Apollo contacts for a lead. Search is free; reveal and company lookup use

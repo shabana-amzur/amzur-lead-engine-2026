@@ -32,17 +32,7 @@ function args(argv) {
 
 const PREP_FILE = path.resolve(__dirname, '..', 'tmp', 'next-steps-prep.json');
 
-const INSTRUCTIONS = `You are helping Amzur Technologies' sales team decide what to do next with someone they met and pitched to.
-Amzur is a US technology services company (a US small business). It delivers: NetSuite ERP implementation, integration and support (NetSuite is the only ERP it works on); cloud migration and managed cloud (AWS, Azure); AI services (LLM apps, agents, RAG, ML) and data engineering; application development (web and mobile apps, not websites); legacy modernization (VB6, Oracle Forms, old Java / .NET to modern stacks); process automation / RPA; extended and offshore teams; and IT staffing (contract IT people, USA). It does NOT offer cybersecurity, Salesforce, SAP or other ERPs, Shopify, low-code, websites or hardware.
-
-Read the whole conversation (notes are oldest first; the latest note is where things stand now). Base everything on what was actually said. Don't invent facts about the people, their company or Amzur's past projects; where something is unknown, make finding it out a step or a question.
-
-Return JSON:
-- summary: one or two sentences on where this conversation stands and what matters most next.
-- steps: 2-5 concrete next steps in order, each { "title": short action, "detail": what exactly to do or send and why, "when": e.g. "Today", "Within 2 days", "Before the next call", "In 2 weeks" }.
-- message: the follow-up to send now, { "channel": "Email" | "LinkedIn" | "Call" | "WhatsApp", "subject": for email, else null, "body": written as the salesperson to the main person met (or the right one of the people met), warm and short, referring to what was discussed, ending with one clear ask }. For a call, the body is short talking points.
-- questions: 3-5 questions to ask in the next conversation to qualify the need (budget, timeline, decision makers, current systems, pain).
-- watchOuts: 0-3 risks or things to be careful about (e.g. they asked for a service Amzur doesn't offer, a competitor already engaged, no decision maker yet).`;
+const { INSTRUCTIONS, factsFor } = require(path.join(__dirname, '..', 'src', 'lib', 'nextStepsPrompt.js'));
 
 (async () => {
   const opts = args(process.argv.slice(2));
@@ -53,34 +43,13 @@ Return JSON:
   console.log(`Database: ${new URL(process.env.DATABASE_URL).hostname} (${path.basename(envFile)})`);
 
   const { PrismaClient } = require('@prisma/client');
-  const { isSalesLead, conversation, nextStepsStatus, cleanSuggestions, peopleOf } = require(path.join(__dirname, '..', 'src', 'lib', 'salesLeads.js'));
-  const { LOB_SERVICES } = require(path.join(__dirname, '..', 'src', 'config', 'lobServices.js'));
+  const { isSalesLead, nextStepsStatus, cleanSuggestions } = require(path.join(__dirname, '..', 'src', 'lib', 'salesLeads.js'));
   const prisma = new PrismaClient();
   try {
     if (step === 'prep') {
       const leads = (await prisma.lead.findMany({ where: opts.id ? { id: String(opts.id) } : undefined, orderBy: { discoveredAt: 'desc' } })).filter(isSalesLead);
       const due = leads.filter((lead) => opts.id || nextStepsStatus(lead) === 'asked' || (opts.all && nextStepsStatus(lead) === 'outdated'));
-      const items = due.map((lead) => {
-        const s = lead.signals || {};
-        const sales = s.sales || {};
-        return {
-          id: lead.id,
-          company: lead.companyName,
-          askedBy: s.nextSteps?.request?.by || null,
-          facts: {
-            company: lead.companyName,
-            website: lead.website,
-            location: lead.hq,
-            industry: lead.industry,
-            servicePitched: (lead.lob && LOB_SERVICES[lead.lob]) || 'Not chosen',
-            people: peopleOf(lead),
-            met: { how: sales.metAt, where: sales.metWhere, on: sales.metOn, by: sales.addedBy },
-            leadStatus: s.workflow?.leadStatus || null,
-            previousSuggestions: s.nextSteps?.suggestions ? { at: s.nextSteps.suggestions.at, summary: s.nextSteps.suggestions.summary } : null,
-          },
-          conversation: conversation(lead).map((note) => ({ at: note.at, by: note.name || note.by, note: note.detail })),
-        };
-      });
+      const items = due.map((lead) => ({ id: lead.id, company: lead.companyName, askedBy: lead.signals?.nextSteps?.request?.by || null, ...factsFor(lead) }));
       fs.mkdirSync(path.dirname(PREP_FILE), { recursive: true });
       fs.writeFileSync(PREP_FILE, JSON.stringify({ instructions: INSTRUCTIONS, items }, null, 2));
       for (const item of items) console.log(`due  ${item.company}${item.askedBy ? ` (asked by ${item.askedBy})` : ''}: ${item.conversation.length} note(s)`);

@@ -47,6 +47,7 @@ const { netsuiteRelationship } = require('../lib/netsuiteRelationship');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { EXTENDED_LOBS } = require('../lib/extendedScore');
 const { isSalesLead, buildSalesLead, nextStepsStatus, cleanPerson, peopleOf, MAX_PEOPLE } = require('../lib/salesLeads');
+const { promptFor, parsePastedAnswer } = require('../lib/nextStepsPrompt');
 
 // A job posting's tech stack. Leads read before 2026-12-07 have none stored:
 // it comes from the stored posting text instead (title, summary, key bullets).
@@ -547,6 +548,47 @@ router.patch('/sales/:id/people', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Changing the people met failed:', error);
     res.status(500).json({ error: 'Could not save the change' });
+  }
+});
+
+// "Get next steps with Claude" on a sales lead (user, 2026-12-15): the page
+// shows this prompt to copy into the person's own Claude chat and saves the
+// answer they paste back, so no AI API is called (as the SEO tool's "Check
+// with Claude").
+router.get('/:id/next-steps/prompt', async (req: AuthRequest, res: Response) => {
+  try {
+    if (!signedInUser(req)) return res.status(401).json({ error: 'Sign in with Google to get next steps.' });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead || !isSalesLead(lead)) return res.status(404).json({ error: 'Sales lead not found' });
+    res.json({ prompt: promptFor(lead) });
+  } catch (error) {
+    console.error('Next-steps prompt failed:', error);
+    res.status(500).json({ error: 'Could not build the prompt' });
+  }
+});
+
+router.post('/:id/next-steps/answer', async (req: AuthRequest, res: Response) => {
+  try {
+    const user = signedInUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in with Google to save next steps.' });
+    const lead = await prisma.lead.findUnique({ where: { id: req.params.id } });
+    if (!lead || !isSalesLead(lead)) return res.status(404).json({ error: 'Sales lead not found' });
+    const parsed = parsePastedAnswer(String(req.body?.answer || '').slice(0, 60000));
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+    const suggestions = { ...parsed.suggestions, by: `${user.name || user.email} (via Claude chat)` };
+    // Re-read so a note added meanwhile isn't lost.
+    const fresh = await prisma.lead.findUnique({ where: { id: lead.id }, select: { signals: true } });
+    const signals: any = fresh?.signals && typeof fresh.signals === 'object' ? fresh.signals : {};
+    req.user = { userId: user.userId, email: user.email };
+    const nextSteps = { ...(signals.nextSteps || {}), suggestions };
+    const updated = await prisma.lead.update({
+      where: { id: lead.id },
+      data: { signals: { ...signals, nextSteps, activity: logActivity(signals, req, 'next_steps', 'Next steps added from Claude chat') } },
+    });
+    res.json({ lead: { ...withChecks(updated), nextStepsStatus: nextStepsStatus(updated) } });
+  } catch (error) {
+    console.error('Saving next steps failed:', error);
+    res.status(500).json({ error: 'Could not save the next steps' });
   }
 });
 
