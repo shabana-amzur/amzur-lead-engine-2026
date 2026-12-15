@@ -900,6 +900,14 @@ function extractDomain(url) {
 // board API has the company's name ("pindropsecurity" -> "Pindrop"); a Lever
 // job page's title starts with it ("Zoox - Contract ..."). Free, cached.
 const boardNameCache = new Map();
+// The board's address as a name when its page can't be read ("eqbank" -> "Eqbank",
+// as scans already name some boards): a job ad isn't skipped for "no company
+// name" because one page didn't load (EQ Bank, 2026-12-15).
+function boardSlugName(slug) {
+  const name = decodeURIComponent(String(slug || '')).replace(/[-_]+/g, ' ').trim();
+  return name.length >= 2 && name.length <= 60 ? name.replace(/\b\w/g, (c) => c.toUpperCase()) : null;
+}
+
 async function companyFromJobBoardLink(url) {
   const link = String(url || '');
   // Workday, SmartRecruiters, Workable, Breezy, JazzHR, Jobvite, iCIMS: the posting names its employer.
@@ -932,7 +940,7 @@ async function companyFromJobBoardLink(url) {
         } catch {
           return null;
         }
-      })()
+      })().then((name) => name || boardSlugName((greenhouse || lever || ashby)[1]))
     );
   }
   return boardNameCache.get(key);

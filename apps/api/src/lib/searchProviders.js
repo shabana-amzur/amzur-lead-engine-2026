@@ -157,20 +157,41 @@ function boardJobs(kind, board) {
   return boardCache.get(key);
 }
 
+// Board addresses to try when Google cut the address short ("jobs.ashbyhq.com
+// › ..."): from the company the title names ("Senior FullStack Engineer @ G2i
+// Inc." -> g2i, g2iinc, g2i-inc). The posting must be listed there, so a wrong
+// guess finds nothing (2026-12-15).
+const COMPANY_SUFFIX = /\s*,?\s+(inc|llc|ltd|limited|corp|corporation|co|company|gmbh|plc|technologies|technology|labs)\.?$/i;
+function boardGuesses(title) {
+  const named = String(title || '').match(/\s(?:@|at)\s+([^|–-]+?)\s*(?:\s[-–|]\s.*)?$/i);
+  if (!named) return [];
+  const full = named[1].trim().toLowerCase();
+  const short = full.replace(COMPANY_SUFFIX, '').trim();
+  const slugs = [short, full].flatMap((name) => [name.replace(/[^a-z0-9]+/g, ''), name.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')]);
+  return [...new Set(slugs)].filter((slug) => slug.length >= 2).slice(0, 4);
+}
+
+const CUT = /^(\.{3}|…)$|(\.{3}|…)$/;
+
 async function findOnJobBoard(displayedLink, title) {
   const greenhouse = (displayedLink || '').match(/greenhouse\.io\s*›\s*([^\s›]+)/i);
   const lever = (displayedLink || '').match(/lever\.co\s*›\s*([^\s›]+)/i);
   // Ashby: "jobs.ashbyhq.com › coderabbit".
   const ashby = (displayedLink || '').match(/ashbyhq\.com\s*›\s*([^\s›]+)/i);
   if (!greenhouse && !lever && !ashby) return null;
-  const jobs = await boardJobs(greenhouse ? 'greenhouse' : lever ? 'lever' : 'ashby', (greenhouse || lever || ashby)[1]);
+  const kind = greenhouse ? 'greenhouse' : lever ? 'lever' : 'ashby';
+  const shown = (greenhouse || lever || ashby)[1];
   const wanted = normalizeTitle(title);
   if (!wanted) return null;
-  const match =
+  const find = (jobs) =>
     jobs.find((job) => normalizeTitle(job.title) === wanted) ||
     jobs.find((job) => wanted.includes(normalizeTitle(job.title)) && normalizeTitle(job.title).length > 8) ||
     jobs.find((job) => normalizeTitle(job.title).includes(wanted) && wanted.length > 8);
-  return match ? match.url : null;
+  for (const board of CUT.test(shown) ? boardGuesses(title) : [shown]) {
+    const match = find(await boardJobs(kind, board));
+    if (match) return match.url;
+  }
+  return null;
 }
 
 // LinkedIn searches ("site:linkedin.com/posts (...)") -> "linkedin.com", else
@@ -417,4 +438,4 @@ async function searchWeb(query, options = {}) {
 
 const configuredProviders = () => PROVIDERS.filter((p) => p.key()).map((p) => p.name);
 
-module.exports = { searchWeb, configuredProviders, braveUsage, isNotALeadPage };
+module.exports = { boardGuesses, findOnJobBoard, searchWeb, configuredProviders, braveUsage, isNotALeadPage };
