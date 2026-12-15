@@ -66,13 +66,13 @@ test('hiring leads (Extended Team, IT Staffing) keep a longer window (decided 20
   assert.equal(archiveFor('Cloud'), 30);
   // A 25-day-old job ad still earns freshness points for Extended Team, none for ERP (IT Staffing: staffingScore.test.js).
   const postedAt = new Date(Date.now() - 25 * 86400000).toISOString();
-  const recencyOf = (lob) => scoreLead({ lob, intentSignal: 'Hiring', signals: { postedAt } }, { status: 'match' }).breakdown.find((b) => b.max === 15 && /Posted/.test(b.label)).points;
+  const recencyOf = (lob) => scoreLead({ lob, intentSignal: 'Hiring', signals: { postedAt } }, { status: 'match' }).breakdown.find((b) => b.max === 15 && /Posted|recency/.test(b.label)).points;
   assert.ok(recencyOf('Extended') > 0);
   assert.equal(recencyOf('ERP'), 0);
 });
 
 test('the ICP line names the service it was checked against', () => {
   const label = (lob) => scoreLead({ companyName: 'A', lob, signals: {} }, { status: 'match' }).breakdown.map((b) => b.label).find((l) => /ICP/.test(l));
-  assert.equal(label('Extended'), 'Matches the Extended Teams ICP');
+  assert.equal(label('Cloud'), 'Matches the Cloud & Managed Services ICP');
   assert.equal(label('ERP'), 'Matches the NetSuite ERP ICP');
 });

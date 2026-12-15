@@ -57,14 +57,15 @@ test('the lead: intent, score and service', () => {
   const vendor = { kind: 'vendor', quote: 'q', jobTitle: 'Software Development Manager' };
   assert.equal(outsideTeamIntent(vendor, vendor.jobTitle), 'Uses outside developers · hiring Software Development Manager');
   const lead = (outsideTeam) => ({ lob: 'Extended', intentSignal: 'x', signals: { geography: 'USA', sourceTitle: 'Software Engineer (contract)', tavilyUrl: 'https://job-boards.greenhouse.io/acme/jobs/123456', postedAt: new Date().toISOString(), outsideTeam } });
-  const intent = (o) => scoreLead(lead(o)).breakdown[0].points;
-  assert.equal(intent(vendor), 22);
-  assert.equal(intent({ ...vendor, kind: 'offshore' }), 16);
+  // Extended Team model (lib/extendedScore.js, 2026-12-15): outsourcing intent is the second category.
+  const intent = (o) => scoreLead(lead(o)).breakdown[1].points;
+  assert.equal(intent(vendor), 15); // names an outside partner 10 + already works with a vendor 5
+  assert.equal(intent({ ...vendor, kind: 'offshore' }), 5); // an offshore team only
   // Also on job sites the score doesn't know by address (Kooner, Workable).
   const workable = lead(vendor);
   workable.signals.tavilyUrl = 'https://apply.workable.com/kooner/j/FB01E09E4D/';
-  assert.equal(scoreLead(workable).breakdown[0].points, 22);
-  assert.ok(intent(undefined) <= 20);
+  assert.equal(scoreLead(workable).breakdown[1].points, 15);
+  assert.equal(intent(undefined), 0);
   const roles = [{ title: 'Software Engineer (contract)' }];
   assert.equal(staffingInstead(lead(vendor), 1, roles), false);
 });

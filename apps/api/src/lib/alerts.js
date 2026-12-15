@@ -19,8 +19,9 @@ const { shownInMainList } = require('./leadVisibility');
 const { isSalesLead } = require('./salesLeads');
 
 const HOT_SCORE = 75;
-// IT Staffing's High Priority starts at 80 (lib/staffingScore.js, 2026-12-14).
-const isHot = ({ lead, score }) => score >= (lead.lob === 'Staffing' ? 80 : HOT_SCORE);
+// IT Staffing's and Extended Team's own models: High Priority starts at 80
+// (lib/staffingScore.js 2026-12-14, lib/extendedScore.js 2026-12-15).
+const isHot = ({ score, classification }) => (classification ? classification.key === 'high' : score >= HOT_SCORE);
 // Both marketing inboxes (marketing@ added 2026-12-03) and Shabana (2026-12-07).
 const DEFAULT_TO = 'social@amzur.com, marketing@amzur.com, shabana.sheik@amzur.com';
 const DEFAULT_DASHBOARD = 'https://amzur-lead-engine-2026.vercel.app';
@@ -49,7 +50,8 @@ function alertLeads(leads, { includeAlerted = false } = {}) {
     .filter((lead) => includeAlerted || !(lead.signals && lead.signals.alertedAt))
     .map((lead) => {
       const icp = checkIcp(lead);
-      return { lead, icp, score: scoreLead(lead, icp).score };
+      const scored = scoreLead(lead, icp);
+      return { lead, icp, score: scored.score, classification: scored.classification || null };
     })
     .filter(({ lead, icp }) => shownInMainList(lead, icp))
     .sort((a, b) => b.score - a.score);

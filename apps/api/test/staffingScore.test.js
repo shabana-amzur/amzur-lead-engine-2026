@@ -83,7 +83,8 @@ test('contact score: the best person, and email only once it is revealed', () =>
 });
 
 test('other services keep the general score', () => {
-  const other = scoreLead({ companyName: 'Acme', lob: 'Extended', signals: {} }, { status: 'match' });
+  // Extended Team has its own model since 2026-12-15 (extendedScore.test.js).
+  const other = scoreLead({ companyName: 'Acme', lob: 'Cloud', signals: {} }, { status: 'match' });
   assert.equal(other.classification, undefined);
-  assert.ok(other.breakdown.some((b) => b.label === 'Matches the Extended Teams ICP'));
+  assert.ok(other.breakdown.some((b) => b.label === 'Matches the Cloud & Managed Services ICP'));
 });

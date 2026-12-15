@@ -8,6 +8,7 @@ import { Fragment, useState } from 'react';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import NotRelevantCheckbox from '@/components/NotRelevantCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
+import OutsourcingConfirmed from '@/components/OutsourcingConfirmed';
 import LeadNotes from '@/components/LeadNotes';
 import NotRelevantReason from '@/components/NotRelevantReason';
 import GoogleSignIn from '@/components/GoogleSignIn';
@@ -44,7 +45,7 @@ export default function LeadActionBar({ lead, onChange, embedded = false }: { le
           </span>
           <span className="text-sm text-gray-700 leading-tight">
             Lead score <span className="text-gray-400">/ 100</span>
-            {/* IT Staffing: the band and what to do next (API lib/staffingScore.js). */}
+            {/* IT Staffing and Extended Team: the band and what to do next (API lib/staffingScore.js, lib/extendedScore.js). */}
             {scoreClassLabel(lead) && (
               <span className={`ml-2 rounded px-1.5 py-0.5 text-xs font-medium ${scoreTone(lead, 'soft')}`}>{scoreClassLabel(lead)}</span>
             )}
@@ -72,6 +73,13 @@ export default function LeadActionBar({ lead, onChange, embedded = false }: { le
           {!user && <GoogleSignIn size="small" />}
         </div>
       </div>
+
+      {/* Extended Team: the team's own check that they outsource (+10, API lib/extendedScore.js, 2026-12-15). */}
+      {['Extended', 'Offshore'].includes(lead.lob) && lead.signals?.leadType !== 'inbound_form' && (
+        <div className="mt-2 border-t border-gray-100 pt-2">
+          <OutsourcingConfirmed lead={lead} onChange={onChange} />
+        </div>
+      )}
 
       {/* Lead status: only once the lead is verified (Follow-up stage removed, user 2026-12-15). */}
       {lead.signals?.workflow?.verified && (

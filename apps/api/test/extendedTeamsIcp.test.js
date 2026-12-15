@@ -29,12 +29,14 @@ test('Extended Teams: USA and Europe only', () => {
   assert.equal(checkIcp({ companyName: 'Acme Health', lob: 'Extended', employees: 400, signals: {} }).checks.size.status, 'match');
 });
 
-test('Extended Teams: UK / Nordics / Benelux score above the rest of Europe', () => {
-  const points = (location) =>
-    scoreLead({ companyName: 'A', lob: 'Offshore', signals: { geography: 'Europe', location } }, { status: 'unverified' }).breakdown.find((b) => b.max === 10).points;
-  assert.equal(points('London, United Kingdom'), 8);
-  assert.equal(points('Stockholm, Sweden'), 8);
-  assert.equal(points('Madrid, Spain'), 5);
+// Since 2026-12-15 (lib/extendedScore.js) only the USA earns location points;
+// European leads stay but rank lower (user chose "Keep Europe, USA gets 5 pts").
+test('Extended Teams: Europe is kept, only the USA earns the location points', () => {
+  const location = (geography, where) =>
+    scoreLead({ companyName: 'A', lob: 'Offshore', signals: { geography, location: where } }, { status: 'unverified' }).breakdown
+      .find((c) => c.label === 'Company profile & geography').signals[0].points;
+  assert.equal(location('Europe', 'London, United Kingdom'), 0);
+  assert.equal(location('USA', 'Austin, TX'), 5);
 });
 
 test('3+ open IT roles is a hiring signal; the counter skips non-IT roles and internships', () => {

@@ -26,6 +26,8 @@ const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityE
 const { assessEnquiry } = require('./inbound');
 const { icpRules } = require('./icp');
 const { scoreStaffing } = require('./staffingScore');
+// Extended Team and Offshore Extended Team have their own model too (user, 2026-12-15): lib/extendedScore.js.
+const { scoreExtended, EXTENDED_LOBS } = require('./extendedScore');
 const industryConfig = require('../config/industries.json');
 
 const PRIORITY_INDUSTRIES = new Set(industryConfig.industries.filter((i) => i.priority).map((i) => i.name));
@@ -191,6 +193,9 @@ function scoreLead(lead, icp) {
 
   if (lead.lob === 'Staffing' && signals.leadType !== 'inbound_form') {
     return scoreStaffing(lead, icp);
+  }
+  if (EXTENDED_LOBS.has(lead.lob) && signals.leadType !== 'inbound_form') {
+    return scoreExtended(lead, icp);
   }
 
   const [intent, intentLabel] = intentPoints(lead, signals);

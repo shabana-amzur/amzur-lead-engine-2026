@@ -1,5 +1,5 @@
-// Colours for a lead's score. IT Staffing has its own bands (API
-// lib/staffingScore.js, 2026-12-14): High Priority 80+, Qualified 60-79,
+// Colours for a lead's score. IT Staffing and Extended Team have their own bands (API
+// lib/staffingScore.js 2026-12-14, lib/extendedScore.js 2026-12-15): High Priority 80+, Qualified 60-79,
 // Potential 40-59, Low Priority under 40. Other services: 75+ / 55+ / below.
 type Tone = 'solid' | 'soft';
 
@@ -19,8 +19,8 @@ export function scoreTone(lead: any, tone: Tone): string {
   return tone === 'solid' ? 'bg-gray-400 text-white' : 'bg-red-100 text-red-800';
 }
 
-/** A high score: High Priority for IT Staffing, 75+ for other services. */
+/** A high score: High Priority for IT Staffing and Extended Team, 75+ for other services. */
 export const isHighScore = (lead: any) => (lead?.scoreClass ? lead.scoreClass.key === 'high' : lead?.leadScore >= 75);
 
-/** "Qualified", for IT Staffing leads only. */
+/** "Qualified", for IT Staffing and Extended Team leads only. */
 export const scoreClassLabel = (lead: any): string | null => lead?.scoreClass?.label || null;

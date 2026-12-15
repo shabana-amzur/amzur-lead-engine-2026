@@ -45,6 +45,7 @@ const { netsuiteOpportunity } = require('../lib/netsuiteOpportunity');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { netsuiteRelationship } = require('../lib/netsuiteRelationship');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { EXTENDED_LOBS } = require('../lib/extendedScore');
 const { isSalesLead, buildSalesLead, nextStepsStatus, cleanPerson, peopleOf, MAX_PEOPLE } = require('../lib/salesLeads');
 
 // A job posting's tech stack. Leads read before 2026-12-07 have none stored:
@@ -1209,6 +1210,21 @@ router.patch('/:id/workflow', async (req: AuthRequest, res: Response) => {
       workflow.vendorConfirmedAt = confirmed ? new Date().toISOString() : null;
       workflow.vendorConfirmedBy = confirmed ? who : null;
       workflow.vendorConfirmedByEmail = confirmed ? user.email : null;
+    }
+    // Extended Team: someone confirmed the company outsources development or works
+    // with an external partner (user, 2026-12-15). Counts in the score (lib/extendedScore.js).
+    if (body.outsourcingConfirmed !== undefined) {
+      if (!EXTENDED_LOBS.has(lead.lob)) return res.status(400).json({ error: 'Only Extended Team leads have an outsourcing check' });
+      const user = signedInUser(req);
+      if (!user) return res.status(401).json({ error: 'Sign in with Google to confirm outsourcing.' });
+      req.user = { userId: user.userId, email: user.email };
+      const confirmed = body.outsourcingConfirmed === true;
+      const who = user.name || user.email;
+      if (confirmed !== !!workflow.outsourcingConfirmed) entries.push(['outsourcing_confirmed', confirmed ? `Confirmed they outsource development (${who})` : `Outsourcing confirmation removed (${who})`]);
+      workflow.outsourcingConfirmed = confirmed;
+      workflow.outsourcingConfirmedAt = confirmed ? new Date().toISOString() : null;
+      workflow.outsourcingConfirmedBy = confirmed ? who : null;
+      workflow.outsourcingConfirmedByEmail = confirmed ? user.email : null;
     }
     // Follow-up on a verified lead: email sent, call scheduled (with whom) and
     // lead status. Needs Google sign-in and a verified lead (lib/followUp.js).

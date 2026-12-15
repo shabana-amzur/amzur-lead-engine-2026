@@ -82,20 +82,15 @@ const teamLead = (openItRoles, extra = {}) => ({
   intentSignal: 'Hiring 3 IT roles',
   signals: { tavilyUrl: 'https://job-boards.greenhouse.io/acme/jobs/1', geography: 'USA', openItRoles, ...extra },
 });
-const intentOf = (lead) => scoreLead(lead).breakdown[0]; // buying intent comes first (max 30)
+const intentOf = (lead) => scoreLead(lead).breakdown[0]; // the first category
 
-test('Extended Team score: same role beats different roles; extras add up to 30', () => {
-  const three = intentOf(teamLead({ itRoles: 3 }));
-  const ten = intentOf(teamLead({ itRoles: 10 }));
-  const same = intentOf(teamLead({ itRoles: 1, sameRole: { title: 'Python Developer', positions: 3 } }));
-  assert.ok(three.points < ten.points && ten.points < same.points, `${three.points} ${ten.points} ${same.points}`);
-  const all = intentOf(
-    teamLead(
-      { itRoles: 10, urgentRoles: 1, urgentWording: 'Immediate start', longOpenRoles: 2, longOpenDays: 90, itLocations: 4 },
-      { apollo: { company: { growth: { twelveMonths: 25 } } } }
-    )
-  );
-  assert.equal(all.points, 30);
+// Since 2026-12-15 Extended Team has its own model (lib/extendedScore.js): open IT
+// roles count as capacity (3+) and as expansion (5+).
+test('Extended Team score: open IT roles count as capacity and expansion', () => {
+  const need = (lead) => intentOf(lead).points; // engineering capacity / team expansion comes first (max 25)
+  assert.equal(need(teamLead({ itRoles: 1 })), 0);
+  assert.equal(need(teamLead({ itRoles: 3 })), 5);
+  assert.equal(need(teamLead({ itRoles: 10 })), 15);
 });
 
 test('job wording: stock options are a benefit, "direct hire only" is direct hiring', () => {
