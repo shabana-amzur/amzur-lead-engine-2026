@@ -103,14 +103,14 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite hiring signal',
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Exa found nothing here; back on Serper (Google) 2026-12-15
   },
   {
     query: 'site:greenhouse.io OR site:lever.co ("SuiteScript Developer" OR "SuiteCloud Developer" OR "NetSuite Implementation" OR "NetSuite Integration" OR "NetSuite Project Manager" OR "NetSuite Data Migration")',
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite hiring signal (implementation, integration, development)',
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Exa found nothing here; back on Serper (Google) 2026-12-15
   },
   // Extended Team job-board searches removed (user, 2026-12-13: "what is the
   // point of fetching them if those are direct hires"): companies hiring 3+ IT
@@ -161,7 +161,7 @@ const SEARCHES = [
     service: 'Legacy Modernization',
     requireLegacyTech: true,
     intent: 'Runs VB6 / Oracle Forms applications',
-    prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
+    prefer: 'serper', // Exa found nothing here; back on Serper (Google) 2026-12-15
   },
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
