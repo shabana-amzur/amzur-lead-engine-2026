@@ -420,7 +420,8 @@ export default function DashboardPage() {
     savedView.current = readSavedView();
     if (savedView.current) {
       setFilters({ ...NO_FILTERS, ...savedView.current.filters });
-      setActiveView(savedView.current.activeView || 'dashboard');
+      // Unverified NetSuite has no sidebar item any more (2026-12-15): back to the dashboard.
+      setActiveView(savedView.current.activeView === 'netsuite-unverified' ? 'dashboard' : savedView.current.activeView || 'dashboard');
     }
     setViewRestored(true);
   }, []);
@@ -493,7 +494,7 @@ export default function DashboardPage() {
   const verifiedView = activeView === 'verified';
   // "Unverified NetSuite": NetSuite leads not yet shown to be NetSuite users (2026-12-07).
   const netsuiteUnverifiedView = activeView === 'netsuite-unverified';
-  // "Use offshore teams": companies whose job ad shows they already work with an
+  // "Outsourcing prospects" (was "Use offshore teams"): companies whose job ad shows they already work with an
   // offshore or outside team, no current need stated (user, 2026-12-15).
   const offshoreUsersView = activeView === 'offshore-users';
   const listView = olderView ? 'older' : notRelevantView ? 'not_relevant' : verifiedView ? 'verified' : netsuiteUnverifiedView ? 'netsuite_unverified' : offshoreUsersView ? 'offshore_users' : null;
@@ -861,23 +862,15 @@ export default function DashboardPage() {
                       title: `Leads posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`,
                     })}
                     {item({ id: 'not-relevant', icon: 'x', label: 'Not relevant', count: notRelevantCount, active: notRelevantView, onClick: () => selectView('not-relevant'), title: 'Leads ticked as not relevant. Untick one to move it back.' })}
-                    {item({
-                      id: 'netsuite-unverified',
-                      icon: 'warning',
-                      label: 'Unverified NetSuite',
-                      count: netsuiteUnverifiedCount,
-                      active: netsuiteUnverifiedView,
-                      onClick: () => selectView('netsuite-unverified'),
-                      title: 'NetSuite leads not yet shown to use NetSuite themselves: kept out of All leads until checked',
-                    })}
+                    {/* Unverified NetSuite removed from the sidebar (user, 2026-12-15). */}
                     {item({
                       id: 'offshore-users',
                       icon: 'globe',
-                      label: 'Use offshore teams',
+                      label: 'Outsourcing prospects',
                       count: offshoreUsersCount,
                       active: offshoreUsersView,
                       onClick: () => selectView('offshore-users'),
-                      title: 'Companies whose job ads show they already work with an offshore or outside development team. No current need is stated.',
+                      title: 'Outsourcing prospects: companies whose job ads show they already work with an offshore or outside development team. No current need is stated.',
                     })}
                     {item({ id: 'searches', icon: 'search', label: 'Searches', active: false, onClick: () => router.push('/dashboard/searches'), title: 'How each lead search performs: runs, results and the leads it found' })}
                   </>
@@ -989,7 +982,7 @@ export default function DashboardPage() {
           {/* Header */}
           <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
             <div>
-              <h1 className="text-xl font-semibold text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : netsuiteUnverifiedView ? 'Unverified NetSuite leads' : offshoreUsersView ? 'Companies that use offshore teams' : 'Lead Discovery Dashboard'}</h1>
+              <h1 className="text-xl font-semibold text-gray-900">{olderView ? 'Older leads' : notRelevantView ? 'Not relevant leads' : verifiedView ? 'Verified leads' : netsuiteUnverifiedView ? 'Unverified NetSuite leads' : offshoreUsersView ? 'Outsourcing prospects' : 'Lead Discovery Dashboard'}</h1>
               <p className="text-sm text-gray-500 mt-1">
                 {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 {olderView
@@ -1260,7 +1253,7 @@ export default function DashboardPage() {
                 : netsuiteUnverifiedView
                   ? 'Unverified NetSuite'
                   : offshoreUsersView
-                  ? 'Use offshore teams'
+                  ? 'Outsourcing prospects'
                   : olderView
                   ? `Posted ${leadsData?.olderWindow?.from ?? 20}–${leadsData?.olderWindow?.to ?? 30} days ago`
                   : `Last ${leadsData?.recentDays ?? 20} days (hiring leads: ${leadsData?.hiringWindow?.current ?? 45})`;
