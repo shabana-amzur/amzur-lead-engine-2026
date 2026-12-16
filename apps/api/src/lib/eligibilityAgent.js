@@ -45,6 +45,7 @@ const { ashbyPosting } = require('./jobBoard');
 const { boardWorkLocation } = require('./boardWorkLocation');
 const { checkIcp } = require('./icp');
 const { isSalesLead } = require('./salesLeads');
+const { restoredByTeam } = require('./notRelevant');
 
 // 2: the buyer check names what the organisation sells first (v1 passed SaaS
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
@@ -380,9 +381,25 @@ function currentEligibility(lead, now = Date.now()) {
   const stored = lead?.signals?.eligibility;
   if (!stored || !stored.checks) return null;
   const rules = ruleFindings(lead, now);
-  if (!rules.timing || stored.checks.timing?.status === 'fail') return stored;
-  const checks = { ...stored.checks, timing: rules.timing };
-  return { ...stored, checks, verdict: verdictOf(checks) };
+  const result = !rules.timing || stored.checks.timing?.status === 'fail'
+    ? stored
+    : { ...stored, checks: { ...stored.checks, timing: rules.timing }, verdict: verdictOf({ ...stored.checks, timing: rules.timing }) };
+  return keptByTeam(lead, result);
+}
+
+// A lead the team chose to keep (verified by marketing, or moved back after a
+// cleanup) is not shown as "Not eligible" (user, 2026-12-16: G2i showed
+// "Qualified" on the dashboard and "Not eligible" on its page). The failed
+// checks stay visible; the verdict becomes Needs review.
+function keptByTeam(lead, result) {
+  if (result.verdict !== 'not_eligible') return result;
+  if (!lead?.signals?.workflow?.verified && !restoredByTeam(lead)) return result;
+  return {
+    ...result,
+    verdict: 'needs_review',
+    keptByTeam: true,
+    summary: `Kept by the team. The check found: ${String(result.summary || 'a reason Amzur may not be able to apply').replace(/^Not eligible:\s*/i, '')}`,
+  };
 }
 
 /**

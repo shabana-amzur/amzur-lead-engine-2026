@@ -147,3 +147,19 @@ test('non-profits and public bodies outside the USA are never buyers (Wikimedia,
   assert.equal((await run(abroad(school), 'public_sector')).checks.buyer.status, 'pass');
   assert.equal((await run(abroad(bus), 'public_sector')).checks.buyer.status, 'fail');
 });
+
+test('a lead the team kept shows Needs review, not Not eligible', () => {
+  const pass = { status: 'pass' };
+  const eligibility = {
+    verdict: 'not_eligible',
+    summary: 'Not eligible: a staffing firm.',
+    checks: { opportunity: pass, timing: pass, buyer: { status: 'fail' }, service: pass, requirements: pass, contact: pass },
+  };
+  const lead = (workflow) => ({ signals: { postedAt: new Date().toISOString(), eligibility, ...(workflow ? { workflow } : {}) } });
+  assert.equal(currentEligibility(lead()).verdict, 'not_eligible');
+  const restored = currentEligibility(lead({ status: 'new', cleanup: { at: '2026-12-16' } }));
+  assert.equal(restored.verdict, 'needs_review');
+  assert.equal(restored.summary, 'Kept by the team. The check found: a staffing firm.');
+  assert.equal(currentEligibility(lead({ verified: true })).verdict, 'needs_review');
+  assert.equal(currentEligibility(lead({ status: 'not_relevant', cleanup: { at: '2026-12-16' } })).verdict, 'not_eligible');
+});
