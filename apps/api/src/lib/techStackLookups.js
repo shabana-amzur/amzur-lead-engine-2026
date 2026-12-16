@@ -11,7 +11,7 @@
 // Apollo's profile, the third source, comes from lib/autoEnrichCompanies.js.
 // CommonJS so scripts and tests can use it.
 const { jobBoardOf, boardJobs, boardUrl, findCareersBoard, boardStack } = require('./jobBoard');
-const { scanWebsite } = require('./websiteTech');
+const { scanWebsite, scannerAvailable } = require('./websiteTech');
 const { checkIcp } = require('./icp');
 const { shownInMainList } = require('./leadVisibility');
 const { isSalesLead } = require('./salesLeads');
@@ -22,7 +22,8 @@ const websiteOf = (lead) => lead.signals?.company?.website || lead.signals?.apol
 const unnamed = (lead) => lead.signals?.leadType === 'linkedin_post' && !websiteOf(lead) && !lead.signals?.apollo?.company;
 
 const needsBoard = (lead) => !lead.signals?.boardStack && !lead.signals?.openItRoles?.stackRule && !unnamed(lead);
-const needsWebsite = (lead) => !lead.signals?.websiteTech && !!websiteOf(lead);
+// Only when the scanner can run here (it needs Node 20.19+), so a lead isn't marked unreadable for nothing.
+const needsWebsite = (lead) => !lead.signals?.websiteTech && !!websiteOf(lead) && scannerAvailable();
 
 /** Leads with a source not read yet, newest first. */
 function leadsToRead(leads) {

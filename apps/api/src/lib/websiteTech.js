@@ -7,7 +7,22 @@
 // and keeps history. Saved as signals.websiteTech (lib/websiteTechLookups.js).
 // CommonJS so scripts and tests can use it.
 const axios = require('axios');
-const wappalyzer = require('simple-wappalyzer');
+// The scanner itself loads only when a scan runs: one of its parts (htmlparser2)
+// is an ES module that older Node versions can't require(), and loading it with
+// the API took the whole API down on Vercel (2026-12-16). The fingerprint data
+// below is plain JSON and always loads.
+let scanner;
+function loadScanner() {
+  if (scanner === undefined) {
+    try {
+      scanner = require('simple-wappalyzer');
+    } catch (error) {
+      console.error('Website scanner unavailable:', error.code || error.message);
+      scanner = null;
+    }
+  }
+  return scanner;
+}
 const TECHNOLOGIES = require('simple-wappalyzer/src/technologies.json');
 const CATEGORIES = require('simple-wappalyzer/src/categories.json');
 
@@ -49,7 +64,8 @@ const categoryName = (id) => CATEGORIES[id]?.name || null;
  */
 async function scanWebsite(website) {
   const url = homepage(website);
-  if (!url) return null;
+  const wappalyzer = loadScanner();
+  if (!url || !wappalyzer) return null;
   let response;
   try {
     response = await axios.get(url, {
@@ -79,4 +95,7 @@ async function scanWebsite(website) {
   };
 }
 
-module.exports = { scanWebsite, describe, homepage };
+/** Whether the scanner can run on this Node version. */
+const scannerAvailable = () => !!loadScanner();
+
+module.exports = { scanWebsite, describe, homepage, scannerAvailable };
