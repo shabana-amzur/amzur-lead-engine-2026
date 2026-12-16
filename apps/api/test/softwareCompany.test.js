@@ -28,3 +28,12 @@ test('acquisition news: "AI-assisted ... platform" companies are software compan
   assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'Hospitals and Health Care', description: 'A community hospital network serving Ohio since 1920.' })), null);
   assert.equal(softwareCompanyReason(co({ linkedinIndustry: 'Wholesale', description: 'A food distributor using AI-powered forecasting across 40 warehouses.' })), null);
 });
+
+test('Extended Team: small software companies count, large or unknown-size ones do not', () => {
+  const { extendedSoftwareReason } = require('../src/lib/techCompany');
+  const software = (employees) => ({ signals: { company: { linkedinIndustry: 'Software Development', ...(employees ? { employees } : {}) } } });
+  assert.equal(extendedSoftwareReason(software(120)), null);
+  assert.match(extendedSoftwareReason(software(2500)), /2,500 employees/);
+  assert.match(extendedSoftwareReason(software(null)), /size unknown/);
+  assert.equal(extendedSoftwareReason({ signals: { company: { linkedinIndustry: 'Manufacturing', employees: 5000 } } }), null);
+});

@@ -31,7 +31,7 @@ const { LOB_SERVICES } = require('../src/config/lobServices');
 const { hiringIntent } = require('../src/lib/jobIntent');
 const { staffingInstead } = require('../src/lib/teamThreshold');
 const { extendedProspect } = require('../src/lib/hiringSignals');
-const { softwareCompanyReason } = require('../src/lib/techCompany');
+const { extendedSoftwareReason } = require('../src/lib/techCompany');
 const { isSalesLead } = require('../src/lib/salesLeads');
 
 const prisma = new PrismaClient();
@@ -130,7 +130,7 @@ async function main() {
             : counted.itRoles >= 3 ? `${base} · ${counted.itRoles} open IT roles` : base;
         // IT Staffing companies with a team of IT roles and outside help are also
         // Extended Team prospects (2026-12-13); recomputed on every recount.
-        const prospect = lead.lob === 'Staffing' || toStaffing ? extendedProspect(counted, softwareCompanyReason(lead)) : null;
+        const prospect = lead.lob === 'Staffing' || toStaffing ? extendedProspect(counted, extendedSoftwareReason(lead)) : null;
         const { extendedProspect: _oldProspect, ...rest } = s;
         const before = s.openItRoles ? s.openItRoles.itRoles : '-';
         console.log(`Open IT roles: ${lead.companyName} ${before} -> ${counted.itRoles} of ${counted.totalRoles}, ${counted.salesforceRoles} Salesforce and ${counted.sapRoles} SAP left out (${counted.boardUrl}) | ${intentSignal}${toStaffing ? ' | Extended Team -> IT Staffing (fewer than 3 IT roles)' : ''}${prospect ? ` | also an Extended Team prospect: ${prospect.reason}` : ''}${dryRun ? ' (DRY RUN)' : ''}`);

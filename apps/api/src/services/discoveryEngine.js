@@ -29,7 +29,7 @@ import { validatePendingLeads } from '../lib/eligibilityAgent';
 import { enrichNewLeads } from '../lib/autoEnrichCompanies';
 import { resolveNewsLinks, findStory } from '../lib/newsArticle';
 import { checkCompany } from '../lib/companyMatch';
-import { techCompanyReason, softwareCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
+import { techCompanyReason, softwareCompanyReason, extendedSoftwareReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
 import { rfpReason } from '../lib/rfpFilter';
@@ -1787,9 +1787,10 @@ export async function discoverFundedLeads(seenCompanies) {
         if (techFunded) {
           return skip(`${techFunded}`);
         }
-        // Software / SaaS companies are no Extended Team opportunity (2026-12-13);
-        // for other services (AI, Application Development ...) they still count.
-        const softwareFunded = lob === 'Extended' ? softwareCompanyReason({ signals: { company: fundedCompany } }) : null;
+        // Large software / SaaS companies are no Extended Team opportunity (2026-12-13;
+        // under 1,000 employees they count again, 2026-12-16); for other services
+        // (AI, Application Development ...) they all count.
+        const softwareFunded = lob === 'Extended' ? extendedSoftwareReason({ signals: { company: fundedCompany } }) : null;
         if (softwareFunded) {
           return skip(`${softwareFunded}: not an Extended Team opportunity`);
         }
@@ -2760,9 +2761,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             console.log(`   ↪️  ${companyName}: ${region}, filed as ${lob}`);
           }
         }
-        // Software / SaaS companies are no Extended Team opportunity (user,
-        // 2026-12-13): they have large in-house engineering teams.
-        const softwareTeam = (lob === 'Extended' || lob === 'Offshore') && !netsuiteHire ? softwareCompanyReason({ signals: { company: companyInfo } }) : null;
+        // Large software / SaaS companies are no Extended Team opportunity (user,
+        // 2026-12-13): they have large in-house engineering teams. Under 1,000
+        // employees they count again (2026-12-16, lib/techCompany.js).
+        const softwareTeam = (lob === 'Extended' || lob === 'Offshore') && !netsuiteHire ? extendedSoftwareReason({ signals: { company: companyInfo } }) : null;
         if (softwareTeam) {
           console.log(`   ⏭️  Skipped: ${companyName} (${softwareTeam}: not an Extended Team opportunity)`);
           return;
@@ -2798,7 +2800,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         }
         // An IT Staffing company with a team's worth of IT roles and outside help is
         // also an Extended Team prospect (user, 2026-12-13): flagged, still IT Staffing.
-        const extendedTeam = lob === 'Staffing' && hiringType && itOpen ? extendedProspect(itOpen, softwareCompanyReason({ signals: { company: companyInfo } })) : null;
+        const extendedTeam = lob === 'Staffing' && hiringType && itOpen ? extendedProspect(itOpen, extendedSoftwareReason({ signals: { company: companyInfo } })) : null;
         if (extendedTeam) console.log(`   ➕ Also an Extended Team prospect: ${extendedTeam.reason}`);
         // Ideal customer profile for the lead's service (lib/icp.js), established business.
         const icp = checkIcp({

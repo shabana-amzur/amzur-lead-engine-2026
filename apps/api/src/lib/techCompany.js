@@ -77,4 +77,21 @@ function softwareCompanyReason(lead) {
   return match ? `software / SaaS company ("${match[0]}")` : null;
 }
 
-module.exports = { techCompanyReason, isSaasProduct, softwareCompanyReason, IT_SERVICES_LINKEDIN_INDUSTRY };
+// Small software companies count for Extended Team again (user, 2026-12-16,
+// after reading Amzur's case studies: EVoke, Ascent OS, Trxade, Fluid Truck and
+// the inventory-software clients are small software companies that bought a
+// dedicated team). Large ones (GitLab, Coinbase: the 2026-12-13 scan) run big
+// in-house teams and stay out, and so do those whose size isn't known.
+const SMALL_SOFTWARE_EMPLOYEES = 1000;
+
+/** Why a software company is no Extended Team opportunity (1,000+ employees or size unknown), or null. */
+function extendedSoftwareReason(lead) {
+  const reason = softwareCompanyReason(lead);
+  if (!reason) return null;
+  const s = (lead && lead.signals) || {};
+  const employees = Number((s.company && s.company.employees) || (s.apollo && s.apollo.company && s.apollo.company.employees) || (lead && lead.employees)) || null;
+  if (employees && employees < SMALL_SOFTWARE_EMPLOYEES) return null;
+  return employees ? `${reason}, ${employees.toLocaleString('en-US')} employees` : `${reason}, size unknown`;
+}
+
+module.exports = { techCompanyReason, isSaasProduct, softwareCompanyReason, extendedSoftwareReason, SMALL_SOFTWARE_EMPLOYEES, IT_SERVICES_LINKEDIN_INDUSTRY };
