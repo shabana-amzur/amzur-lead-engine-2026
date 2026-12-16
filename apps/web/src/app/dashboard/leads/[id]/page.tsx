@@ -25,6 +25,7 @@ import NetSuiteHiringPanel from '@/components/NetSuiteHiringPanel';
 import { CaseStudyMatch, OutreachSequence, WhyNowTimeline } from '@/components/LeadPanels';
 import ApolloContacts, { ApolloCompanyButton } from '@/components/ApolloContacts';
 import CompanyIntelligence from '@/components/CompanyIntelligence';
+import TechStackProfile, { TechStackSummary } from '@/components/TechStack';
 import IndiaPresence from '@/components/IndiaPresence';
 import LinkedInAuthor from '@/components/LinkedInAuthor';
 import PostSnapshot from '@/components/PostSnapshot';
@@ -51,6 +52,7 @@ const TABS = [
   { id: 'overview', label: 'What they need' },
   { id: 'apply', label: 'Can Amzur apply?' },
   { id: 'company', label: 'Company intelligence' },
+  { id: 'tech', label: 'Tech stack' },
   { id: 'india', label: 'India presence' },
   { id: 'approach', label: 'Approach' },
   { id: 'source', label: 'Source' },
@@ -806,6 +808,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   {companyKnown && <ApolloCompanyButton lead={lead} onChange={() => mutate()} />}
                 </section>
               )}
+              {/* What the company runs, and the legacy systems to pitch (2026-12-16). */}
+              <TechStackSummary stack={(lead as any).companyStack} onOpen={() => selectTab('tech')} />
                 <section className="bg-white border border-gray-200 rounded-lg p-5">
                   <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Who to contact</h2>
                   {fromWebsite && <InboundContact lead={lead} />}
@@ -1004,6 +1008,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         )}
 
         {/* Source: where and when it was found, and the timeline. */}
+        {tab === 'tech' && <TechStackProfile stack={(lead as any).companyStack} company={company} />}
+
         {tab === 'source' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 space-y-4">

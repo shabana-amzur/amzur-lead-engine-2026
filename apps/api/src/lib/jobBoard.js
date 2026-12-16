@@ -12,6 +12,7 @@ const { roleKey, distinctRoles } = require('./distinctRoles');
 const { boardHiringSignals } = require('./hiringSignals');
 const { classifyHiring } = require('./hiringType');
 const { INDIA_PLACE } = require('./indiaPlaces');
+const { legacyIn } = require('./legacyTech');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -201,6 +202,18 @@ function techStack(text, max = MAX_STACK) {
     .map((tech) => tech.name);
 }
 
+const MAX_COMPANY_STACK = 15;
+
+/** The board's stack and legacy systems, from every posting's text. */
+function boardStack(jobs) {
+  const text = (jobs || []).map((job) => job.text || '').join('\n');
+  const legacy = [];
+  for (const job of jobs || []) {
+    for (const name of legacyIn(job.text)) if (!legacy.some((found) => found.name === name)) legacy.push({ name, title: job.title || null, url: job.url || null });
+  }
+  return { companyStack: techStack(text, MAX_COMPANY_STACK), legacy, stackRule: 'board-v1' };
+}
+
 /**
  * The postings on a board counted as IT roles: IT titles, not hardware work,
  * and (unless asked) not Salesforce or SAP roles, which Amzur doesn't do.
@@ -315,6 +328,11 @@ async function openItRoles(url) {
     netsuitePostings: netsuite.length,
     netsuiteTitles: distinctNetsuite.slice(0, MAX_ROLES_KEPT).map((role) => role.title),
     totalRoles: jobs.length,
+    // The company's stack from every posting on the board, IT or not (a finance
+    // job naming QuickBooks, an ops job naming AS/400), most-mentioned first, and
+    // the legacy systems with the first job that names each (lead page Tech stack
+    // box, lib/companyStack.js, 2026-12-16).
+    ...boardStack(jobs),
     roles: distinct.slice(0, MAX_ROLES_KEPT).map((role, index) => {
       const job = firstJob.get(role.key);
       const signals = hiring.roles[index];
@@ -399,4 +417,4 @@ async function ashbyPosting(url, { timeout = TIMEOUT_MS } = {}) {
   return jobs.find((job) => String(job.id).toLowerCase() === match[2].toLowerCase()) || null;
 }
 
-module.exports = { openItRoles, itBoardJobs, roleKey, distinctRoles, countItRoles, jobBoardOf, boardJobs, forgetBoard, boardUrl, slugsFor, findCareersBoard, ashbyPosting, techStack };
+module.exports = { boardStack, openItRoles, itBoardJobs, roleKey, distinctRoles, countItRoles, jobBoardOf, boardJobs, forgetBoard, boardUrl, slugsFor, findCareersBoard, ashbyPosting, techStack };

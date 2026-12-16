@@ -41,6 +41,8 @@ const { currentEligibility, checkEligibility, modelUnavailable } = require('../l
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { techStack } = require('../lib/jobBoard');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { companyStack } = require('../lib/companyStack');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { netsuiteOpportunity } = require('../lib/netsuiteOpportunity');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { netsuiteRelationship } = require('../lib/netsuiteRelationship');
@@ -437,7 +439,9 @@ router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) =>
       return res.status(404).json({ error: 'Lead not found' });
     }
 
-    res.json({ lead: isSalesLead(lead) ? { ...withChecks(lead), nextStepsStatus: nextStepsStatus(lead) } : withChecks(lead) });
+    // The company's tech stack and legacy systems (lib/companyStack.js, lead page only).
+    const shown = { ...withChecks(lead), companyStack: companyStack(lead) };
+    res.json({ lead: isSalesLead(lead) ? { ...shown, nextStepsStatus: nextStepsStatus(lead) } : shown });
   } catch (error) {
     console.error('Error fetching lead:', error);
     res.status(500).json({ error: 'Failed to fetch lead', code: (error as any)?.code ?? (error as any)?.errorCode ?? (error as any)?.name });

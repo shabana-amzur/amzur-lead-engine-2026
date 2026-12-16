@@ -24,6 +24,7 @@
     "node-cron": "^4.2.1",
     "nodemailer": "^7.0.13",
     "openai": "^6.42.0",
+    "simple-wappalyzer": "2.0.4",
     "turbo": "2.9.17"
   },
   "devDependencies": {

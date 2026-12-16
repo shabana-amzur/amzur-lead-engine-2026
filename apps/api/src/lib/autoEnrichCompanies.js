@@ -7,9 +7,12 @@
 // when Apollo finds the company, none when it doesn't).
 //
 // The weekly budget counts the automatic lookups that found a company in the
-// last 7 days (signals.apolloAuto). Each lead is tried once. Only companies
-// whose size is unknown (user, 2026-12-07: the size decides whether a lead is
-// worth any more work); USA leads first (the priority region), then the newest.
+// last 7 days (signals.apolloAuto). Each lead is tried once. Companies whose
+// size is unknown first (user, 2026-12-07: the size decides whether a lead is
+// worth any more work), then every other lead the dashboard shows, for the
+// company's tech stack (user, 2026-12-16: "Tech stack that company is using ...
+// by knowing this we can pitch them legacy modernization"; the lead page's Tech
+// stack box). USA leads first (the priority region), then the newest.
 // Until then the eligibility agent waits (needsCheck in lib/eligibilityAgent.js). Lookups by hand on the lead page are
 // not counted here.
 // CommonJS so scripts and tests can use it.
@@ -61,12 +64,19 @@ function leadsToEnrich(leads) {
       const s = lead.signals || {};
       if (s.leadType === 'inbound_form' || isSalesLead(lead) || s.apollo?.company || s.apolloAuto || !verifiedWebsite(s)) return false;
       const icp = checkIcp(lead);
-      // Only to learn the size: a company whose size is already known isn't looked up.
       // Unverified NetSuite leads too: the company profile is what can verify them.
-      return icp.checks.size.status === 'unknown' && shownInMainList(lead, icp, { allowUnverifiedNetSuite: true });
+      // Outside the ICP (size known and wrong): not worth a credit.
+      return icp.status !== 'outside' && shownInMainList(lead, icp, { allowUnverifiedNetSuite: true });
     })
-    // USA first (the priority region), then the newest.
-    .sort((a, b) => (b.signals?.geography === 'USA') - (a.signals?.geography === 'USA') || new Date(b.discoveredAt) - new Date(a.discoveredAt));
+    .map((lead) => ({ lead, sizeUnknown: checkIcp(lead).checks.size.status === 'unknown' }))
+    // Size unknown first, then USA (the priority region), then the newest.
+    .sort(
+      (a, b) =>
+        b.sizeUnknown - a.sizeUnknown ||
+        (b.lead.signals?.geography === 'USA') - (a.lead.signals?.geography === 'USA') ||
+        new Date(b.lead.discoveredAt) - new Date(a.lead.discoveredAt)
+    )
+    .map(({ lead }) => lead);
 }
 
 /** The lead's update for an Apollo profile (or for "Apollo doesn't know it"). */

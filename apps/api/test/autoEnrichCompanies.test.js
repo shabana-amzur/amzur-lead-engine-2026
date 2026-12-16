@@ -69,3 +69,13 @@ test('the AI eligibility check waits for the company size and skips companies ou
   // Too big for IT Staffing: never.
   assert.equal(needsCheck(base({ employees: 50000, signals: { company: { website: 'https://acme.com' } } })), false);
 });
+
+test('companies of known size are looked up too, after the unknown sizes (tech stack, 2026-12-16)', () => {
+  const { leadsToEnrich } = require('../src/lib/autoEnrichCompanies');
+  const posted = new Date().toISOString();
+  const lead = (id, over = {}) => ({ id, companyName: id, lob: 'Staffing', discoveredAt: posted, ...over, signals: { geography: 'USA', postedAt: posted, company: { website: `https://${id}.com` }, ...(over.signals || {}) } });
+  const known = lead('known', { employees: 300 });
+  const unknown = lead('unknown');
+  const done = lead('done', { signals: { apolloAuto: { at: posted, found: true } } });
+  assert.deepEqual(leadsToEnrich([known, unknown, done]).map((l) => l.id), ['unknown', 'known']);
+});

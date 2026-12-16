@@ -27,6 +27,7 @@ import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../l
 import { sendScanAlert } from '../lib/alerts';
 import { validatePendingLeads } from '../lib/eligibilityAgent';
 import { enrichNewLeads } from '../lib/autoEnrichCompanies';
+import { readTechStacks } from '../lib/techStackLookups';
 import { resolveNewsLinks, findStory } from '../lib/newsArticle';
 import { checkCompany } from '../lib/companyMatch';
 import { techCompanyReason, softwareCompanyReason, extendedSoftwareReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
@@ -3104,6 +3105,14 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     return { looked: 0, found: 0, creditsLeft: 0 };
   });
   console.log(`🏢 Apollo: ${enriched.found} companies found of ${enriched.looked} looked up, ${enriched.creditsLeft} credits left this week${enriched.skipped ? ` (${enriched.skipped})` : ''}`);
+
+  // Tech stack from each company's website and own job ads, for the lead page's
+  // Tech stack (lib/techStackLookups.js, free, 2026-12-16). A failure never fails the scan.
+  const stacks = await readTechStacks(prisma, { limit: 10, until: scanRun.startedAt.getTime() + 210000, log: () => {} }).catch((error) => {
+    console.error('Tech stack lookups failed:', error.message);
+    return { looked: 0, boards: 0, websites: 0, legacy: 0 };
+  });
+  console.log(`🧰 Tech stacks: ${stacks.looked} companies, ${stacks.websites} websites read, ${stacks.boards} job boards found, ${stacks.legacy} with legacy systems`);
 
   // Google News leads: the publisher's own article for "View original" (lib/newsArticle.js),
   // one free Brave search per lead, once. A failure never fails the scan.
