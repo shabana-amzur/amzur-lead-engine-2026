@@ -539,7 +539,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           )}
           <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
-              {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia) && (t.id !== 'apply' || !fromWebsite)).map((t) => (
+              {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia) && (t.id !== 'apply' || !fromWebsite) && (t.id !== 'tech' || !!(lead as any).companyStack)).map((t) => (
                 <button
                   key={t.id}
                   onClick={() => selectTab(t.id)}

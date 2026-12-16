@@ -1,6 +1,6 @@
 // NetSuite ERP ICP (Amzur Marketing ICP sheet, decided 2026-12-01):
 // 50-1,000 employees (up to 2,000 allowed; under 50 / over 2,000 ruled out),
-// $10M-$100M revenue, finance buyers; regions USA, UAE, Europe and Africa
+// $5M-$200M revenue (ceiling $100M until 2026-12-16), finance buyers; regions USA, UAE, Europe and Africa
 // (tier 1 South Africa, Nigeria, Kenya, Egypt; tier 2 Morocco, Ghana,
 // Mauritius, Cote d'Ivoire), Africa for ERP only.
 const test = require('node:test');
@@ -18,9 +18,10 @@ test('NetSuite ERP: employee band 50-1,000, allowed up to 2,000', () => {
   assert.equal(size('ERP', 2500), 'outside');
 });
 
-test('NetSuite ERP: revenue $10M-$100M; other services keep $10M-$200M', () => {
+test('NetSuite ERP: revenue $5M-$200M (DHR Global at $185M fits, 2026-12-16)', () => {
   assert.equal(size('ERP', null, 60e6), 'match');
-  assert.equal(size('ERP', null, 150e6), 'outside');
+  assert.equal(size('ERP', null, 185e6), 'match');
+  assert.equal(size('ERP', null, 250e6), 'outside');
   assert.equal(size('Cloud', null, 150e6), 'match');
 });
 

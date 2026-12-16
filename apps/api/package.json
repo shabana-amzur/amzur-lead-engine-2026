@@ -25,7 +25,9 @@
     "nodemailer": "^7.0.13",
     "openai": "^6.42.0",
     "simple-wappalyzer": "2.0.4",
-    "turbo": "2.9.17"
+    "tough-cookie": "6.1.1",
+    "turbo": "2.9.17",
+    "wappalyzer-core": "6.10.66"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

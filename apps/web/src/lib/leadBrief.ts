@@ -347,15 +347,42 @@ const SERVICE_WORDS: Record<string, string> = {
   'Offshore Extended Team': 'offshore engineering teams',
 };
 export const serviceWords = (service: string) => SERVICE_WORDS[service] || service;
+// The same, in the formal register used for new C-level leaders ("NetSuite and ERP initiatives").
+const formalServiceWords = (service: string) => serviceWords(service).replace(/ work$/, ' initiatives');
 
 // "BitGo Appoints Lee Hansen as Chief Financial Officer" -> "Lee Hansen".
 export function appointee(headline: string): string | null {
   // Verbs and descriptors lower-case, so only names stay capitalised ("Appoints FIS Veteran Randy Guy as").
-  const text = clean(headline).replace(/\b(appoints|names|hires|taps|welcomes|promotes|elevates|announces|veteran|executive|former|industry)\b/gi, (word) => word.toLowerCase());
-  const match =
-    text.match(/\b(?:appoints|names|hires|taps|welcomes|promotes|elevates|announces)\s+(?:[A-Z][\w.'’-]+\s+)?(?:veteran\s+|executive\s+)?([A-Z][\w.'’-]+(?:\s+[A-Z][\w.'’-]+){1,2})\s+(?:as|to)\b/) ||
-    text.match(/^([A-Z][\w.'’-]+(?:\s+[A-Z][\w.'’-]+){1,2})\s+(?:joins|named|appointed|to lead|takes the helm)\b/);
-  return match ? match[1] : null;
+  const text = clean(headline).replace(
+    /\b(appoints|names|hires|taps|welcomes|promotes|elevates|announces|joins|named|appointed|veteran|executive|former|industry|new)\b/gi,
+    (word) => word.toLowerCase()
+  );
+  // A run of capitalised words, accents included ("Björn Källén", "Erik R. Watson").
+  const W = "\\p{Lu}[\\p{L}.'’-]*";
+  const run = `(${W}(?:\\s+${W}){1,5}?)`;
+  const verb = '(?:appoints|names|hires|taps|welcomes|promotes|elevates)';
+  const role = '(?:[Cc]hief|C[A-Z]{1,3}O\\b|[Pp]resident)';
+  const patterns = [
+    // "Wallbox appoints Javier Pujol as New Chief Financial Officer", "appoints Claus Österbauer to ..."
+    new RegExp(`\\b${verb}\\s+${run}\\s+(?:as|to)\\b`, 'u'),
+    // "Rent the Runway appoints Chris Teufel Chief Technology Officer"
+    new RegExp(`\\b${verb}\\s+${run}\\s+${role}`, 'u'),
+    // "Jane Smith joins Acme as CIO", "Gabriel Dalmau has been appointed as CFO"
+    new RegExp(`^${run}\\s+(?:joins|named|appointed|has been appointed|is appointed|to lead|takes the helm)\\b`, 'u'),
+    // The name right before "as Chief ...": "... Gilead Sciences executive Robert Mecca as Chief Financial Officer"
+    new RegExp(`${run}\\s+as\\s+(?:its\\s+|the\\s+|new\\s+)*${role}`, 'u'),
+  ];
+  for (const [i, pattern] of patterns.entries()) {
+    if (i === 3 && !new RegExp(`\\b${verb}\\b`).test(text)) break;
+    const match = text.match(pattern);
+    if (!match) continue;
+    let words = match[1].split(/\s+/).filter((w) => !/^(Mr|Ms|Mrs|Dr|Prof)\.?$/.test(w));
+    // A company or old title before the name ("FIS", "Dave & Buster's CIO").
+    while (words.length > 2 && /^[\p{Lu}\d&]+$/u.test(words[0])) words.shift();
+    if (words.length > 3) words = words.slice(-2);
+    if (words.length >= 2 && !words.some((w) => /^C[A-Z]{1,3}O$/.test(w))) return words.join(' ');
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- the brief -
@@ -395,7 +422,31 @@ export type BriefContext = {
   // LinkedIn: asking for a company to do the work rather than a product; what Amzur does for it.
   providerAsk: boolean;
   does: string;
+  // A newly appointed C-level leader (CFO, CTO, CIO...): the first email to
+  // them is a congratulations, not a pitch (user, 2026-12-16). newsHook is the
+  // same news told to someone else at the company.
+  newRole: string | null;
+  // Its full title ("Chief Financial Officer"), and who Amzur works with in that seat.
+  newRoleTitle: string | null;
+  newRoleAudience: string;
+  newsHook: string;
 };
+
+// Messages to a new C-level leader are formal (user, 2026-12-16: "It should be
+// very professional"): full titles, "Dear ...", no casual phrasing.
+const ROLE_TITLES: Record<string, string> = {
+  CFO: 'Chief Financial Officer',
+  CTO: 'Chief Technology Officer',
+  CIO: 'Chief Information Officer',
+  CEO: 'Chief Executive Officer',
+  COO: 'Chief Operating Officer',
+  CDO: 'Chief Digital Officer',
+  CPO: 'Chief Product Officer',
+};
+export const fullRoleTitle = (role: string) => ROLE_TITLES[role.toUpperCase()] || role;
+const roleAudience = (role: string) =>
+  /financ|\bcfo\b/i.test(role) ? 'finance leaders' : /operat|\bcoo\b/i.test(role) ? 'operations leaders' : /executive|\bceo\b/i.test(role) ? 'business leaders' : 'technology leaders';
+const FORMAL_SIGNATURE = '[Your name]\n[Your title]\nAmzur Technologies';
 
 type SignalKind = 'inbound' | 'rfp' | 'job' | 'linkedin' | 'announcement';
 
@@ -832,17 +883,21 @@ export function buildBrief(lead: any): Brief {
     : trigger?.type === 'acquisition' && trigger.acquired
       ? `Congratulations on ${possessive(company)} acquisition of ${trigger.acquired}.`
       : trigger?.type === 'leadership'
-        ? newLeader
-          ? `Congratulations on joining ${company} as ${leaderRole}.`
-          : `I saw ${company} has appointed a new ${leaderRole}.`
+        ? `Congratulations on your appointment as ${fullRoleTitle(leaderRole)} of ${company}. It is a significant milestone, and I wish you every success as you take on the role.`
         : null;
+  // A new C-level leader: the first email is a formal congratulations, with
+  // no pitch and no meeting request (user, 2026-12-16).
+  const greetingFirst = !funding && trigger?.type === 'leadership';
+  const leaderTitle = fullRoleTitle(leaderRole);
 
   const greeting =
     kind === 'inbound' || kind === 'linkedin'
       ? `Hi ${firstName || 'there'},`
-      : newLeader
-        ? `Hi ${firstName},`
-        : `Hi [Name, ${contacts[0]?.role || 'CTO'}],`;
+      : greetingFirst
+        ? `Dear ${firstName || '[Name]'},`
+        : newLeader
+          ? `Hi ${firstName},`
+          : `Hi [Name, ${contacts[0]?.role || 'CTO'}],`;
   const hook =
     kind === 'inbound'
       ? `Thank you for contacting Amzur about ${needPhrase(need, 90)}.`
@@ -880,12 +935,15 @@ export function buildBrief(lead: any): Brief {
             ? `As you scale after the round, Amzur Technologies can add experienced engineers${topTwo ? ` in ${topTwo}` : ''} quickly, as a dedicated team or alongside yours.`
             : trigger?.type === 'acquisition'
               ? `Bringing two companies' systems together is often where ${lead.lob === 'ERP' ? 'finance and ERP' : 'technology'} work piles up, and Amzur Technologies helps with exactly that.`
-              : trigger?.type === 'leadership'
-                ? `New ${leaderRole}s often review systems and partners in their first months. Amzur Technologies helps companies with ${topTwo || serviceWords(service)}, and I'd be glad to be a resource as you settle in.`
+              : greetingFirst
+                ? // Congratulations only: no mention of Amzur's services (user, 2026-12-16).
+                  `\n\nI look forward to following your work at ${company}.`
                 : `Amzur Technologies helps organizations with ${service}${themeLabels.length ? ` (${themeLabels.slice(0, 2).join(', ')})` : ''}, and I'd like to understand where you are with it.`;
   const close =
     kind === 'rfp'
       ? 'Thank you,'
+      : greetingFirst
+        ? 'With best wishes,'
       : kind === 'linkedin'
         ? 'If it would help, I’d be glad to have a short call. Either way, good luck with it.\n\nBest regards,'
         : 'Would a 20-minute call next week be useful?\n\nBest regards,';
@@ -903,19 +961,24 @@ export function buildBrief(lead: any): Brief {
               ? `Scaling ${possessive(company)} engineering after the ${funding.round || 'raise'}`
               : trigger?.type === 'acquisition' && trigger.acquired
                 ? `${company} and ${trigger.acquired}: bringing systems together`
-                : trigger?.type === 'leadership'
-                  ? newLeader
-                    ? `Your first months as ${possessive(company)} ${leaderRole}`
-                    : `${possessive(company)} new ${leaderRole}`
+                : greetingFirst
+                  ? `Congratulations on your appointment as ${leaderTitle}`
                   : `${service} for ${company}`,
-    body: `${greeting}\n\n${hook}${offer.startsWith('\n') ? '' : ' '}${offer}\n\n${close}\n[Your name]\nAmzur Technologies`,
+    body: `${greeting}\n\n${hook}${offer.startsWith('\n') ? '' : ' '}${offer}\n\n${close}\n${greetingFirst ? FORMAL_SIGNATURE : '[Your name]\nAmzur Technologies'}`,
   };
 
   // ---- current vendor / partner mentioned in the source ----
   const incumbent = incumbentSignal(allText, kind);
 
   // ---- multi-step sequence ----
-  const context: BriefContext = { kind, company, need, themes: themeLabels, service, role, hook, firstName: firstName || null, needShort, system: otherSystem, listed, providerAsk, does: amzurDoes };
+  const newsHook = greetingFirst ? `I noted the recent appointment of ${newLeader ? `${newLeader} as` : 'a new'} ${leaderTitle} at ${company}.` : hook;
+  const context: BriefContext = {
+    kind, company, need, themes: themeLabels, service, role, hook, firstName: firstName || null, needShort, system: otherSystem, listed, providerAsk, does: amzurDoes,
+    newRole: greetingFirst ? leaderRole : null,
+    newRoleTitle: greetingFirst ? leaderTitle : null,
+    newRoleAudience: roleAudience(leaderRole),
+    newsHook,
+  };
   const sequence = buildSequence(context, message, incumbent);
 
   return {
@@ -1046,6 +1109,43 @@ function buildSequence(ctx: BriefContext, first: { subject: string; body: string
     ];
   }
   const hookShort = ctx.hook.replace(/\s+/g, ' ');
+  if (ctx.newRole) {
+    const topics = ctx.themes.slice(0, 2).join(' and ') || formalServiceWords(ctx.service);
+    const title = ctx.newRoleTitle || ctx.newRole;
+    const dear = `Dear ${ctx.firstName || '[Name]'},`;
+    // A new C-level leader: a formal congratulations first, a considered offer
+    // once they have settled in, and only then a meeting request.
+    return [
+      { day: 1, channel: 'Email', title: 'Congratulations email (no pitch)', subject: first.subject, body: first.body },
+      {
+        day: 2,
+        channel: 'LinkedIn',
+        title: 'Connection note (under 300 characters)',
+        body: newLeaderLinkedIn(ctx.firstName || '[Name]', title, ctx.company),
+      },
+      {
+        day: 10,
+        channel: 'Email',
+        title: 'Introduction, once they have settled in',
+        subject: `Re: ${first.subject}`,
+        // The first time Amzur's services are mentioned.
+        body: `${dear}\n\nI trust your first weeks as ${title} of ${ctx.company} are going well.\n\nI would like to briefly introduce Amzur Technologies. We support ${ctx.newRoleAudience} with ${topics} and have worked with comparable organizations in this area. As you set your priorities, I would be glad to share the approaches that have proven most effective.\n\nWould you be open to a brief conversation at a time convenient for you?\n\nKind regards,\n${FORMAL_SIGNATURE}`,
+      },
+      {
+        day: 14,
+        channel: 'Call',
+        title: 'Call script',
+        body: `Opener: "Good morning (or afternoon), ${ctx.firstName || '[Name]'}. This is [Your name] from Amzur Technologies. First, congratulations on your appointment as ${title}."\nPurpose: "We support ${ctx.newRoleAudience} with ${topics}${ctx.themes.length > 2 ? ` (${ctx.themes.slice(0, 3).join(', ')})` : ''}, and I wanted to introduce myself personally."\nAsk: "What are your key priorities for the first six months?"\nIf interested: propose a 30-minute meeting with an Amzur solution lead.\nIf not now: ask when it would be appropriate to reconnect.`,
+      },
+      {
+        day: 21,
+        channel: 'Email',
+        title: 'Courteous close',
+        subject: 'Thank you, and best wishes',
+        body: `${dear}\n\nI appreciate that the first months in a new role are demanding, so I will not follow up further for now. Should ${topics} become a priority, I would be pleased to assist at any time.\n\nWith best wishes for your continued success,\n${FORMAL_SIGNATURE}`,
+      },
+    ];
+  }
   return [
     { day: 1, channel: 'Email', title: 'Intro email', subject: first.subject, body: first.body },
     {
@@ -1078,6 +1178,9 @@ function buildSequence(ctx: BriefContext, first: { subject: string; body: string
     },
   ];
 }
+
+const newLeaderLinkedIn = (name: string, title: string, company: string) =>
+  clip(`Dear ${name}, congratulations on your appointment as ${title} of ${company}. I would be pleased to connect and stay in touch. Kind regards, [Your name], Amzur Technologies`, 290);
 
 const quote = (text: string, max: number) => `“${clip(text, max).replace(/[.]+$/, '')}”`;
 
@@ -1116,11 +1219,36 @@ export function personaOutreach(brief: Brief, contact: { name?: string | null; t
   const persona = personaOf(contact.title);
   const angle = PERSONA_ANGLE[persona];
   const topics = ctx.themes.slice(0, 2).join(' and ') || ctx.service;
+  // The newly appointed leader gets the congratulations email; anyone else at
+  // the company hears the news in the third person.
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const isNewLeader =
+    !!ctx.newRole && [ctx.newRole, ctx.newRoleTitle].some((role) => role && new RegExp(`\\b${escape(role)}\\b`, 'i').test(contact.title || ''));
+  if (isNewLeader) {
+    return {
+      persona,
+      email: { subject: brief.message.subject, body: brief.message.body.replace(/^(Hi|Dear) [^\n]*,/, `Dear ${firstName},`) },
+      linkedin: newLeaderLinkedIn(firstName, ctx.newRoleTitle || ctx.newRole!, ctx.company),
+    };
+  }
+  if (ctx.newRole) {
+    // Someone else at the company: the same news, in the same formal register.
+    const formalTopics = ctx.themes.slice(0, 2).join(' and ') || formalServiceWords(ctx.service);
+    return {
+      persona,
+      email: {
+        subject: `${ctx.company}: new ${ctx.newRoleTitle}`,
+        body: `Dear ${firstName},\n\n${ctx.newsHook} A change in leadership is often a natural moment to review priorities for ${formalTopics}.\n\nAmzur Technologies has supported comparable organizations in this area. If it would be helpful, I would welcome a brief conversation at a time convenient for you.\n\nKind regards,\n${FORMAL_SIGNATURE}`,
+      },
+      linkedin: clip(`Dear ${firstName}, ${ctx.newsHook.replace(/^I noted/, 'I noted with interest')} I would be pleased to connect. Kind regards, [Your name], Amzur Technologies`, 290),
+    };
+  }
+  const hook = ctx.hook;
   const email = {
     subject: brief.message.subject,
-    body: `Hi ${firstName},\n\n${ctx.hook} As ${contact.title ? `${articleFor(contact.title)} ${contact.title}` : 'a leader there'}, you're probably weighing how to ${angle}.\n\nAmzur Technologies helps teams with ${topics}${ctx.kind === 'job' ? ', and can add experienced people within a couple of weeks' : ''}. Would a 20-minute call next week be useful?\n\nBest regards,\n[Your name]\nAmzur Technologies`,
+    body: `Hi ${firstName},\n\n${hook} As ${contact.title ? `${articleFor(contact.title)} ${contact.title}` : 'a leader there'}, you're probably weighing how to ${angle}.\n\nAmzur Technologies helps teams with ${topics}${ctx.kind === 'job' ? ', and can add experienced people within a couple of weeks' : ''}. Would a 20-minute call next week be useful?\n\nBest regards,\n[Your name]\nAmzur Technologies`,
   };
-  const linkedin = clip(`Hi ${firstName}. ${ctx.hook} Amzur helps ${persona === 'operations' ? 'operations' : 'technology'} leaders ${angle.split(',')[0]}. Glad to connect.`, 290);
+  const linkedin = clip(`Hi ${firstName}. ${hook} Amzur helps ${persona === 'operations' ? 'operations' : 'technology'} leaders ${angle.split(',')[0]}. Glad to connect.`, 290);
   return { persona, email, linkedin };
 }
 

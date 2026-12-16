@@ -78,4 +78,7 @@ test('companies of known size are looked up too, after the unknown sizes (tech s
   const unknown = lead('unknown');
   const done = lead('done', { signals: { apolloAuto: { at: posted, found: true } } });
   assert.deepEqual(leadsToEnrich([known, unknown, done]).map((l) => l.id), ['unknown', 'known']);
+  // A LinkedIn post of known size: no tech stack for posts, so no credit.
+  const post = lead('post', { employees: 300, signals: { leadType: 'linkedin_post' } });
+  assert.ok(!leadsToEnrich([post]).some((l) => l.id === 'post'));
 });

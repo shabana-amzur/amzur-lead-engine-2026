@@ -84,6 +84,21 @@ test('a lead with nothing known yet says what has been checked', () => {
 test('job ads are read once per lead', () => {
   const now = new Date().toISOString();
   const lead = (id, signals) => ({ id, companyName: id, lob: 'Cloud', discoveredAt: now, signals: { geography: 'USA', postedAt: now, ...signals } });
-  const ids = leadsToRead([lead('new', {}), lead('done', { boardStack: { found: false } }), lead('scanned', { openItRoles: { stackRule: 'board-v1' } })]).map((l) => l.id);
+  const looked = { websiteLookup: { at: now, found: false } };
+  const ids = leadsToRead([
+    lead('new', {}),
+    lead('done', { boardStack: { found: false }, ...looked }),
+    lead('scanned', { openItRoles: { stackRule: 'board-v1' }, ...looked }),
+    lead('post', { leadType: 'linkedin_post' }),
+  ]).map((l) => l.id);
+  assert.ok(ids.includes('new'));
   assert.ok(!ids.includes('done') && !ids.includes('scanned'));
+  // LinkedIn posts get no technology profile (user, 2026-12-16).
+  assert.ok(!ids.includes('post'));
+});
+
+test('a company whose website could not be found says so', () => {
+  const stack = companyStack({ signals: { websiteLookup: { at: 'x', found: false }, boardStack: { found: false } } });
+  assert.equal(stack.noWebsite, true);
+  assert.equal(companyStack({ signals: { company: { website: 'https://acme.com' }, websiteLookup: { found: false } } }).noWebsite, false);
 });

@@ -20,6 +20,7 @@ export type CompanyStack = {
   sources: string[];
   apollo: 'found' | 'not_found' | 'not_checked';
   website: { url: string | null; found: boolean } | null;
+  noWebsite?: boolean;
   board: { url: string; jobs: number | null } | null;
   jobAdsChecked: boolean;
 };
@@ -48,7 +49,9 @@ function LegacyList({ legacy }: { legacy: CompanyStack['legacy'] }) {
 }
 
 const nothingYet = (stack: CompanyStack) =>
-  stack.apollo !== 'not_checked' && stack.jobAdsChecked && !!stack.website
+  stack.jobAdsChecked && stack.noWebsite
+    ? 'No website could be confirmed for this company, and no technologies were found in job ads.'
+    : stack.jobAdsChecked && stack.apollo !== 'not_checked' && !!stack.website
     ? 'No technologies found on their website, company profile or job ads.'
     : 'Not known yet. Their website, company profile (Apollo) and job ads are checked automatically after each scan.';
 
@@ -154,6 +157,8 @@ export default function TechStackProfile({ stack, company }: { stack?: CompanySt
                   </a>
                 ) : stack.website ? (
                   'Could not be read'
+                ) : stack.noWebsite ? (
+                  'No website found'
                 ) : (
                   'Not read yet'
                 )}

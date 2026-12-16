@@ -76,6 +76,7 @@ function sourceText(lead) {
  *   total: number, sources: string[],
  *   apollo: 'found' | 'not_found' | 'not_checked',
  *   website: { url: string | null, found: boolean } | null,
+ *   noWebsite: boolean,
  *   board: { url: string, jobs: number | null } | null, jobAdsChecked: boolean }}
  */
 function companyStack(lead) {
@@ -176,6 +177,8 @@ function companyStack(lead) {
     sources,
     apollo: s.apollo?.company ? 'found' : s.apolloAuto && !s.apolloAuto.found ? 'not_found' : 'not_checked',
     website: s.websiteTech ? { url: s.websiteTech.url || null, found: !!s.websiteTech.found } : null,
+    // Looked for a website and none could be confirmed (lib/techStackLookups.js).
+    noWebsite: !s.websiteTech && !s.company?.website && !s.apollo?.company?.website && s.websiteLookup?.found === false,
     board: board.url ? { url: board.url, jobs: board.jobs } : roles.boardUrl ? { url: roles.boardUrl, jobs: roles.totalRoles || null } : null,
     jobAdsChecked: !!(s.boardStack || roles.stackRule),
   };

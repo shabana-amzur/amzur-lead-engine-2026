@@ -8,28 +8,35 @@
 //     (lib/jobBoard.js findCareersBoard). Every posting counts, IT or not: a
 //     finance job naming QuickBooks or an operations job naming AS/400 shows the
 //     internal tools.
+// A company with no website on file gets one first when it can be confirmed for
+// free (lib/apollo.js resolveDomain: a public company-name lookup checked against
+// Apollo's free people search), so the website and Apollo's profile can be read.
 // Apollo's profile, the third source, comes from lib/autoEnrichCompanies.js.
+// LinkedIn posts are left out (user, 2026-12-16: "we can skip linkedin post from
+// this technology profile list"): the author's company is often unknown.
 // CommonJS so scripts and tests can use it.
 const { jobBoardOf, boardJobs, boardUrl, findCareersBoard, boardStack } = require('./jobBoard');
-const { scanWebsite, scannerAvailable } = require('./websiteTech');
+const { scanWebsite } = require('./websiteTech');
+const apollo = require('./apollo');
 const { checkIcp } = require('./icp');
 const { shownInMainList } = require('./leadVisibility');
 const { isSalesLead } = require('./salesLeads');
 
 /** The company's website, when it was actually found (as on the lead page). */
 const websiteOf = (lead) => lead.signals?.company?.website || lead.signals?.apollo?.company?.website || null;
-// A LinkedIn ask from a person with no company found: no board to look for by name.
-const unnamed = (lead) => lead.signals?.leadType === 'linkedin_post' && !websiteOf(lead) && !lead.signals?.apollo?.company;
+/** Leads that get a technology profile: not LinkedIn posts (2026-12-16), not the sales team's own. */
+const hasTechProfile = (lead) => lead.signals?.leadType !== 'linkedin_post' && !isSalesLead(lead);
 
-const needsBoard = (lead) => !lead.signals?.boardStack && !lead.signals?.openItRoles?.stackRule && !unnamed(lead);
-// Only when the scanner can run here (it needs Node 20.19+), so a lead isn't marked unreadable for nothing.
-const needsWebsite = (lead) => !lead.signals?.websiteTech && !!websiteOf(lead) && scannerAvailable();
+const needsBoard = (lead) => !lead.signals?.boardStack && !lead.signals?.openItRoles?.stackRule;
+// Website not known: looked for once (signals.websiteLookup).
+const needsWebsiteFound = (lead) => !websiteOf(lead) && !lead.signals?.websiteLookup && apollo.isConfigured();
+const needsWebsite = (lead) => !lead.signals?.websiteTech && (!!websiteOf(lead) || needsWebsiteFound(lead));
 
 /** Leads with a source not read yet, newest first. */
 function leadsToRead(leads) {
   return leads
     .filter((lead) => {
-      if (isSalesLead(lead) || !(needsBoard(lead) || needsWebsite(lead))) return false;
+      if (!hasTechProfile(lead) || !(needsBoard(lead) || needsWebsite(lead))) return false;
       return shownInMainList(lead, checkIcp(lead), { allowUnverifiedNetSuite: true });
     })
     .sort((a, b) => new Date(b.discoveredAt) - new Date(a.discoveredAt));
@@ -59,7 +66,7 @@ function websiteRecord(scan, at) {
 
 /**
  * Read the websites and job ads of leads not read yet.
- * @returns {Promise<{ looked: number, boards: number, websites: number, legacy: number }>}
+ * @returns {Promise<{ looked: number, boards: number, websites: number, legacy: number, found?: number }>}
  */
 async function readTechStacks(prisma, { limit = 10, until = null, dryRun = false, log = console.log } = {}) {
   const leads = await prisma.lead.findMany();
@@ -68,9 +75,24 @@ async function readTechStacks(prisma, { limit = 10, until = null, dryRun = false
     if (until && Date.now() > until) break;
     const at = new Date().toISOString();
     const update = {};
+    const data = {};
     try {
+      let website = websiteOf(lead);
+      if (!website && needsWebsiteFound(lead)) {
+        const s = lead.signals || {};
+        const stated = [s.company?.description, s.requirement?.summary, s.searchContext].filter(Boolean).join(' ');
+        const domain = await apollo.resolveDomain(lead.companyName, apollo.domainsStatedIn(stated)).catch(() => null);
+        update.websiteLookup = { at, found: !!domain };
+        if (domain) {
+          website = `https://${domain}`;
+          // As "Confirmed through Apollo" on the lead page (routes/leads.ts withVerifiedDomain).
+          update.company = { ...(s.company || {}), website, websiteSource: 'Confirmed through Apollo' };
+          data.website = website;
+          if (!lead.outreachEmail || /^contact@/i.test(lead.outreachEmail)) data.outreachEmail = `contact@${domain}`;
+        }
+      }
       if (needsBoard(lead)) update.boardStack = stackRecord(await boardOf(lead), at);
-      if (needsWebsite(lead)) update.websiteTech = websiteRecord(await scanWebsite(websiteOf(lead)), at);
+      if (website && !lead.signals?.websiteTech) update.websiteTech = websiteRecord(await scanWebsite(website), at);
     } catch (error) {
       log(`Tech stack of ${lead.companyName}: ${error.message} (tried again next scan)`);
       continue;
@@ -79,7 +101,9 @@ async function readTechStacks(prisma, { limit = 10, until = null, dryRun = false
     if (update.boardStack?.found) result.boards++;
     if (update.websiteTech?.found) result.websites++;
     if ((update.boardStack?.legacy || []).length) result.legacy++;
+    if (update.websiteLookup) result.found = (result.found || 0) + (update.websiteLookup.found ? 1 : 0);
     const parts = [];
+    if (update.websiteLookup) parts.push(update.websiteLookup.found ? `website found: ${update.company.website}` : 'website not found');
     if (update.boardStack) parts.push(update.boardStack.found ? `${update.boardStack.jobs} jobs on ${update.boardStack.kind}${update.boardStack.legacy.length ? ` (legacy: ${update.boardStack.legacy.map((l) => l.name).join(', ')})` : ''}` : 'no job board');
     if (update.websiteTech) parts.push(update.websiteTech.found ? `website: ${update.websiteTech.technologies.length} technologies` : 'website not readable');
     log(`${lead.companyName}: ${parts.join('; ')}`);
@@ -87,9 +111,16 @@ async function readTechStacks(prisma, { limit = 10, until = null, dryRun = false
     // Re-read so a change made meanwhile isn't overwritten.
     const fresh = await prisma.lead.findUnique({ where: { id: lead.id } });
     if (!fresh) continue;
-    await prisma.lead.update({ where: { id: lead.id }, data: { signals: { ...(fresh.signals || {}), ...update } } });
+    const freshSignals = fresh.signals || {};
+    // A website confirmed meanwhile (e.g. by a contact search) is kept.
+    if (update.company && websiteOf(fresh)) {
+      delete update.company;
+      delete data.website;
+      delete data.outreachEmail;
+    }
+    await prisma.lead.update({ where: { id: lead.id }, data: { ...data, signals: { ...freshSignals, ...update } } });
   }
   return result;
 }
 
-module.exports = { readTechStacks, leadsToRead, stackRecord, websiteRecord };
+module.exports = { readTechStacks, leadsToRead, stackRecord, websiteRecord, hasTechProfile };

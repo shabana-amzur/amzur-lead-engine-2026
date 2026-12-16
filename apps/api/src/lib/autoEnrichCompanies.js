@@ -69,6 +69,9 @@ function leadsToEnrich(leads) {
       return icp.status !== 'outside' && shownInMainList(lead, icp, { allowUnverifiedNetSuite: true });
     })
     .map((lead) => ({ lead, sizeUnknown: checkIcp(lead).checks.size.status === 'unknown' }))
+    // A LinkedIn post whose size is known: the profile would only add its tech
+    // stack, and LinkedIn posts get none (user, 2026-12-16).
+    .filter(({ lead, sizeUnknown }) => sizeUnknown || lead.signals?.leadType !== 'linkedin_post')
     // Size unknown first, then USA (the priority region), then the newest.
     .sort(
       (a, b) =>

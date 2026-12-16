@@ -439,8 +439,10 @@ router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) =>
       return res.status(404).json({ error: 'Lead not found' });
     }
 
-    // The company's tech stack and legacy systems (lib/companyStack.js, lead page only).
-    const shown = { ...withChecks(lead), companyStack: companyStack(lead) };
+    // The company's tech stack and legacy systems (lib/companyStack.js, lead page
+    // only). None for LinkedIn posts (user, 2026-12-16: skipped from the profile).
+    const signals: any = lead.signals || {};
+    const shown = { ...withChecks(lead), companyStack: signals.leadType === 'linkedin_post' ? null : companyStack(lead) };
     res.json({ lead: isSalesLead(lead) ? { ...shown, nextStepsStatus: nextStepsStatus(lead) } : shown });
   } catch (error) {
     console.error('Error fetching lead:', error);

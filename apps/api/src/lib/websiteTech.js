@@ -7,22 +7,12 @@
 // and keeps history. Saved as signals.websiteTech (lib/websiteTechLookups.js).
 // CommonJS so scripts and tests can use it.
 const axios = require('axios');
-// The scanner itself loads only when a scan runs: one of its parts (htmlparser2)
-// is an ES module that older Node versions can't require(), and loading it with
-// the API took the whole API down on Vercel (2026-12-16). The fingerprint data
-// below is plain JSON and always loads.
-let scanner;
-function loadScanner() {
-  if (scanner === undefined) {
-    try {
-      scanner = require('simple-wappalyzer');
-    } catch (error) {
-      console.error('Website scanner unavailable:', error.code || error.message);
-      scanner = null;
-    }
-  }
-  return scanner;
-}
+// The fingerprint matcher (wappalyzer-core, CommonJS) is called directly: the
+// simple-wappalyzer wrapper reads the HTML with htmlparser2, an ES module that the
+// live API's Node can't require(), which took the whole API down (2026-12-16).
+// The meta tags, script links and cookies are read here instead.
+const core = require('wappalyzer-core');
+const { Cookie } = require('tough-cookie');
 const TECHNOLOGIES = require('simple-wappalyzer/src/technologies.json');
 const CATEGORIES = require('simple-wappalyzer/src/categories.json');
 
@@ -57,6 +47,61 @@ function homepage(website) {
 
 const categoryName = (id) => CATEGORIES[id]?.name || null;
 
+let loaded = false;
+function loadFingerprints() {
+  if (loaded) return;
+  core.setTechnologies(TECHNOLOGIES);
+  core.setCategories(CATEGORIES);
+  loaded = true;
+}
+
+const attribute = (tag, name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(2).find((v) => v !== undefined) ?? null;
+
+/** The page's meta tags: { name or property: [content] }. */
+function metaTags(html) {
+  const meta = {};
+  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const key = attribute(tag, 'name') || attribute(tag, 'property');
+    if (key) meta[key.toLowerCase()] = [attribute(tag, 'content')];
+  }
+  return meta;
+}
+
+/** The page's script links, as full URLs. */
+function scriptSources(html, baseUrl) {
+  const found = new Set();
+  for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
+    const src = attribute(tag, 'src');
+    if (!src || !src.trim()) continue;
+    try {
+      found.add(new URL(src, baseUrl).href);
+    } catch {
+      found.add(src);
+    }
+  }
+  return [...found];
+}
+
+/** Response headers as { lower-case name: [values] }, and the cookies they set. */
+function headersAndCookies(headers) {
+  const normalized = {};
+  for (const [name, value] of Object.entries(headers || {})) normalized[name.toLowerCase()] = [].concat(value).map(String);
+  const cookies = {};
+  for (const header of normalized['set-cookie'] || []) {
+    const cookie = Cookie.parse(header);
+    if (cookie) (cookies[cookie.key.toLowerCase()] = cookies[cookie.key.toLowerCase()] || []).push(cookie.value);
+  }
+  return { headers: normalized, cookies };
+}
+
+/** The technologies in a page: Wappalyzer's matches with versions and categories. */
+async function detect({ url, html, headers: rawHeaders }) {
+  loadFingerprints();
+  const { headers, cookies } = headersAndCookies(rawHeaders);
+  const detections = await core.analyze({ url, meta: metaTags(html), headers, scriptSrc: scriptSources(html, url), cookies, html });
+  return core.resolve(detections);
+}
+
 /**
  * Read a company's homepage and list its technologies.
  * @returns {Promise<{ url: string, technologies: { name: string, version: string | null, categories: string[], description: string | null }[] } | null>}
@@ -64,8 +109,7 @@ const categoryName = (id) => CATEGORIES[id]?.name || null;
  */
 async function scanWebsite(website) {
   const url = homepage(website);
-  const wappalyzer = loadScanner();
-  if (!url || !wappalyzer) return null;
+  if (!url) return null;
   let response;
   try {
     response = await axios.get(url, {
@@ -83,7 +127,7 @@ async function scanWebsite(website) {
   const html = typeof response.data === 'string' ? response.data : '';
   if (!/<html|<head|<body/i.test(html)) return null;
   const finalUrl = response.request?.res?.responseUrl || url;
-  const apps = await wappalyzer({ url: finalUrl, html, headers: response.headers });
+  const apps = await detect({ url: finalUrl, html, headers: response.headers });
   return {
     url: finalUrl,
     technologies: apps.map((app) => ({
@@ -95,7 +139,4 @@ async function scanWebsite(website) {
   };
 }
 
-/** Whether the scanner can run on this Node version. */
-const scannerAvailable = () => !!loadScanner();
-
-module.exports = { scanWebsite, describe, homepage, scannerAvailable };
+module.exports = { scanWebsite, detect, describe, homepage };

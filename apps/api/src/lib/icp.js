@@ -41,7 +41,8 @@ const ICP_ROLE =
 // Per-service ICPs (Amzur Marketing "Key Data Points by Service Line" sheet).
 // Services not listed use ICP / ICP_ROLE above.
 // NetSuite ERP (decided 2026-12-01): 50-1,000 employees (up to 2,000 allowed;
-// under 50 or over 2,000 ruled out), $5M-$100M revenue (floor lowered from $10M on 2026-12-08); buyers are finance
+// under 50 or over 2,000 ruled out), $5M-$200M revenue (floor lowered from $10M on 2026-12-08, ceiling raised
+// from $100M on 2026-12-16 after DHR Global at $185M was cleaned up); buyers are finance
 // leaders (CFO / VP Finance / Finance Director / Controller) with the CEO / MD
 // as approver, plus COO, NetSuite admin and CTO / IT manager.
 // 2026 MQL sheet: procurement officers / managers, finance managers and IT
@@ -141,7 +142,7 @@ const SERVICE_ICP = {
     label: 'NetSuite ERP',
     rolesShort: 'CFO / Finance leaders, CEO approves',
     minRevenue: 5e6,
-    maxRevenue: 100e6,
+    maxRevenue: 200e6,
     minEmployees: 50,
     maxEmployees: 1000,
     allowEmployeesUpTo: 2000,
@@ -229,7 +230,7 @@ function checkIcp(lead) {
     LARGE_PUBLIC_BODY.test(name);
 
   // ---- size ----
-  // The lead's service decides the band (NetSuite ERP: $10M–$100M, 50–1,000
+  // The lead's service decides the band (NetSuite ERP: $5M–$200M, 50–1,000
   // employees up to 2,000); other services use the general ICP.
   const rules = icpRules(lead.lob, lead.region || signals.geography);
   const band = `${money(rules.minRevenue)}–${money(rules.maxRevenue)}`;
@@ -339,7 +340,7 @@ function checkIcp(lead) {
       : status === 'match'
         ? 'Matches the ICP'
         : values.filter((c) => c.status === 'unknown').map((c) => c.reason).join(' · ');
-  // The size band that applied, for the lead page ("$10M–$100M revenue").
+  // The size band that applied, for the lead page ("$5M–$200M revenue").
   const sizeBand = linkedIn ? LINKEDIN_BAND : `${band} revenue${forService}`;
   // The people to engage for this service, for the lead page.
   return { status, checks, summary, sizeBand, roleBand: rules.rolesShort };

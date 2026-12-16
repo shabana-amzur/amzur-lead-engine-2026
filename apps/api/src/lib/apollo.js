@@ -155,9 +155,22 @@ function domainsStatedIn(text) {
 }
 
 // Free check: Apollo lists people at this domain working for a company of this name.
+// The domain is the company's name itself ("celldex.com" for "Celldex").
+const domainIsName = (domain, name) => {
+  const label = String(domain || '').toLowerCase().split('.')[0];
+  const compact = normalizeName(name).replace(/ /g, '');
+  return compact.length >= 5 && label === compact;
+};
+// The organisation's name starts with the company's ("Wallbox Chargers" for "Wallbox").
+const startsWithName = (orgName, name) => `${normalizeName(orgName)} `.startsWith(`${normalizeName(name)} `);
+
 async function domainBelongsTo(domain, name) {
   const check = await apollo('mixed_people/api_search', { q_organization_domains_list: [domain], per_page: 3 }).catch(() => null);
-  return (check?.people || []).some((p) => nameMatches(p.organization?.name, name));
+  // When the domain is the company's name, Apollo's name may add words
+  // ("Celldex" at celldex.com, "Wallbox Chargers" at wallbox.com, 2026-12-16):
+  // the domain and the name agree, so another company sharing the name is unlikely.
+  const loose = domainIsName(domain, name);
+  return (check?.people || []).some((p) => nameMatches(p.organization?.name, name) || (loose && startsWithName(p.organization?.name, name)));
 }
 
 /**
@@ -181,7 +194,11 @@ async function resolveDomain(companyName, statedDomains = []) {
   } catch {
     return null;
   }
-  const candidates = suggestions.filter((s) => s.domain && nameMatches(s.name, name) && !statedDomains.includes(s.domain)).slice(0, 3);
+  // The public lookup's name may be longer ("Celldex Therapeutics"): a domain
+  // that is the company's name counts too, and Apollo checks it below.
+  const candidates = suggestions
+    .filter((s) => s.domain && (nameMatches(s.name, name) || domainIsName(s.domain, name)) && !statedDomains.includes(s.domain))
+    .slice(0, 3);
   for (const candidate of candidates) {
     if (await domainBelongsTo(candidate.domain, name)) return candidate.domain;
   }
