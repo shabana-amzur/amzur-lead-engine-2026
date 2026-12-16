@@ -23,6 +23,7 @@ export const INDUSTRY_OPTIONS = [
   { value: 'Hospitality & Travel', label: 'Hospitality & Travel', icon: '🏨', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Government & Public Sector', label: 'Government & Public Sector', icon: '🏛️', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Environmental Services', label: 'Environmental Services', icon: '♻️', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  { value: 'Non-profit', label: 'Non-profit', icon: '🤝', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Other', label: 'Other', icon: '•', priority: false, badge: 'bg-gray-50 text-gray-500' },
 ];
 

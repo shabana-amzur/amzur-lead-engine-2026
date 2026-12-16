@@ -17,3 +17,28 @@ body {
     )
     rgb(var(--background-start-rgb));
 }
+
+/* A scrollbar that stays visible, for lists taller than their box (the
+   dashboard's filter lists, 2026-12-16: macOS hides scrollbars until you
+   scroll, so "Industry" seemed to end at Technology). Styling the WebKit
+   scrollbar keeps it shown in Chrome, Edge and Safari; Firefox gets its own. */
+.scrollbar-visible::-webkit-scrollbar {
+  width: 8px;
+}
+.scrollbar-visible::-webkit-scrollbar-track {
+  background: #f3f4f6;
+  border-radius: 4px;
+}
+.scrollbar-visible::-webkit-scrollbar-thumb {
+  background: #9ca3af;
+  border-radius: 4px;
+}
+.scrollbar-visible::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scrollbar-visible {
+    scrollbar-width: thin;
+    scrollbar-color: #9ca3af #f3f4f6;
+  }
+}

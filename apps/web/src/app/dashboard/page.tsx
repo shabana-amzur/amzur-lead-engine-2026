@@ -175,7 +175,7 @@ function FilterSelect({
         <Chevron />
       </button>
       {open && (
-        <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[14rem] max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+        <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[14rem] max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto scrollbar-visible rounded-md border border-gray-200 bg-white py-1 shadow-lg">
           <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-gray-500 border-b border-gray-100">
             <span>{hint}</span>
             {active && (

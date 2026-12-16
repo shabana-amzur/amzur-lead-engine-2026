@@ -63,7 +63,7 @@ async function main() {
   const leads = await prisma.lead.findMany({
     // Also re-check leads filed under industries a newer industry was split from:
     // only a move to that newer industry is applied for those (see SPLIT_FROM).
-    where: { OR: [{ industry: null }, { industry: 'Technology' }, ...Object.keys(SPLIT_FROM).map((industry) => ({ industry }))] },
+    where: { OR: [{ industry: null }, ...Object.keys(SPLIT_FROM).map((industry) => ({ industry }))] },
     select: { id: true, companyName: true, industry: true, leadScore: true, signals: true },
   });
 
@@ -76,7 +76,11 @@ async function main() {
     const title = lead.signals && typeof lead.signals === 'object' ? lead.signals.sourceTitle || '' : '';
     const industry = classifyIndustry(`${lead.companyName} ${title} ${context}`, lead.companyName);
     if (industry === lead.industry) continue;
-    const reclassifyAny = lead.industry == null || lead.industry === 'Technology';
+    // Only leads with no industry are classified from scratch. "Technology" was the
+    // old default once, but it is a real industry now: re-guessing it from the
+    // headline on every deploy put G2i, Branch, Stavtar and others back to "Other"
+    // (2026-12-16).
+    const reclassifyAny = lead.industry == null;
     if (!reclassifyAny && !(SPLIT_FROM[lead.industry] || []).includes(industry)) continue;
     // Leads already in a priority industry (e.g. Healthcare -> Pharma) already got the boost.
     const boost = priorityIndustries.has(industry) && !priorityIndustries.has(lead.industry) ? industryConfig.priorityBoost : 0;

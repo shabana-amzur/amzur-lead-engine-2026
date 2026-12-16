@@ -597,6 +597,20 @@
         "sustainability services",
         "waste collection"
       ]
+    },
+    {
+      "name": "Non-profit",
+      "priority": false,
+      "keywords": [
+        "nonprofit",
+        "non-profit",
+        "not-for-profit",
+        "not for profit",
+        "charity",
+        "charitable organization",
+        "non-profit organization management",
+        "philanthropy"
+      ]
     }
   ]
 }
