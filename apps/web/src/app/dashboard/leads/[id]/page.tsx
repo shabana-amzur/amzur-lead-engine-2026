@@ -51,7 +51,7 @@ const ERP_STATUS_TONE: Record<string, string> = {
 const TABS = [
   { id: 'overview', label: 'What they need' },
   { id: 'company', label: 'Company intelligence' },
-  { id: 'tech', label: 'Tech stack' },
+  { id: 'tech', label: 'Technology profile' },
   { id: 'india', label: 'India presence' },
   { id: 'approach', label: 'Approach' },
   { id: 'source', label: 'Source' },

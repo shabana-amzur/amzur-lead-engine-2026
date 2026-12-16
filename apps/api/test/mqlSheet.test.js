@@ -18,8 +18,9 @@ test('NetSuite ICP starts at $5M everywhere (2026-12-08); Africa from 30 staff, 
   assert.equal(icpRules('ERP', 'USA').minEmployees, 50);
   // A Kenyan logistics firm, $5.4M revenue: progressed to discovery calls.
   assert.notEqual(checkIcp({ companyName: 'East Africa Freight', lob: 'ERP', revenue: 5.4e6, signals: { geography: 'Africa' } }).status, 'outside');
-  // Under $5M in the USA is below the NetSuite band.
-  assert.equal(checkIcp({ companyName: 'Small US Co', lob: 'ERP', revenue: 4e6, signals: { geography: 'USA' } }).status, 'outside');
+  // Under $5M in the USA is below the NetSuite band: kept for the team to validate (2026-12-16).
+  assert.notEqual(checkIcp({ companyName: 'Small US Co', lob: 'ERP', revenue: 4e6, signals: { geography: 'USA' } }).status, 'outside');
+  assert.match(checkIcp({ companyName: 'Small US Co', lob: 'ERP', revenue: 4e6, signals: { geography: 'USA' } }).checks.size.reason, /below \$5M.*team to validate/);
   // A 10-person Kenyan shop stalled on the entry price: too small.
   assert.equal(checkIcp({ companyName: 'Tiny Shop', lob: 'ERP', employees: 10, signals: { geography: 'Africa' } }).status, 'outside');
 });

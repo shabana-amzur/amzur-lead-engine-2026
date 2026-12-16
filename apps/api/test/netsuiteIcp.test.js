@@ -21,7 +21,8 @@ test('NetSuite ERP: employee band 50-1,000, allowed up to 2,000', () => {
 test('NetSuite ERP: revenue $5M-$200M (DHR Global at $185M fits, 2026-12-16)', () => {
   assert.equal(size('ERP', null, 60e6), 'match');
   assert.equal(size('ERP', null, 185e6), 'match');
-  assert.equal(size('ERP', null, 250e6), 'outside');
+  // Above $200M: kept on the dashboard for the team to validate (2026-12-16).
+  assert.equal(size('ERP', null, 250e6), 'unknown');
   assert.equal(size('Cloud', null, 150e6), 'match');
 });
 

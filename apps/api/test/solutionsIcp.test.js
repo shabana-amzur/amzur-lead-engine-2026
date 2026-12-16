@@ -15,7 +15,7 @@ test('Solutions: 50-1,000 employees and $10M-$500M', () => {
     assert.equal(size(30), 'outside', lob);
     assert.equal(size(500), 'match', lob);
     assert.equal(size(null, 400e6), 'match', lob);
-    assert.equal(size(null, 600e6), 'outside', lob);
+    assert.equal(size(null, 600e6), 'unknown', lob); // team to validate (2026-12-16)
   }
 });
 
@@ -47,6 +47,7 @@ test('Minimum revenue is $5M for every service (2026-12-08)', () => {
   const { checkIcp } = require('../src/lib/icp');
   for (const lob of ['Application Development', 'Cloud', 'Extended', 'Staffing', 'ERP', 'AI']) {
     assert.notEqual(checkIcp({ companyName: 'Acme Foods', lob, revenue: 7.75e6, signals: {} }).checks.size.status, 'outside', lob);
-    assert.equal(checkIcp({ companyName: 'Acme Foods', lob, revenue: 4e6, signals: {} }).checks.size.status, 'outside', lob);
+    // Below $5M: kept for the team to validate (2026-12-16).
+    assert.equal(checkIcp({ companyName: 'Acme Foods', lob, revenue: 4e6, signals: {} }).checks.size.status, 'unknown', lob);
   }
 });

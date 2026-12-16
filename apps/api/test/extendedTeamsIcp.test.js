@@ -14,7 +14,8 @@ test('Extended Teams: 50-1,000 employees, $10M-$500M', () => {
   assert.equal(size(30), 'outside');
   assert.equal(size(400), 'match');
   assert.equal(size(null, 300e6), 'match');
-  assert.equal(size(null, 700e6), 'outside');
+  // Revenue outside the band: kept for the team to validate (2026-12-16).
+  assert.equal(size(null, 700e6), 'unknown');
 });
 
 test('Extended Teams: USA and Europe only', () => {

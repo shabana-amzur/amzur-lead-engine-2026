@@ -62,7 +62,7 @@ export function TechStackSummary({ stack, onOpen }: { stack?: CompanyStack | nul
   return (
     <section className="bg-white border border-gray-200 rounded-lg p-5">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Tech stack</h2>
+        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Technology profile</h2>
         {stack.legacy.length > 0 && (
           <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
             {stack.legacy.length} legacy {stack.legacy.length === 1 ? 'system' : 'systems'}
@@ -87,7 +87,7 @@ export function TechStackSummary({ stack, onOpen }: { stack?: CompanyStack | nul
   );
 }
 
-/** The Tech stack tab: every technology by category, like BuiltWith. */
+/** The Technology profile tab: every technology by category, like BuiltWith. */
 export default function TechStackProfile({ stack, company }: { stack?: CompanyStack | null; company: string }) {
   if (!stack) return null;
   return (

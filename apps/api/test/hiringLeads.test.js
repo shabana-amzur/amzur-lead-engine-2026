@@ -73,15 +73,17 @@ test('LinkedIn asks: from $1M revenue, no upper limit; other leads keep their ba
   const ask = (revenue, employees = null) => ({ companyName: 'Acme Foods', lob: 'Application Development', revenue, employees, signals: { leadType: 'linkedin_post' } });
   assert.equal(size(ask(2e6)), 'match');
   assert.equal(size(ask(800e6)), 'match');
-  assert.equal(size(ask(500e3)), 'outside');
-  assert.match(checkIcp(ask(500e3)).checks.size.reason, /\$500K is below \$1M/);
+  // Revenue below $1M: kept for the team to validate (2026-12-16).
+  assert.equal(size(ask(500e3)), 'unknown');
+  assert.match(checkIcp(ask(500e3)).checks.size.reason, /\$500K is below \$1M: team to validate/);
   assert.equal(size(ask(null, 12)), 'match');
   assert.equal(size(ask(null, 3)), 'outside');
   assert.equal(size(ask(null, null)), 'unknown');
   assert.equal(checkIcp(ask(2e6)).sizeBand, '$1M+ revenue (LinkedIn asks)');
   // Not a LinkedIn ask: the usual band applies.
   const rfp = { companyName: 'Acme Foods', lob: 'Application Development', revenue: 2e6, signals: { sourceTitle: 'RFP for a customer portal' } };
-  assert.equal(size(rfp), 'outside');
+  assert.equal(size(rfp), 'unknown');
+  assert.match(checkIcp(rfp).checks.size.reason, /below \$5M.*team to validate/);
   assert.match(checkIcp(rfp).sizeBand, /\$5M/);
 });
 

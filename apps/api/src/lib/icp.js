@@ -195,7 +195,7 @@ function linkedInSize(revenue, employees) {
   if (typeof revenue === 'number' && revenue > 0) {
     return revenue >= LINKEDIN_MIN_REVENUE
       ? { status: 'match', reason: `Revenue ${money(revenue)}: LinkedIn asks qualify from $1M, with no upper limit` }
-      : { status: 'outside', reason: `Revenue ${money(revenue)} is below $1M` };
+      : { status: 'unknown', reason: `Revenue ${money(revenue)} is below $1M: team to validate` };
   }
   if (typeof employees === 'number' && employees > 0) {
     const count = employees.toLocaleString('en-US');
@@ -260,11 +260,14 @@ function checkIcp(lead) {
   else if (usPublic) size = { status: 'match', reason: 'US public body: company-size bands don’t apply, so check the budget and contract size' };
   else if (LARGE_PUBLIC_BODY.test(name)) size = { status: 'outside', reason: 'National / federal public body, far larger than the ICP' };
   else if (typeof revenue === 'number' && revenue > 0) {
-    if (revenue < rules.minRevenue) size = { status: 'outside', reason: `Revenue ${money(revenue)} is below ${money(rules.minRevenue)}${forService}` };
+    // A revenue figure outside the band no longer hides the lead or sends it to
+    // Not relevant: the team validates it (user, 2026-12-16: "Dont do revenue
+    // check cleanup the leads, let them be in the live dashboard").
+    if (revenue < rules.minRevenue) size = { status: 'unknown', reason: `Revenue ${money(revenue)} is below ${money(rules.minRevenue)}${forService}: team to validate` };
     else if (revenue > rules.maxRevenue)
       size = rules.largeIsSecondary
         ? { status: 'unknown', reason: `Revenue ${money(revenue)}: a larger company, secondary${forService} (approved-vendor lists slow entry)` }
-        : { status: 'outside', reason: `Revenue ${money(revenue)} is above ${money(rules.maxRevenue)}${forService}` };
+        : { status: 'unknown', reason: `Revenue ${money(revenue)} is above ${money(rules.maxRevenue)}${forService}: team to validate` };
     else size = { status: 'match', reason: `Revenue ${money(revenue)} is within ${band}${forService}` };
   } else if (typeof employees === 'number' && employees > 0) {
     const count = employees.toLocaleString('en-US');
