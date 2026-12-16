@@ -17,8 +17,9 @@ const DAY_WINDOW_HOURS = 20;
 // Twice-daily 22 + daily 17 = 61 a day: 5 for each of the 12 checks. With room
 // for 8 they ran in bunches and 4 or 5 checks a day had nothing to search
 // (user, 2026-12-14: nearly every check should search). Since 2026-12-16 there
-// are 23 daily (the case-study needs): 67 a day asked for, 60 run, so the
-// longest-waiting go first and a daily search may wait about 26 hours.
+// are 23 daily (the case-study needs), 24 with the NetSuite consultant search:
+// 68 a day asked for, 60 run, so the longest-waiting go first and a daily
+// search may wait about 26 hours.
 const PER_SCAN = Math.max(1, parseInt(process.env.LINKEDIN_SEARCHES_PER_SCAN || '5', 10) || 5);
 
 /** When each search last ran, from the scan records' result counts. */

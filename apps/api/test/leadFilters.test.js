@@ -523,3 +523,34 @@ test('Contract Salesforce and ServiceNow roles are wanted (user, 2026-12-09: "In
   assert.match(outOfScopeNeed('Salesforce Developer, Government Contractor Programs'), /Salesforce/);
   assert.equal(outOfScopeNeed('ServiceNow Developer (Contract)'), null);
 });
+
+// NetSuite consultants (user, 2026-12-16: "whoever is asking for NetSuite
+// consulting and a consultant, as well as job ads"): asks and a company's own
+// hiring posts count; recruiters, NetSuite firms, sellers and job seekers don't.
+test('LinkedIn: NetSuite consultant asks and hiring posts are kept', () => {
+  const HIRING_POST = 'https://www.linkedin.com/posts/someone_hiring-netsuite-activity-7531254676856553472-AAAA';
+  for (const [url, text] of [
+    [POST_URL, 'We are looking for a NetSuite consultant to help with our month-end close and custom reports. Any recommendations?'],
+    [POST_URL, 'Can anyone recommend a NetSuite consultant? We run a 60-person distribution business.'],
+    [POST_URL, 'Need NetSuite help: our saved searches and approval workflows are a mess after our partner left.'],
+    [HIRING_POST, 'We are hiring a NetSuite Administrator (contract, remote). 5+ years of experience with SuiteScript. Apply here.'],
+    [POST_URL, 'We are hiring a NetSuite Functional Consultant to join our finance systems team. Hybrid in Dallas.'],
+  ]) {
+    const verdict = classifyLinkedInPost(url, text);
+    assert.equal(verdict.ok, true, `${text.slice(0, 50)}: skipped as "${verdict.reason}"`);
+  }
+});
+
+test('LinkedIn: NetSuite consultant posts from recruiters, NetSuite firms and sellers are skipped', () => {
+  for (const [text, reason] of [
+    ['My client is looking for a NetSuite Consultant, contract role, C2C. Send your resume.', /job ad/],
+    ['Join our NetSuite practice! We are hiring a NetSuite Technical Consultant. Apply now.', /job ad/],
+    ['Do you need NetSuite help? Our certified consultants can fix it. DM me.', /self-promotion/],
+    ['NetSuite consultant looking for new opportunities. Open to work.', /job seeker/],
+    ['We are looking for an experienced FinOps Consultant for a 6-month contract role.', /job ad/],
+  ]) {
+    const verdict = classifyLinkedInPost(POST_URL, text);
+    assert.equal(verdict.ok, false, `${text.slice(0, 50)}: was kept`);
+    assert.match(verdict.reason, reason);
+  }
+});

@@ -13,6 +13,21 @@
 const ASK =
   /\b(seeking recommendations?|looking for (some )?recommendations?|any recommendations|does anyone have (any )?recommendations?|can anyone recommend|could anyone recommend|can you recommend|who (would|do) you recommend|recommend (a|an) (good|reliable|trusted|solid)?\s*[^.?!]{0,40}(partner|vendor|agency|firm|company|provider|consultancy)|looking for (a |an )?(good|reliable|trusted|solid|experienced)?\s*[^.?!]{0,40}(implementation partner|consulting (firm|partner|company)|consultancy|partner|vendor|agency|firm|provider|development (company|shop|team))|need (a|an) [^.?!]{0,40}(partner|vendor|agency|firm|consultancy)|looking for (some )?(help|support|assistance) (with|for|on)|looking for (an? )?([\w/.+-]+ ){0,3}(app|application|software|web|website|mobile|android|ios|flutter|react native) (development|modernization|modernisation)|looking for (an? )?([\w-]+ ){0,2}(nearshore|offshore) (partner|team|support|resources?|help|vendor|company)|looking for (an? )?(hyper ?automation|automation) (partner|vendor|company|expert|experts|solution|help)|looking to (connect|partner) with (an? )?(good|reliable|trusted|solid|experienced|established)?\s*[^.?!]{0,40}(development (company|team|partner|firm|agency|shop)|implementation partner|consulting (firm|partner|company)|consultancy|partner|vendor|agency|firm|provider))\b/i;
 
+// NetSuite consultants (user, 2026-12-16: "whoever is asking for NetSuite
+// consulting and a consultant, as well as job ads"). Amzur supplies NetSuite
+// consultants, so asking for one is a lead, unlike "consultant" for other skills
+// (a person's job, above). A post hiring a NetSuite consultant counts too,
+// unless a recruiter, a staffing firm or a NetSuite firm wrote it (RECRUITER_POST).
+const NETSUITE_CONSULTANT_ASK =
+  /\b((looking for|in search of|searching for|seeking|need|needs|needed|require|requires|recommend|hire|hiring|engage|bring on)\s+(an?\s+|some\s+|one\s+|two\s+|\d+\s+)?((good|reliable|trusted|solid|experienced|strong|senior|certified|skilled|freelance|contract|part[- ]time|independent|functional|technical)\s+)*(oracle\s+)?net ?suite\s+((functional|technical|implementation|integration|erp)\s+)?(consultants?|consulting|consultancy|experts?|specialists?|freelancers?|contractors?|developers?|administrators?|admins?|help|support|resources?)|net ?suite (consultants?|experts?|developers?|help|support) (needed|wanted|required))\b/i;
+// Hiring posts written for someone else's company, or by a NetSuite firm.
+const RECRUITER_POST =
+  /\b((my|our|a) clients?\b|on behalf of|client of ours|staffing|recruit(er|ing|ment) (agency|firm|partner)|talent (solutions|partners?)|c2c|corp[- ]to[- ]corp|join our (net ?suite|consulting|erp) (practice|team)|our net ?suite (practice|consulting))/i;
+function netsuiteConsultantAsk(text) {
+  const clean = cleanPostText(text);
+  return NETSUITE_CONSULTANT_ASK.test(clean) && !RECRUITER_POST.test(clean);
+}
+
 // The ask must be about something Amzur sells (checked in the text right after the ask).
 const AMZUR_SERVICE =
   /\b(netsuite|erp|sap|s\/?4 ?hana|oracle|dynamics|crm|salesforce|cloud|aws|azure|gcp|google cloud|devops|kubernetes|software|app developers?|app development|mobile app|web app|web development|android|ios app|flutter|react native|application|development (partner|company|team|agency|firm)|developers?|\.net|full[- ]stack|automation|hyper ?automation|rpa|uipath|modernization|modernisation|legacy|mainframe|migration|data (platform|engineering|warehouse|analytics)|ai|machine learning|offshore|nearshore|dedicated (team|developers)|staff augmentation|team augmentation|extended team|it staffing|staffing (partner|vendor)|contract developers|implementation|integration|it (partner|services|consultant|support|provider)|technology (partner|consultant|provider)|tech partner|iot)\b/i;
@@ -168,7 +183,9 @@ function partnerAsk(clean) {
  */
 function findAsk(text) {
   const clean = cleanPostText(text);
-  const direct = ASK.exec(clean);
+  // A NetSuite consultant ask first: "We need a NetSuite consultant ... Any
+  // recommendations?" would otherwise be read from the bare "Any recommendations".
+  const direct = NETSUITE_CONSULTANT_ASK.exec(clean) || ASK.exec(clean);
   const match = direct || partnerAsk(clean);
   if (!match) return null;
   // Include a leading "I'm"/"We're"/"Hi network" and up to ~160 chars after the phrase.
@@ -199,8 +216,10 @@ function findAsk(text) {
  */
 function classifyLinkedInPost(url, text) {
   if (IGNORED_FIRMS.test(text || '')) return { ok: false, reason: 'the team chose to ignore this firm' };
-  if (HIRING_URL.test(url || '')) return { ok: false, reason: 'job ad (hiring in post URL)' };
-  if (HIRING.test(text || '')) return { ok: false, reason: 'job ad / recruiting' };
+  // A company hiring a NetSuite consultant is a NetSuite lead (2026-12-16).
+  const netsuiteHire = netsuiteConsultantAsk(text);
+  if (HIRING_URL.test(url || '') && !netsuiteHire) return { ok: false, reason: 'job ad (hiring in post URL)' };
+  if (HIRING.test(text || '') && !netsuiteHire) return { ok: false, reason: 'job ad / recruiting' };
   if (JOB_SEEKER.test(cleanPostText(text))) return { ok: false, reason: 'job seeker' };
   if (EXECUTIVE_ROLE.test(cleanPostText(text))) return { ok: false, reason: 'looking for a fractional / interim executive (a role, not a delivery partner)' };
   if (RESELLER.test(cleanPostText(text))) return { ok: false, reason: 'reseller looking for a delivery partner (not a buyer)' };
@@ -450,4 +469,4 @@ function outOfScopeNeed(text) {
   return null;
 }
 
-module.exports = { classifyLinkedInPost, outOfScopeNeed, telecomsNeed, cybersecurityNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap, otherErpNeed, otherErpsNamed, otherErpReason };
+module.exports = { classifyLinkedInPost, netsuiteConsultantAsk, outOfScopeNeed, telecomsNeed, cybersecurityNeed, findAsk, cleanPostText, SHOPIFY_STORE_WORK, cadCamNeed, cadCamJob, salesforceRole, salesforceNeed, sapRole, sapNeed, mentionsSap, otherErpNeed, otherErpsNamed, otherErpReason };
