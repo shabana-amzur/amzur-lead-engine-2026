@@ -488,8 +488,8 @@ const SEARCHES = [
   // "whoever is asking for NetSuite consulting and a consultant, as well as job
   // ads"). No -hiring / -jobs here: a company's own "we're hiring a NetSuite
   // consultant" post is wanted; recruiters', staffing firms' and NetSuite firms'
-  // posts are dropped by RECRUITER_POST in lib/linkedinFilters.js. Takes turns
-  // with the other LinkedIn searches, so no extra credits.
+  // posts are dropped by RECRUITER_POST in lib/linkedinFilters.js. Runs 4 times
+  // a day in the LinkedIn turns, so no extra credits.
   {
     kind: 'linkedin',
     depth: 'basic',
@@ -497,7 +497,7 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn for a NetSuite consultant',
-    dailyOnly: true,
+    timesADay: 4, // user, 2026-12-16; goes first when due (lib/linkedinTurns.js)
   },
   // Stated needs matching the problems Amzur's case studies solved (user,
   // 2026-12-16: "we should not add any job ads, we should search for solution
@@ -3258,7 +3258,7 @@ export async function searchCatalog() {
       edited: search.edited,
       updatedBy: search.updatedBy,
       updatedAt: search.updatedAt,
-      schedule: kind === 'linkedin' && !search.dailyOnly ? 'Twice a day' : 'Daily',
+      schedule: kind === 'linkedin' && search.timesADay ? `${search.timesADay} times a day` : kind === 'linkedin' && !search.dailyOnly ? 'Twice a day' : 'Daily',
       provider: kind === 'news' ? 'Google News' : search.only === 'exa' ? 'Exa' : search.prefer === 'exa' ? 'Exa, Serper as fallback' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
       filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireLegacyTech', 'requireOutsideTeam', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),

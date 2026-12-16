@@ -61,3 +61,17 @@ test('after missed checks the longest-waiting searches go first', () => {
   ];
   assert.deepEqual(linkedInTurn(searches.slice(0, 2), runs, { now, limit: 1 }).map((s) => s.query), ['often 1']);
 });
+
+test('a search set to 4 times a day runs 4 times a day, ahead of the others', () => {
+  const all = [...searches, { query: 'netsuite consultant', kind: 'linkedin', timesADay: 4 }];
+  const runs = [];
+  const picked = [];
+  for (let hour = 0; hour < 24 * 4; hour += 2) {
+    const turn = linkedInTurn(all, runs, { now: hour * HOUR });
+    runs.push({ startedAt: new Date(hour * HOUR), sources: Object.fromEntries(turn.map((s) => [s.query, 0])) });
+    picked.push(turn);
+  }
+  const lastDay = picked.slice(-12).flat();
+  assert.equal(lastDay.filter((s) => s.query === 'netsuite consultant').length, 4);
+  assert.ok(picked.every((turn) => turn.length <= 5));
+});

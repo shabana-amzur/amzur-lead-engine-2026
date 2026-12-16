@@ -17,9 +17,14 @@ const DAY_WINDOW_HOURS = 20;
 // Twice-daily 22 + daily 17 = 61 a day: 5 for each of the 12 checks. With room
 // for 8 they ran in bunches and 4 or 5 checks a day had nothing to search
 // (user, 2026-12-14: nearly every check should search). Since 2026-12-16 there
-// are 23 daily (the case-study needs), 24 with the NetSuite consultant search:
-// 68 a day asked for, 60 run, so the longest-waiting go first and a daily
-// search may wait about 26 hours.
+// are 23 daily (the case-study needs), and the NetSuite consultant search runs
+// 4 times a day: 71 a day asked for, 60 run, so the longest-waiting go first
+// and a daily search may wait about 27 hours.
+// A search can ask to run more often: timesADay (user, 2026-12-16: the NetSuite
+// consultant search 4 times a day). Such a search goes first when it is due, so
+// it isn't kept waiting behind the others; it uses the same 5 places a check.
+const intervalHours = (search) =>
+  search.timesADay ? 24 / search.timesADay - 0.5 : search.dailyOnly ? DAILY_HOURS : FREQUENT_HOURS;
 const PER_SCAN = Math.max(1, parseInt(process.env.LINKEDIN_SEARCHES_PER_SCAN || '5', 10) || 5);
 
 /** When each search last ran, from the scan records' result counts. */
@@ -41,9 +46,9 @@ function linkedInTurn(searches, scanRuns, { now = Date.now(), limit = PER_SCAN }
   const last = lastRuns(scanRuns);
   return searches
     .map((search) => ({ search, hours: last.has(search.query) ? (now - last.get(search.query)) / HOUR : Infinity }))
-    .map((entry) => ({ ...entry, overdue: entry.hours - (entry.search.dailyOnly ? DAILY_HOURS : FREQUENT_HOURS) }))
+    .map((entry) => ({ ...entry, overdue: entry.hours - intervalHours(entry.search) }))
     .filter((entry) => entry.overdue >= 0)
-    .sort((a, b) => (a.overdue === b.overdue ? 0 : b.overdue - a.overdue))
+    .sort((a, b) => (!!b.search.timesADay - !!a.search.timesADay) || (a.overdue === b.overdue ? 0 : b.overdue - a.overdue))
     .slice(0, limit)
     .map(({ search, hours }) => ({ ...search, recentDays: hours <= DAY_WINDOW_HOURS ? 1 : 7 }));
 }
