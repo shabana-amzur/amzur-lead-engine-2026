@@ -10,6 +10,7 @@ import { REGION_OPTIONS, leadRegion, regionLabel, shortLocation } from '@/lib/re
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
+import OutsourcingProspects from '@/components/OutsourcingProspects';
 import FollowUpControls from '@/components/FollowUpControls';
 import { QuickNote } from '@/components/LeadNotes';
 import NotRelevantReason from '@/components/NotRelevantReason';
@@ -1190,7 +1191,7 @@ export default function DashboardPage() {
           })()}
 
           {/* Filters */}
-          {(() => {
+          {!offshoreUsersView && (() => {
             const filterDefs: { key: keyof Filters; label: string; hint?: string; options: { value: string; label: string; count: number }[] }[] = [
               { key: 'icp', label: 'ICP', options: ICP_OPTIONS.map(({ value, label }) => ({ value, label, count: countWith('icp', value) })) },
               { key: 'region', label: 'Region', options: REGION_OPTIONS.map(({ value }) => ({ value, label: regionLabel(value), count: countWith('region', value) })) },
@@ -1359,7 +1360,7 @@ export default function DashboardPage() {
           {/* Table */}
           <div id="opportunities" className="bg-white border border-gray-200 rounded-lg overflow-hidden scroll-mt-4">
             <div className="flex flex-col gap-2 px-4 py-3 border-b border-gray-200 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-sm font-medium text-gray-900">Opportunities</span>
+              <span className="text-sm font-medium text-gray-900">{offshoreUsersView ? `Prospects (${filteredLeads.length})` : 'Opportunities'}</span>
               <label className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-md text-sm bg-gray-50 focus-within:bg-white focus-within:border-purple-400 focus-within:ring-1 focus-within:ring-purple-200">
                 <SidebarIcon name="search" className="w-4 h-4 text-gray-400" />
                 <input
@@ -1385,6 +1386,8 @@ export default function DashboardPage() {
               <div className="p-8 text-center text-gray-500">Lead data is unavailable.</div>
             ) : filteredLeads.length === 0 ? (
               <div className="p-8 text-center text-gray-500">{search.trim() ? `No leads match "${search.trim()}"` : notRelevantView && deleteMessage ? `${deleteMessage} Nothing left in this list.` : 'No leads found'}</div>
+            ) : offshoreUsersView ? (
+              <OutsourcingProspects leads={filteredLeads} leadLink={leadLink} onOpen={clickLead} onChange={() => refreshLeads()} />
             ) : (
               <>
               {notRelevantView && (
@@ -1729,8 +1732,8 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Recent Scans Section */}
-        <div className="px-4 pb-6 sm:px-6">
+        {/* Recent Scans Section (not on the Outsourcing prospects page) */}
+        <div className={`px-4 pb-6 sm:px-6 ${offshoreUsersView ? 'hidden' : ''}`}>
           <h3 className="text-sm font-medium text-gray-900 mb-3">Recent Scans</h3>
           <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-200">
             {scanHistory.length === 0 ? (
