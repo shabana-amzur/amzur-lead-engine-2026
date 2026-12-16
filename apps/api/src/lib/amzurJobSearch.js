@@ -199,7 +199,7 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
 // The scan reads matched postings as if a search had returned them, with the
 // same settings as the paid job-board searches for each line of business.
 const SEARCHES = {
-  Staffing: { lob: 'Staffing', service: 'IT Staffing', intent: 'Hiring technical contractors (new posting on a watched job board)', requireRegion: 'USA', allowUnknownRegion: true },
+  Staffing: { lob: 'Staffing', service: 'IT Staffing', intent: 'Hiring technical contractors (new posting on a watched job board)', requireRegion: ['USA', 'Canada'], allowUnknownRegion: true },
   ERP: { lob: 'ERP', service: 'NetSuite & ERP Services', intent: 'NetSuite hiring signal (new posting on a watched job board)' },
   'Legacy Modernization': { lob: 'Legacy Modernization', service: 'Legacy Modernization', requireLegacyTech: true, intent: 'Runs VB6 / Oracle Forms applications (new posting on a watched job board)' },
 };

@@ -156,7 +156,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     // view=older: the "Older leads" tab, posted LEAD_MAX_AGE_DAYS-LEAD_ARCHIVE_DAYS days ago.
     const olderView = req.query.view === 'older';
     // inOlderWindow (lib/leadVisibility.js): shared with the deploy cleanup of hidden leads.
-    // Only target regions (USA, UAE, Europe, Africa) or unknown location, unless includeOtherRegions=true.
+    // Only target regions (USA, Canada, UAE, Europe, Africa) or unknown location, unless includeOtherRegions=true.
     // Some regions only want some work (Africa: ERP / NetSuite only).
     const includeOtherRegions = req.query.includeOtherRegions === 'true';
     // Leads clearly outside the ideal customer profile are hidden unless includeOutsideIcp=true.

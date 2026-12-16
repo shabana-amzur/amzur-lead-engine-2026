@@ -1,28 +1,30 @@
-// Work out which region a lead is in. Target regions: USA, UAE, Europe and Africa
-// (Africa: NetSuite / ERP only; was Kenya only until 2026-12-01)
+// Work out which region a lead is in. Target regions: USA, Canada, UAE, Europe
+// and Africa (Africa: NetSuite / ERP only; was Kenya only until 2026-12-01;
+// Canada added 2026-12-16 for every service, as the USA)
 // (India was removed on 2026-12-01: still recognised, so Indian leads are excluded).
-// Returns 'USA' | 'UAE' | 'Europe' | 'India' | 'Africa' | 'Other' (known
+// Returns 'USA' | 'Canada' | 'UAE' | 'Europe' | 'India' | 'Africa' | 'Other' (known
 // location outside these regions) | 'Unknown' (no location found).
 // CommonJS so scripts can require it too.
 
-const TARGET_REGIONS = ['USA', 'UAE', 'Europe', 'Africa'];
+const TARGET_REGIONS = ['USA', 'Canada', 'UAE', 'Europe', 'Africa'];
 // Leads saved before Africa replaced Kenya.
 const normalizeRegion = (region) => (region === 'Kenya' ? 'Africa' : region);
 
 // Regions where Amzur only wants some kinds of work. Africa: ERP / NetSuite only.
 const ERP_TEXT =
   /\b(erp|netsuite|net suite|enterprise resource planning|business central|dynamics 365|dynamics nav|sap|s\/4 ?hana|odoo|sage (x3|intacct|200|300|evolution)|oracle (fusion|cloud erp|e-business))\b/i;
-// Services sold only in some regions: IT Staffing is USA only (ICP sheet).
+// Services sold only in some regions: IT Staffing is USA only (ICP sheet), and
+// Canada since 2026-12-16 (user: Canada gets every service, as the USA).
 // A lead in another known region is ruled out; an unknown location is kept.
 const SERVICE_REGIONS = {
-  Staffing: ['USA'],
-  Offshore: ['USA', 'Europe'],
-  Extended: ['USA', 'Europe'],
+  Staffing: ['USA', 'Canada'],
+  Offshore: ['USA', 'Canada', 'Europe'],
+  Extended: ['USA', 'Canada', 'Europe'],
   // Solutions / Software and Cloud & Managed Services: USA primary, UAE secondary (ICP sheet).
-  Cloud: ['USA', 'UAE'],
-  Solution: ['USA', 'UAE'],
-  'Application Development': ['USA', 'UAE'],
-  'Legacy Modernization': ['USA', 'UAE'],
+  Cloud: ['USA', 'Canada', 'UAE'],
+  Solution: ['USA', 'Canada', 'UAE'],
+  'Application Development': ['USA', 'Canada', 'UAE'],
+  'Legacy Modernization': ['USA', 'Canada', 'UAE'],
 };
 const REGION_RULES = {
   Africa: { label: 'ERP / NetSuite only', allows: ({ lob, text }) => lob === 'ERP' && ERP_TEXT.test(text || '') },
@@ -42,8 +44,20 @@ const US_CITIES = [
   'houston', 'denver', 'atlanta', 'miami', 'phoenix', 'philadelphia', 'detroit', 'minneapolis', 'nashville',
   'charlotte', 'raleigh', 'pittsburgh', 'salt lake city', 'portland', 'new york city', 'nyc', 'brooklyn',
   'silicon valley', 'bay area', 'palo alto', 'mountain view', 'menlo park', 'cambridge, ma', 'el segundo', 'torrance',
-  'irvine', 'san mateo', 'emeryville', 'calgary',
-].filter((city) => city !== 'calgary');
+  'irvine', 'san mateo', 'emeryville',
+];
+
+// Canada (2026-12-16). Province codes only after a comma ("Toronto, ON").
+// Not "London" (Europe), "Victoria", "Hamilton", "Waterloo", "Halifax" (a UK
+// bank too) or "Regina" / "Markham" (also names);
+// "Vancouver, WA" stays in the USA because the state code is checked first.
+const CANADA_PLACES = [
+  'canada', 'ontario', 'quebec', 'québec', 'british columbia', 'alberta', 'manitoba', 'saskatchewan', 'nova scotia',
+  'new brunswick', 'newfoundland', 'prince edward island', 'toronto', 'vancouver', 'calgary', 'montreal', 'montréal',
+  'ottawa', 'edmonton', 'winnipeg', 'mississauga', 'brampton', 'burnaby', 'surrey, bc', 'quebec city', 'kitchener',
+  'saskatoon',
+];
+const CANADA_PROVINCE_CODES = 'ON|QC|BC|AB|MB|SK|NS|NB|NL|PE';
 
 // NetSuite ERP in Africa (ICP sheet). Tier 1: South Africa (Johannesburg /
 // Gauteng), Nigeria (Lagos), Kenya (Nairobi), Egypt. Tier 2: Morocco, Ghana,
@@ -92,8 +106,7 @@ const EUROPE_PLACES = [
 
 // Known places outside the target regions (to tell "Other" from "Unknown").
 const OTHER_PLACES = [
-  'canada', 'ontario', 'alberta', 'british columbia', 'quebec', 'toronto', 'vancouver', 'calgary', 'montreal',
-  'ottawa', 'mexico', 'brazil', 'argentina', 'chile', 'colombia', 'peru', 'australia', 'new zealand', 'sydney',
+  'mexico', 'brazil', 'argentina', 'chile', 'colombia', 'peru', 'australia', 'new zealand', 'sydney',
   'melbourne', 'singapore', 'malaysia', 'indonesia', 'philippines', 'vietnam', 'thailand', 'china', 'hong kong',
   'japan', 'tokyo', 'south korea', 'korea', 'taiwan', 'pakistan', 'bangladesh', 'sri lanka', 'nepal',
   'saudi arabia', 'riyadh', 'qatar', 'doha', 'kuwait', 'bahrain', 'oman', 'israel', 'tel aviv', 'turkey', 'istanbul',
@@ -108,8 +121,14 @@ const MATCHERS = [
   ['UAE', wordList(UAE_PLACES)],
   ['Africa', wordList([...AFRICA_TIER1_PLACES, ...AFRICA_TIER2_PLACES])],
   ['India', wordList(INDIA_PLACES)],
-  ['USA', wordList(['united states', 'united states of america', 'usa', 'u.s.', 'u.s.a.', 'us-based', ...US_STATES, ...US_CITIES])],
+  // The country named outright decides; then US state codes, so "Vancouver, WA"
+  // is the USA and "Vancouver, BC" Canada; then the place names.
+  ['Canada', wordList(['canada'])],
+  ['USA', wordList(['united states', 'united states of america', 'usa', 'u.s.', 'u.s.a.', 'us-based'])],
   ['USA', new RegExp(`,\\s*(${US_STATE_CODES})(\\b|$)`)], // "Austin, TX"
+  ['Canada', new RegExp(`,\\s*(${CANADA_PROVINCE_CODES})(\\b|$)`)], // "Toronto, ON"
+  ['Canada', wordList(CANADA_PLACES)],
+  ['USA', wordList([...US_STATES, ...US_CITIES])],
   ['USA', /\b(remote|anywhere)\s*[-–(,]\s*(us|usa|united states)\b|\(us\)/i],
   ['Europe', wordList(EUROPE_PLACES)],
   ['Other', wordList(OTHER_PLACES)],
@@ -160,7 +179,7 @@ const EUROPE_CODES = [
   'CZ', 'SK', 'HU', 'RO', 'BG', 'GR', 'HR', 'SI', 'RS', 'EE', 'LV', 'LT', 'MT', 'CY', 'UA',
 ];
 const AFRICA_CODES = ['ZA', 'NG', 'KE', 'EG', 'MA', 'GH', 'MU', 'CI'];
-const COUNTRY_REGIONS = { US: 'USA', AE: 'UAE', IN: 'India', ...Object.fromEntries(AFRICA_CODES.map((code) => [code, 'Africa'])), ...Object.fromEntries(EUROPE_CODES.map((code) => [code, 'Europe'])) };
+const COUNTRY_REGIONS = { US: 'USA', CA: 'Canada', AE: 'UAE', IN: 'India', ...Object.fromEntries(AFRICA_CODES.map((code) => [code, 'Africa'])), ...Object.fromEntries(EUROPE_CODES.map((code) => [code, 'Europe'])) };
 
 /** Region of a two-letter country code, or null when it isn't one. */
 function regionOfCountryCode(code) {

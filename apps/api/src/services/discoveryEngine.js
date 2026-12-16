@@ -149,20 +149,9 @@ const SEARCHES = [
     prefer: 'serper',
     recentDays: 30,
   },
-  // Companies still running VB6 or Oracle Forms applications: Amzur modernizes
-  // both (amzur.com/vb6-applications-modernization-lp, /lp/oracle-forms-modernization;
-  // user, 2026-12-07). A company hiring someone to keep them running is a
-  // modernization lead. The posting must name the technology (requireLegacyTech):
-  // the old search ("Visual Basic", "VB.NET", "Ruby on Rails" too) found only
-  // general software roles.
-  {
-    query: 'site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com ("VB6" OR "Visual Basic 6" OR "Oracle Forms")',
-    lob: 'Legacy Modernization',
-    service: 'Legacy Modernization',
-    requireLegacyTech: true,
-    intent: 'Runs VB6 / Oracle Forms applications',
-    prefer: 'serper', // Exa found nothing here; back on Serper (Google) 2026-12-15
-  },
+  // The VB6 / Oracle Forms job-ad search was removed (user, 2026-12-16): job ads
+  // only count for IT Staffing, Extended Team and NetSuite titles, so nothing it
+  // found could reach the dashboard. Legacy needs come from LinkedIn asks.
   // IT Staffing: companies hiring IT people on contract need contractors.
   // Only contract job titles are kept (requireContractRole), so "government
   // contractor" or "permanent contract" elsewhere in the ad doesn't count.
@@ -184,8 +173,8 @@ const SEARCHES = [
     requireJobTitle: 'forward deployed',
     intent: 'Hiring a Forward Deployed Engineer',
     // The first region is assumed when the location is unknown.
-    requireRegion: ['USA', 'Europe'],
-    regionLobs: { USA: 'Staffing', Europe: 'Extended' },
+    requireRegion: ['USA', 'Europe', 'Canada'],
+    regionLobs: { USA: 'Staffing', Canada: 'Staffing', Europe: 'Extended' },
     allowUnknownRegion: true,
     prefer: 'exa', // Exa first, Serper the fallback (2026-12-13)
     recentDays: 7,
@@ -210,7 +199,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Greenhouse, Lever, Ashby)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -225,7 +214,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring Salesforce / ServiceNow / Fabric / Databricks contractors (Workday, Rippling, Oracle and other job sites)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -247,7 +236,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (software, Java, .NET, Python, full stack)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -257,7 +246,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (React, Next.js, Node.js, mobile)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -267,7 +256,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (data, AI / LLM, QA / test automation)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -277,7 +266,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (DevOps, AWS / Azure, Kubernetes, databases, BA / PM)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -297,7 +286,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (data platforms: Snowflake, ETL, BI / Power BI, data architects)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -307,7 +296,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (integration, Dynamics 365, Workday, Oracle)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -324,7 +313,7 @@ const SEARCHES = [
     lob: 'Staffing',
     service: 'IT Staffing',
     intent: 'Hiring technical contractors (SharePoint, Ruby on Rails, ERP business systems analysts, cybersecurity analysts, IAM)',
-    requireRegion: 'USA', // IT Staffing is USA only
+    requireRegion: ['USA', 'Canada'], // IT Staffing is USA and Canada only (Canada since 2026-12-16)
     allowUnknownRegion: true,
     prefer: 'serper', // Google: Exa ignores intitle:contract and returned full-time jobs (back on Serper 2026-12-15)
     recentDays: 7,
@@ -491,6 +480,68 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite user asking on LinkedIn for NetSuite help',
+  },
+  // Stated needs matching the problems Amzur's case studies solved (user,
+  // 2026-12-16: "we should not add any job ads, we should search for solution
+  // requirement"). Once a day each; they take turns with the other LinkedIn
+  // searches (lib/linkedinTurns.js), so the daily credit count doesn't change.
+  // Ashley Stewart: a JDA ERP on AS/400 with no vendor support path.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations" OR "looking to partner with") ("AS/400" OR AS400 OR iSeries OR "JDA") (ERP OR NetSuite OR replace OR migrate OR modernize)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Asked on LinkedIn for help moving off an AS/400 / JDA system',
+    dailyOnly: true,
+  },
+  // CRA (Kronos, RF Smart) and Kahwa Coffee (FOCUS POS): systems re-keyed by hand into NetSuite.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") NetSuite ("POS integration" OR "point of sale" OR Kronos OR UKG OR "RF Smart" OR "integrate with")' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Asked on LinkedIn for a NetSuite integration (POS, time clock, warehouse)',
+    dailyOnly: true,
+  },
+  // The storm-shutter manufacturer: quotes priced in Excel across 250K variants.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") (CPQ OR "configure price quote" OR "quoting tool" OR "quoting software" OR "quotes in Excel") (manufacturer OR manufacturing OR NetSuite OR ERP)' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Asked on LinkedIn for quoting / CPQ help',
+    dailyOnly: true,
+  },
+  // The P&C insurer's failed vendor implementation; AMT's NetSuite used far below its potential.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") ("NetSuite rescue" OR "failed implementation" OR "implementation went wrong" OR "re-implementation" OR "NetSuite optimization" OR "NetSuite health check" OR "NetSuite support")' + LINKEDIN_EXCLUDE,
+    lob: 'ERP',
+    service: 'NetSuite & ERP Services',
+    intent: 'Asked on LinkedIn to fix a struggling ERP / NetSuite',
+    dailyOnly: true,
+  },
+  // The inventory-software and investment-platform clients: off Elastic Beanstalk, slow manual releases.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") ("Elastic Beanstalk" OR "off Heroku" OR "from Heroku" OR containerize OR "CI/CD pipeline" OR "DevOps partner" OR "DevOps consultant")' + LINKEDIN_EXCLUDE,
+    lob: 'Cloud',
+    intent: 'Asked on LinkedIn for cloud / DevOps help (Beanstalk, Heroku, CI/CD)',
+    dailyOnly: true,
+  },
+  // The HVAC dispatcher, the produce inspection and the content moderation AI case studies.
+  {
+    kind: 'linkedin',
+    depth: 'basic',
+    query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") ("technician dispatch" OR "dispatch optimization" OR "field service scheduling" OR "visual inspection" OR "quality inspection" OR "content moderation") (AI OR "machine learning" OR automate)' + LINKEDIN_EXCLUDE,
+    lob: 'AI',
+    intent: 'Asked on LinkedIn for AI dispatch / inspection / moderation',
+    dailyOnly: true,
   },
   // Priority industries without LinkedIn asks of their own (user, 2026-12-08:
   // "Do Linkedin search also for these industries as well"): distributors and

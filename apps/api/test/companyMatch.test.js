@@ -60,7 +60,7 @@ test('a headline verb or job title after the name is not a longer name', () => {
 test('places of other companies in the story are not taken', () => {
   assert.deepEqual(storyPlaces('Mee Industries has acquired a majority stake in MicroCool, a California-based manufacturer of fog systems.', 'Mee Industries'), []);
   assert.equal(placeOf('ANDOVER, Mass.').state, 'MA');
-  assert.equal(placeOf('CALGARY, Alberta').region, 'Other');
+  assert.equal(placeOf('CALGARY, Alberta').region, 'Canada');
 });
 
 test('findStory returns the article and the excerpts of copies of the same story only', async () => {

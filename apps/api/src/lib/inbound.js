@@ -148,6 +148,7 @@ function regionOfCountry(code) {
   const c = String(code || '').toUpperCase();
   if (!c) return 'Unknown';
   if (c === 'US') return 'USA';
+  if (c === 'CA') return 'Canada';
   if (c === 'AE') return 'UAE';
   if (c === 'IN') return 'India';
   if (['ZA', 'NG', 'KE', 'EG', 'MA', 'GH', 'MU', 'CI'].includes(c)) return 'Africa';

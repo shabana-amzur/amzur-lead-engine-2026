@@ -239,6 +239,7 @@ const INDUSTRY_NOTES: Record<string, { angle: string; watch: string }> = {
 
 const REGION_NOTES: Record<string, string> = {
   USA: 'US buyer: offer US-hours coverage with India-based delivery for cost efficiency.',
+  Canada: 'Canadian buyer: same time zones as US clients, so offer the same North American-hours coverage with India-based delivery. Quote in CAD if asked, and expect questions on data residency in Canada.',
   UAE: 'UAE buyer: India delivery is only 1.5 hours ahead, so the team can work a nearly full shared day.',
   Europe: 'European buyer: India time gives a good working-day overlap. Address GDPR and data residency up front.',
   Africa: 'African buyer (South Africa, Nigeria, Kenya, Egypt; Morocco, Ghana, Mauritius, Cote d\'Ivoire): India is 1.5–3.5 hours ahead, so most of the working day overlaps. Lead with NetSuite / ERP experience and local tax and currency compliance (e.g. KRA eTIMS in Kenya, SARS VAT in South Africa).',

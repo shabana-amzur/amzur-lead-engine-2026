@@ -73,7 +73,7 @@ test('the scan gets the postings as search results: "Role at Company", USA-only 
   const read = async () => [{ title: 'Data Engineer (Contract)', text: 'contract', url: 'https://jobs.lever.co/beta/9', postedAt: new Date().toISOString() }];
   const groups = await fetchAmzurJobSearch(prisma, { read });
   const staffing = groups.find((g) => g.search.lob === 'Staffing');
-  assert.equal(staffing.search.requireRegion, 'USA');
+  assert.deepEqual(staffing.search.requireRegion, ['USA', 'Canada']);
   assert.equal(staffing.results[0].title, 'Data Engineer (Contract) at Beta');
   assert.equal(staffing.results[0].provider, 'amzur-job-search');
 });

@@ -104,8 +104,8 @@ function baseDelivery({ mode, place = null, wording = [], region = null }) {
   }
   const at = place ? ` in ${place}` : '';
   if (mode === 'on_site' || mode === 'hybrid') {
-    // IT Staffing is USA only.
-    const staffing = region === 'USA' ? ', or IT Staffing' : '';
+    // IT Staffing is USA and Canada only.
+    const staffing = region === 'USA' || region === 'Canada' ? ', or IT Staffing' : '';
     return { options: ['Onshore'], basis: `They want people ${mode === 'hybrid' ? 'in the office part of the week' : 'on site'}${at}: an onshore team${staffing}.` };
   }
   if (mode === 'remote_in_country') return { options: ['Onshore'], basis: `Remote, but only from ${place || 'their own country'}: onshore.` };

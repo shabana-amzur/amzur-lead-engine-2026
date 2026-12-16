@@ -28,7 +28,7 @@ function offTargetReason(lead) {
   if (s.addedManually) return null;
   // Moved back by the team after a cleanup marked it not relevant.
   if (restoredByTeam(lead)) return null;
-  // Outside the target regions (USA, UAE, Europe, Africa), e.g. India since 2026-12-01.
+  // Outside the target regions (USA, Canada, UAE, Europe, Africa), e.g. India since 2026-12-01.
   if (isOutsideRegion(s.geography)) return `Outside the target regions (${s.geography})`;
   // Public bodies outside the USA are not Amzur leads (since 2026-12-01; US ones are since 2026-12-08).
   const publicBody = leadPublicSectorReason(lead);

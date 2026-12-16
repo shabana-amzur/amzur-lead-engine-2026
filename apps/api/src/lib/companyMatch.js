@@ -118,7 +118,7 @@ const NATIONALITY = {
   American: 'USA', 'U.S.': 'USA', US: 'USA', Emirati: 'UAE', UAE: 'UAE', Indian: 'India',
   British: 'Europe', UK: 'Europe', English: 'Europe', Scottish: 'Europe', Irish: 'Europe', French: 'Europe', German: 'Europe', Dutch: 'Europe', Belgian: 'Europe', Swiss: 'Europe', Austrian: 'Europe', Swedish: 'Europe', Danish: 'Europe', Norwegian: 'Europe', Finnish: 'Europe', Icelandic: 'Europe', Estonian: 'Europe', Polish: 'Europe', Spanish: 'Europe', Portuguese: 'Europe', Italian: 'Europe', Greek: 'Europe',
   Nigerian: 'Africa', Kenyan: 'Africa', Egyptian: 'Africa', Moroccan: 'Africa', Ghanaian: 'Africa', 'South African': 'Africa',
-  Canadian: 'Other', Australian: 'Other', Israeli: 'Other', Singaporean: 'Other', Chinese: 'Other', Japanese: 'Other', Korean: 'Other', 'South Korean': 'Other', Brazilian: 'Other', Mexican: 'Other', Indonesian: 'Other', Saudi: 'Other', Turkish: 'Other', Pakistani: 'Other', Malaysian: 'Other',
+  Canadian: 'Canada', Australian: 'Other', Israeli: 'Other', Singaporean: 'Other', Chinese: 'Other', Japanese: 'Other', Korean: 'Other', 'South Korean': 'Other', Brazilian: 'Other', Mexican: 'Other', Indonesian: 'Other', Saudi: 'Other', Turkish: 'Other', Pakistani: 'Other', Malaysian: 'Other',
 };
 const COMPANY_NOUN = '(?:banks?|lender|company|start-?up|scale-?up|firm|fintech|insurer|insurtech|retailer|maker|manufacturer|developer|provider|platform|group|business|unicorn|operator)';
 

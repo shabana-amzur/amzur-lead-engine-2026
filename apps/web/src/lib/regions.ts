@@ -1,6 +1,7 @@
 // Target regions for leads (lead.signals.geography from the API).
 export const REGION_OPTIONS = [
   { value: 'USA', label: 'USA', flag: '🇺🇸' },
+  { value: 'Canada', label: 'Canada', flag: '🇨🇦' },
   { value: 'UAE', label: 'UAE', flag: '🇦🇪' },
   { value: 'Europe', label: 'Europe', flag: '🇪🇺' },
   { value: 'Africa', label: 'Africa (ERP / NetSuite)', flag: '🌍' },

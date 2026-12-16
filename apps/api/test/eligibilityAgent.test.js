@@ -44,7 +44,7 @@ test('rules: open deadline, private buyer and target region raise nothing', () =
 });
 
 test('rules: service outside its regions, closed job, deleted post, no open call', () => {
-  assert.match(ruleFindings({ companyName: 'Acme GmbH', lob: 'Staffing', signals: { geography: 'Europe' } }, NOW).service.finding, /IT Staffing: USA only/);
+  assert.match(ruleFindings({ companyName: 'Acme GmbH', lob: 'Staffing', signals: { geography: 'Europe' } }, NOW).service.finding, /IT Staffing: USA \/ Canada only/);
   assert.equal(ruleFindings({ companyName: 'Acme', lob: 'Staffing', signals: { geography: 'USA', jobOpen: false } }, NOW).timing.status, 'fail');
   assert.equal(ruleFindings({ companyName: 'Jane Doe', lob: 'AI', signals: { geography: 'USA', linkedinPost: { removed: true } } }, NOW).timing.status, 'fail');
   const awarded = ruleFindings({ companyName: 'Acme', lob: 'ERP', signals: { geography: 'USA', vendorCheck: { status: 'awarded', reason: 'Contract already awarded' } } }, NOW);
