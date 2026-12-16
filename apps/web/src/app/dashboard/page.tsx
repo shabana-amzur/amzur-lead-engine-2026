@@ -736,7 +736,11 @@ export default function DashboardPage() {
   const headerFilter = (key: 'industry' | 'service' | 'source' | 'score', label: string, options: { value: string; label: string }[], width: string) => {
     const chosen = picked(filters[key]);
     const value = chosen.length === 0 ? 'all' : chosen.length === 1 ? chosen[0] : '__several';
-    const shown = options.map((option) => ({ ...option, count: countWith(key, option.value) })).filter((option) => option.count > 0 || chosen.includes(option.value));
+    // Industry lists every industry, (0) included (user, 2026-12-16: "let industry
+    // drop down have all the industries"); the others list only what has leads.
+    const shown = options
+      .map((option) => ({ ...option, count: countWith(key, option.value) }))
+      .filter((option) => key === 'industry' || option.count > 0 || chosen.includes(option.value));
     return (
       <th className="px-3 py-2 text-left whitespace-nowrap">
         <select

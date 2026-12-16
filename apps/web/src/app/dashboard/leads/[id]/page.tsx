@@ -559,13 +559,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         {tab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 space-y-4">
-              {signals.companyMatch?.status === 'review' && (
-                <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <p className="font-semibold">Review required: is this the right company?</p>
-                  <p className="mt-1">{signals.companyMatch.reason} Another company may have the same name.</p>
-                  <p className="mt-1">Read the article and check the website and contacts before you reach out.</p>
-                </div>
-              )}
+              {/* The "Review required: is this the right company?" box was removed (user, 2026-12-16). */}
               {signals.companyMatch?.detailsRemoved && (
                 <div className="rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
                   Company details are left out: the ones found were for a different company with the same name.

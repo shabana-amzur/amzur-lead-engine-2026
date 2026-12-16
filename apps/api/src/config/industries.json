@@ -110,7 +110,9 @@
         "patient portal",
         "care coordination",
         "clinical decision support",
-        "claims denials"
+        "claims denials",
+        "medical practices",
+        "medical practice"
       ]
     },
     {
@@ -385,7 +387,6 @@
         "footwear",
         "grocery",
         "restaurant",
-        "hospitality",
         "nutrition",
         "cpg",
         "direct-to-consumer",
@@ -421,12 +422,17 @@
         "lending",
         "mortgage",
         "wealth management",
-        "asset management firm", "asset manager", "investment management",
+        "asset management firm",
+        "asset manager",
+        "investment management",
         "capital markets",
         "brokerage",
         "derivatives",
         "core banking",
-        "trading"
+        "trading",
+        "financial services",
+        "investment banking",
+        "venture capital and private equity"
       ]
     },
     {
@@ -441,7 +447,155 @@
         "artificial intelligence company",
         "cloud platform",
         "data platform",
-        "api platform"
+        "api platform",
+        "software development",
+        "computer software",
+        "technology, information and internet",
+        "computer networking",
+        "computer networking products",
+        "information technology and services"
+      ]
+    },
+    {
+      "name": "Professional Services",
+      "priority": false,
+      "keywords": [
+        "professional services",
+        "consulting firm",
+        "management consulting",
+        "business consulting",
+        "business consulting and services",
+        "consultancy",
+        "advisory firm",
+        "accounting firm",
+        "accounting services",
+        "law firm",
+        "legal services",
+        "executive search",
+        "staffing and recruiting",
+        "staffing firm",
+        "recruitment firm",
+        "translation and localization",
+        "translation services",
+        "localization",
+        "repair and maintenance"
+      ]
+    },
+    {
+      "name": "Media & Marketing",
+      "priority": false,
+      "keywords": [
+        "marketing & advertising",
+        "marketing and advertising",
+        "advertising agency",
+        "marketing agency",
+        "digital agency",
+        "media company",
+        "media and entertainment",
+        "entertainment",
+        "entertainment providers",
+        "publishing",
+        "publisher",
+        "broadcasting",
+        "broadcast media",
+        "film",
+        "music",
+        "video games",
+        "gaming",
+        "streaming service",
+        "public relations"
+      ]
+    },
+    {
+      "name": "Transportation & Logistics",
+      "priority": false,
+      "keywords": [
+        "transportation",
+        "logistics",
+        "logistics company",
+        "freight",
+        "shipping",
+        "maritime",
+        "maritime transportation",
+        "trucking",
+        "airline",
+        "airlines",
+        "aviation",
+        "3pl",
+        "third-party logistics",
+        "fleet",
+        "courier",
+        "last-mile",
+        "transportation, logistics, supply chain and storage",
+        "rail",
+        "ports"
+      ]
+    },
+    {
+      "name": "Real Estate & Construction",
+      "priority": false,
+      "keywords": [
+        "real estate",
+        "commercial real estate",
+        "property management",
+        "reit",
+        "construction",
+        "construction company",
+        "homebuilder",
+        "general contractor",
+        "facilities services",
+        "architecture and planning",
+        "building materials"
+      ]
+    },
+    {
+      "name": "Hospitality & Travel",
+      "priority": false,
+      "keywords": [
+        "hospitality",
+        "hotel",
+        "hotels",
+        "hotels and motels",
+        "resort",
+        "resorts",
+        "travel",
+        "travel arrangements",
+        "tourism",
+        "casino",
+        "cruise",
+        "leisure, travel & tourism"
+      ]
+    },
+    {
+      "name": "Government & Public Sector",
+      "priority": false,
+      "keywords": [
+        "government administration",
+        "government agency",
+        "public sector",
+        "state agency",
+        "state cio",
+        "state government",
+        "city of",
+        "county of",
+        "municipal",
+        "municipality",
+        "public administration",
+        "government relations"
+      ]
+    },
+    {
+      "name": "Environmental Services",
+      "priority": false,
+      "keywords": [
+        "environmental services",
+        "waste management",
+        "recycling",
+        "waste and recycling",
+        "water treatment",
+        "environmental consulting",
+        "sustainability services",
+        "waste collection"
       ]
     }
   ]

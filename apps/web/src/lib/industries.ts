@@ -14,6 +14,15 @@ export const INDUSTRY_OPTIONS = [
   { value: 'Technology', label: 'Technology', icon: '💻', priority: false, badge: 'bg-gray-100 text-gray-700' },
   // Set from the buyer, not keywords: education RFPs (schools, districts, colleges, universities), since 2026-12-07.
   { value: 'Education', label: 'Education', icon: '🎓', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  // The other industries Amzur's opportunities come from (user, 2026-12-16: "Add all
+  // those industries which required amzur services"), instead of "Other".
+  { value: 'Professional Services', label: 'Professional Services', icon: '💼', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  { value: 'Media & Marketing', label: 'Media & Marketing', icon: '📣', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  { value: 'Transportation & Logistics', label: 'Transportation & Logistics', icon: '🚢', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  { value: 'Real Estate & Construction', label: 'Real Estate & Construction', icon: '🏗️', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  { value: 'Hospitality & Travel', label: 'Hospitality & Travel', icon: '🏨', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  { value: 'Government & Public Sector', label: 'Government & Public Sector', icon: '🏛️', priority: false, badge: 'bg-gray-100 text-gray-700' },
+  { value: 'Environmental Services', label: 'Environmental Services', icon: '♻️', priority: false, badge: 'bg-gray-100 text-gray-700' },
   { value: 'Other', label: 'Other', icon: '•', priority: false, badge: 'bg-gray-50 text-gray-500' },
 ];
 
