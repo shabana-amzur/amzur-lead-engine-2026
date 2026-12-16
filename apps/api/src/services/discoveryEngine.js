@@ -361,7 +361,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    dailyOnly: true,
+    twiceADay: true,
     // Custom builds in Amzur's priority industries (healthcare, insurance, logistics, fintech).
     query: 'site:linkedin.com/posts ("looking for recommendations" OR "can anyone recommend" OR "any recommendations for" OR "looking for a" OR "who do you recommend") (EMR OR EHR OR telehealth OR "patient portal" OR HIPAA OR insurtech OR "claims system" OR "logistics platform" OR "fintech app") ("dev company" OR "development company" OR developer OR "development partner" OR "build")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
@@ -370,7 +370,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    dailyOnly: true,
+    twiceADay: true,
     // Outgrown or end-of-support ERP: QuickBooks, Dynamics GP (SAP searches dropped 2026-12-07: not an Amzur service).
     query: 'site:linkedin.com/posts ("outgrown QuickBooks" OR "outgrowing QuickBooks" OR "moving off QuickBooks" OR "replace QuickBooks" OR "Dynamics GP") ("looking for" OR recommend OR partner OR consultant)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
@@ -379,7 +379,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    dailyOnly: true,
+    twiceADay: true,
     // E-invoicing rules (UAE and several EU countries, 2026-2028) force ERP changes.
     query: 'site:linkedin.com/posts ("e-invoicing" OR "e-invoice" OR "electronic invoicing") (ERP OR NetSuite) ("looking for" OR recommend OR partner OR consultant) (UAE OR Dubai OR "Abu Dhabi" OR Germany OR Belgium OR France OR Poland OR Netherlands)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
@@ -396,7 +396,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("build our MVP" OR "MVP development" OR "build an MVP" OR "product engineering partner" OR "development partner for our SaaS")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for MVP / product engineering',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // Software Solutions phrases from amzur.com/software-solutions/ not covered
   // above (added 2026-12-03): software product development, MVP, custom
@@ -407,7 +407,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "seeking" OR "need" OR "can anyone recommend") ("software product development" OR "product development company" OR "product development outsourcing" OR "SaaS product development" OR "managed product team" OR "product engineering services")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for software product development',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -415,7 +415,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "need" OR "seeking" OR "can anyone recommend") ("SaaS MVP" OR "build the first version" OR "prototype to production" OR "proof of concept to production" OR "production-ready MVP" OR "MVP development company")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for MVP development',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -423,7 +423,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "need" OR "seeking" OR "can anyone recommend") ("customer portal development" OR "partner portal development" OR "custom business application" OR "internal business application" OR "custom workflow application" OR "API development company")' + LINKEDIN_EXCLUDE,
     lob: 'Application Development',
     intent: 'Asked on LinkedIn for a custom business application',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -431,7 +431,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "planning" OR "seeking" OR "need help" OR "can anyone recommend") ("monolith to microservices" OR "legacy code refactoring" OR "application reengineering" OR "re-architect our" OR "rewrite our legacy" OR "legacy application modernization")' + LINKEDIN_EXCLUDE,
     lob: 'Legacy Modernization',
     intent: 'Asked on LinkedIn for application modernization',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -439,7 +439,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("AWS partner" OR "AWS consultant" OR "cloud migration partner" OR "migrate to AWS" OR "migrate to Azure" OR "cloud-native" OR serverless)' + LINKEDIN_EXCLUDE,
     lob: 'Cloud',
     intent: 'Asked on LinkedIn for AWS / cloud migration / cloud-native help',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -447,7 +447,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "looking to connect with" OR "looking to partner with" OR "can anyone recommend" OR "any recommendations") ("managed service provider" OR "managed IT" OR "IT support partner" OR "QA partner" OR "testing partner" OR "QA outsourcing" OR "test automation partner")' + LINKEDIN_EXCLUDE,
     lob: 'Cloud',
     intent: 'Asked on LinkedIn for managed IT / QA testing services',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -455,7 +455,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations") ("computer vision" OR "machine learning" OR "deep learning" OR "AI consultant" OR "AI strategy") (partner OR company OR consultant OR team)' + LINKEDIN_EXCLUDE,
     lob: 'AI',
     intent: 'Asked on LinkedIn for computer vision / ML / AI strategy help',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -464,7 +464,7 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn for NetSuite integration / migration / development',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // In ERP buyers' own words (2026 MQL sheet): companies outgrowing
   // QuickBooks / Tally / Zoho / spreadsheets, and NetSuite users who need
@@ -489,7 +489,7 @@ const SEARCHES = [
   // ads"). No -hiring / -jobs here: a company's own "we're hiring a NetSuite
   // consultant" post is wanted; recruiters', staffing firms' and NetSuite firms'
   // posts are dropped by RECRUITER_POST in lib/linkedinFilters.js. Runs 4 times
-  // a day in the LinkedIn turns, so no extra credits.
+  // a day (lib/linkedinTurns.js).
   {
     kind: 'linkedin',
     depth: 'basic',
@@ -497,12 +497,10 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn for a NetSuite consultant',
-    timesADay: 4, // user, 2026-12-16; goes first when due (lib/linkedinTurns.js)
   },
   // Stated needs matching the problems Amzur's case studies solved (user,
   // 2026-12-16: "we should not add any job ads, we should search for solution
-  // requirement"). Once a day each; they take turns with the other LinkedIn
-  // searches (lib/linkedinTurns.js), so the daily credit count doesn't change.
+  // requirement"). Twice a day each (lib/linkedinTurns.js).
   // Ashley Stewart: a JDA ERP on AS/400 with no vendor support path.
   {
     kind: 'linkedin',
@@ -511,7 +509,7 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn for help moving off an AS/400 / JDA system',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // CRA (Kronos, RF Smart) and Kahwa Coffee (FOCUS POS): systems re-keyed by hand into NetSuite.
   {
@@ -521,7 +519,7 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn for a NetSuite integration (POS, time clock, warehouse)',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // The storm-shutter manufacturer: quotes priced in Excel across 250K variants.
   {
@@ -531,7 +529,7 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn for quoting / CPQ help',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // The P&C insurer's failed vendor implementation; AMT's NetSuite used far below its potential.
   {
@@ -541,7 +539,7 @@ const SEARCHES = [
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn to fix a struggling ERP / NetSuite',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // The inventory-software and investment-platform clients: off Elastic Beanstalk, slow manual releases.
   {
@@ -550,7 +548,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") ("Elastic Beanstalk" OR "off Heroku" OR "from Heroku" OR containerize OR "CI/CD pipeline" OR "DevOps partner" OR "DevOps consultant")' + LINKEDIN_EXCLUDE,
     lob: 'Cloud',
     intent: 'Asked on LinkedIn for cloud / DevOps help (Beanstalk, Heroku, CI/CD)',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // The HVAC dispatcher, the produce inspection and the content moderation AI case studies.
   {
@@ -559,7 +557,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "need help" OR "any recommendations") ("technician dispatch" OR "dispatch optimization" OR "field service scheduling" OR "visual inspection" OR "quality inspection" OR "content moderation") (AI OR "machine learning" OR automate)' + LINKEDIN_EXCLUDE,
     lob: 'AI',
     intent: 'Asked on LinkedIn for AI dispatch / inspection / moderation',
-    dailyOnly: true,
+    twiceADay: true,
   },
   // Priority industries without LinkedIn asks of their own (user, 2026-12-08:
   // "Do Linkedin search also for these industries as well"): distributors and
@@ -568,7 +566,7 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    dailyOnly: true,
+    twiceADay: true,
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "any recommendations" OR "looking to connect with" OR "looking to partner with") (distributor OR wholesaler OR "wholesale distribution" OR "distribution business") (ERP OR NetSuite OR WMS OR "warehouse management" OR "inventory management" OR EDI OR "order management")' + LINKEDIN_EXCLUDE,
     lob: 'auto',
     intent: 'Distributor / wholesaler asked on LinkedIn for ERP, warehouse or inventory help',
@@ -576,20 +574,20 @@ const SEARCHES = [
   {
     kind: 'linkedin',
     depth: 'basic',
-    dailyOnly: true,
+    twiceADay: true,
     query: 'site:linkedin.com/posts ("looking for" OR "can anyone recommend" OR "looking to connect with" OR "looking to partner with") (bank OR "credit union" OR fintech OR lender OR "wealth management") ("core banking" OR "loan origination" OR "digital banking" OR "software development" OR "development partner" OR automation OR "data platform" OR "legacy modernization")' + LINKEDIN_EXCLUDE,
     lob: 'auto',
     intent: 'Bank / credit union / fintech asked on LinkedIn for software, data or automation help',
   },
   // Africa (NetSuite ERP only; tier 1 countries). Few such posts are indexed,
-  // so these run once a day with the full scan, not every 2 hours (dailyOnly).
+  // so these run twice a day, not 4 times (twiceADay).
   {
     kind: 'linkedin',
     depth: 'basic',
     query: 'site:linkedin.com/posts ("South Africa" OR Johannesburg OR Nigeria OR Lagos) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for an ERP / NetSuite partner in South Africa / Nigeria',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -597,7 +595,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Egypt OR Cairo) ("looking for" OR "can anyone recommend" OR recommendations) (NetSuite OR ERP)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'Asked on LinkedIn for an ERP / NetSuite partner in Kenya / Egypt',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     // East Africa's own ERP needs (2026 MQL sheet): eTIMS / KRA e-invoicing,
@@ -607,7 +605,7 @@ const SEARCHES = [
     query: 'site:linkedin.com/posts (Kenya OR Nairobi OR Uganda OR Tanzania) (eTIMS OR "KRA integration" OR "M-Pesa reconciliation" OR "outgrown QuickBooks" OR "replace Tally") (ERP OR NetSuite OR system OR software)' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     intent: 'East African company with eTIMS / M-Pesa / ERP needs',
-    dailyOnly: true,
+    twiceADay: true,
   },
   {
     kind: 'linkedin',
@@ -773,7 +771,7 @@ const SEARCHES = [
     lob,
     intent: `Asked on LinkedIn for a ${what}`,
     only: 'exa',
-    dailyOnly: true,
+    twiceADay: true,
     recentDays: 14,
   })),
   // ---- Free sources (no search credits) ----
@@ -3228,9 +3226,9 @@ export async function effectiveSearches() {
     .map((setting) => ({
       id: setting.id,
       builtin: false,
-      // Job board and RFP web searches have no kind (web search); added LinkedIn searches run daily.
+      // Job board and RFP web searches have no kind (web search); added LinkedIn searches run twice a day.
       ...(setting.kind === 'linkedin' || setting.kind === 'news' ? { kind: setting.kind } : {}),
-      ...(setting.kind === 'linkedin' ? { depth: 'basic', dailyOnly: true } : {}),
+      ...(setting.kind === 'linkedin' ? { depth: 'basic', twiceADay: true } : {}),
       query: setting.query,
       lob: setting.lob || 'auto',
       intent: setting.intent || 'Added search',
@@ -3258,7 +3256,7 @@ export async function searchCatalog() {
       edited: search.edited,
       updatedBy: search.updatedBy,
       updatedAt: search.updatedAt,
-      schedule: kind === 'linkedin' && search.timesADay ? `${search.timesADay} times a day` : kind === 'linkedin' && !search.dailyOnly ? 'Twice a day' : 'Daily',
+      schedule: kind === 'linkedin' ? (search.twiceADay ? 'Twice a day' : '4 times a day') : 'Daily',
       provider: kind === 'news' ? 'Google News' : search.only === 'exa' ? 'Exa' : search.prefer === 'exa' ? 'Exa, Serper as fallback' : kind === 'linkedin' ? 'Serper (Google)' : 'Tavily, Serper as fallback',
       paid: kind !== 'news',
       filters: ['requireRegion', 'requireIndustry', 'requireContractRole', 'requireJobTitle', 'requireLegacyTech', 'requireOutsideTeam', 'requireOpenItRoles', 'texasPublicBodies'].filter((key) => search[key] !== undefined).map((key) => `${key}: ${JSON.stringify(search[key])}`),

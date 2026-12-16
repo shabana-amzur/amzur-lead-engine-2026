@@ -15,7 +15,7 @@ const router = Router();
 
 // Lead scans spend paid web-search credits (Tavily / Serper / You.com), so
 // per calendar day there is ONE full scan of every source, and LinkedIn-only
-// refreshes (about 5 Google searches each, lib/linkedinTurns.js) whenever LINKEDIN_REFRESH_HOURS (default
+// refreshes (about 12 Google searches each, lib/linkedinTurns.js) whenever LINKEDIN_REFRESH_HOURS (default
 // 2, decided 2026-12-03) have passed since the last scan: at most 12 a day. Scans
 // are started by the scheduled job (POST /scheduled, from GitHub Actions) or by a
 // dashboard visit, whichever comes first; anything else just reloads the
