@@ -31,7 +31,7 @@ import LinkedInAuthor from '@/components/LinkedInAuthor';
 import PostSnapshot from '@/components/PostSnapshot';
 import { InboundContact, InboundJourney, InboundSummary, cameFromLabel, deviceLabel } from '@/components/InboundPanels';
 import Icon from '@/components/SidebarIcon';
-import EligibilityPanel, { EligibilityBadge } from '@/components/EligibilityPanel';
+import FitNote from '@/components/EligibilityPanel';
 import { SalesLeadView } from '@/components/SalesLeads';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -50,7 +50,6 @@ const ERP_STATUS_TONE: Record<string, string> = {
 // approach, source.
 const TABS = [
   { id: 'overview', label: 'What they need' },
-  { id: 'apply', label: 'Can Amzur apply?' },
   { id: 'company', label: 'Company intelligence' },
   { id: 'tech', label: 'Tech stack' },
   { id: 'india', label: 'India presence' },
@@ -366,7 +365,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-semibold text-gray-900 break-words sm:text-2xl">{company}</h1>
-                {lead.eligibility && <EligibilityBadge eligibility={lead.eligibility} />}
               </div>
               {fromWebsite && (
                 <p className="text-sm text-gray-600 mt-1">
@@ -517,7 +515,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="truncate text-base font-semibold text-gray-900">{company}</span>
-                  {lead.eligibility && <EligibilityBadge eligibility={lead.eligibility} />}
                 </div>
                 <div className="flex items-center gap-1.5 mt-0.5 min-w-0 overflow-hidden whitespace-nowrap text-xs">
                   <span className={`px-2 py-0.5 rounded-md font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
@@ -539,7 +536,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           )}
           <div className="flex items-center gap-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             <nav className="flex gap-1" aria-label="Lead sections">
-              {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia) && (t.id !== 'apply' || !fromWebsite) && (t.id !== 'tech' || !!(lead as any).companyStack)).map((t) => (
+              {TABS.filter((t) => (t.id !== 'company' || companyKnown || fromLinkedIn) && (t.id !== 'india' || showIndia) && (t.id !== 'tech' || !!(lead as any).companyStack)).map((t) => (
                 <button
                   key={t.id}
                   onClick={() => selectTab(t.id)}
@@ -759,6 +756,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
 
               </section>
+              {/* The AI's one-line read and where the work happens (was the "Can Amzur apply?" tab, 2026-12-16). */}
+              {!fromWebsite && <FitNote lead={lead} onChange={() => mutate()} />}
               {signals.netsuiteHiring && <NetSuiteHiringPanel hiring={signals.netsuiteHiring} />}
 
               {isRfp && <RfpPanel lead={lead} onChange={() => mutate()} />}
@@ -865,10 +864,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           </div>
         )}
 
-        {/* Can Amzur apply? Its own tab, full width (user, 2026-12-08); not for website enquiries. */}
-        {tab === 'apply' && !fromWebsite && (
-          <EligibilityPanel lead={lead} onChange={() => mutate()} />
-        )}
 
         {/* Approach: how Amzur fits, the plan and the messages. */}
         {tab === 'approach' && (
@@ -877,7 +872,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <section className="bg-white border border-gray-200 rounded-lg p-6">
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-1">How Amzur fits</h2>
                 {/* The one place on the page for Amzur's fit (the separate fit box and
-                    "Amzur fit:" line were removed 2026-12-06; eligibility is in "Can Amzur apply?"). */}
+                    "Amzur fit:" line were removed 2026-12-06; the AI's read is the Overview's Fit note since 2026-12-16). */}
                 <p className="text-sm text-gray-600 mb-1">
                   <span className="font-medium text-gray-900">{lead.recommendedService || serviceLabel(lead)}</span>
                   {lead.websiteService && lead.websiteService.name !== lead.recommendedService && (
