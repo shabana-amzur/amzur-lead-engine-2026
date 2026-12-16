@@ -148,8 +148,17 @@ export function CaseStudyMatch({ matches }: { matches: { study: CaseStudy; reaso
                   study.title
                 )}
               </div>
-              {study.client && <div className="text-xs text-gray-500">{study.client}</div>}
-              <div className="text-gray-700 mt-1">{study.outcome}</div>
+              {(study.client || study.place) && <div className="text-xs text-gray-500">{[study.client, study.place].filter(Boolean).join(' · ')}</div>}
+              {study.problem && (
+                <div className="text-gray-700 mt-1">
+                  <span className="font-medium text-gray-900">Their problem: </span>
+                  {study.problem}
+                </div>
+              )}
+              <div className="text-gray-700 mt-1">
+                {study.problem && <span className="font-medium text-gray-900">Result: </span>}
+                {study.outcome}
+              </div>
               <div className="text-xs text-emerald-700 mt-1">Matches: {reasons.join(', ')}</div>
             </li>
           ))}

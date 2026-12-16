@@ -7,7 +7,7 @@ import { serviceBadge, serviceLabel } from '@/lib/lobs';
 import { industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isInboundLead, isLinkedInLead, leadSource } from '@/lib/sources';
 import { regionLabel } from '@/lib/regions';
-import { buildBrief, buildTimeline } from '@/lib/leadBrief';
+import { addProofPoint, buildBrief, buildTimeline } from '@/lib/leadBrief';
 import { matchCaseStudies } from '@/lib/caseStudies';
 import LeadActionBar from '@/components/LeadActionBar';
 import { scoreTone } from '@/lib/scoreTone';
@@ -332,6 +332,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const brief = buildBrief(lead);
   const timeline = buildTimeline(lead);
   const caseStudies = matchCaseStudies(lead, brief.context.themes);
+  // The closest case study goes into the automatic follow-up email (2026-12-16).
+  brief.sequence = addProofPoint(brief.sequence, caseStudies[0]?.study);
   const isRfp = brief.context.kind === 'rfp';
 
   const emailDomain = (lead.outreachEmail || '').split('@')[1] || '';

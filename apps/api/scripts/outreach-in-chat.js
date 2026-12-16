@@ -17,6 +17,12 @@
 //     Removes the saved sequence: the page goes back to the automatic one.
 //
 // --env  env file with the DATABASE_URL (default .env, the local database)
+//
+// Each lead in the prep file carries `caseStudies`: the closest Amzur case
+// studies (web lib/caseStudies.ts, loaded through tsx), with the client's
+// problem and result. Cite the first one in the messages when it fits
+// (user, 2026-12-16: "put the case study that solved the same problem in the
+// outreach").
 const fs = require('node:fs');
 const path = require('node:path');
 const dotenv = require('dotenv');
@@ -24,6 +30,25 @@ const dotenv = require('dotenv');
 const PREP_FILE = path.resolve(__dirname, '..', 'tmp', 'outreach-prep.json');
 const CHANNELS = new Set(['Email', 'LinkedIn', 'Call']);
 const MAX_STEPS = 10;
+
+// The web app's case studies and matcher, one source for both (TypeScript, so through tsx).
+function caseStudiesFor(lead) {
+  try {
+    const { matchCaseStudies } = require('tsx/cjs/api').require('../../web/src/lib/caseStudies.ts', __filename);
+    return matchCaseStudies(lead, []).map(({ study, reasons }) => ({
+      title: study.title,
+      client: study.client || null,
+      place: study.place || null,
+      problem: study.problem || null,
+      result: study.outcome,
+      url: study.url || null,
+      why: reasons.join(', '),
+    }));
+  } catch (error) {
+    console.log(`case studies unavailable: ${error.message}`);
+    return [];
+  }
+}
 
 function args(argv) {
   const out = { _: [] };
@@ -121,7 +146,7 @@ function cleanStep(step, index) {
       for (const lead of leads) {
         // { text, from } (the page, post or posting as read), or null.
         const source = await readSource(lead.signals?.tavilyUrl).catch(() => null);
-        items.push({ ...factsOf(lead), sourceText: source?.text || null, sourceFrom: source?.from || null, current: lead.signals?.outreachDraft || null });
+        items.push({ ...factsOf(lead), caseStudies: caseStudiesFor(lead), sourceText: source?.text || null, sourceFrom: source?.from || null, current: lead.signals?.outreachDraft || null });
         console.log(`${source?.text ? 'read  ' : 'no src'} ${lead.companyName} (${lead.id})`);
       }
       fs.mkdirSync(path.dirname(PREP_FILE), { recursive: true });

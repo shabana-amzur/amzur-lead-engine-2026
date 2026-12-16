@@ -1162,3 +1162,23 @@ export function buildTimeline(lead: any): TimelineEvent[] {
   }
   return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
+
+// ------------------------------------------------------- proof point ----
+
+type ProofStudy = { title: string; client?: string; place?: string; problem?: string; outcome: string; url?: string };
+
+/**
+ * The automatic "Follow-up with value" email names the closest Amzur case study
+ * (user, 2026-12-16: put the case study that solved the same problem in the
+ * outreach). Other steps, and sequences without that step, are unchanged.
+ */
+export function addProofPoint(sequence: SequenceStep[], study: ProofStudy | null | undefined): SequenceStep[] {
+  if (!study) return sequence;
+  const who = `${study.client ? `${articleFor(study.client)} ${study.client.toLowerCase()} client` : 'a client'}${study.place ? ` in ${study.place}` : ''}`;
+  const problem = study.problem ? ` had a similar problem. ${study.problem.replace(/[.]+$/, '')}.` : ' faced something similar.';
+  const result = clip(study.outcome.split(/;\s*|\.\s+/)[0].replace(/[.]+$/, ''), 160);
+  const line = `A recent example: ${who}${problem} What changed: ${result}.${study.url ? `\n${study.url}` : ''}`;
+  return sequence.map((step) =>
+    step.title === 'Follow-up with value' ? { ...step, body: step.body.replace(/\s*We usually start with/, `\n\n${line}\n\nWe usually start with`) } : step
+  );
+}
