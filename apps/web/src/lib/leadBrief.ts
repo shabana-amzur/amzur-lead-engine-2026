@@ -457,7 +457,7 @@ const ICP_CONTACTS: Record<string, { role: string; why: string }[]> = {
 };
 const ALL_ICP_CONTACTS = [CTO, CIO, COO, VP_TECH, HEAD_DT];
 
-export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}): Brief {
+export function buildBrief(lead: any): Brief {
   const s = lead.signals || {};
   const company: string = lead.companyName;
   const kind = signalKind(lead);
@@ -579,7 +579,6 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
   const icp = lead.icp;
   if (icp?.status === 'match') { points += 1; reasons.push(`Matches ICP (${icp.sizeBand || '$5M–$200M revenue'}, established business)`); }
   else if (icp) { points -= 1; reasons.push('ICP not verified yet'); }
-  if (options.possibleVendor) { points -= 2; reasons.push('Source reads like a vendor, not a buyer'); }
   const level: Brief['fit']['level'] = points >= 4 ? 'Strong fit' : points >= 2 ? 'Good fit' : 'Needs qualification';
 
   // ---- angles (why they should pick Amzur) ----
@@ -761,7 +760,6 @@ export function buildBrief(lead: any, options: { possibleVendor?: boolean } = {}
   const risks: string[] = [];
   if (lead.icp && lead.icp.status !== 'match') risks.push(`ICP not confirmed: ${lead.icp.summary}.`);
   if (review) risks.push(`Vendor status unclear: ${s.vendorCheck?.reason || 'confirm no provider has been selected'}.`);
-  if (options.possibleVendor) risks.push('The source text reads like a vendor announcement. They may be a competitor or partner, not a buyer.');
   if (kind === 'job' && postedDays !== null && postedDays > 30) risks.push('Job posted over a month ago: the role may be filled.');
   if (kind === 'job') risks.push('Some teams prefer employees over contractors. Lead with flexibility and speed rather than cost.');
   if (kind === 'rfp') risks.push('Public tenders are often price-driven with strict eligibility. Confirm Amzur qualifies before committing effort.');

@@ -84,9 +84,6 @@ const TECH_KEYWORDS = [
 ];
 
 // Phrases typical of companies selling services or products rather than buying.
-const VENDOR_PATTERNS =
-  /\b(consulting firm|consultancy|IT services|technology services|design and technology services|digital accelerator|systems integrator|solutions provider|leading provider|on behalf of a partner|our clients|helps (companies|enterprises|organizations)|announced the availability|launches|today launched|partnership with|our .{0,20}practice)\b/i;
-
 const NON_PROSPECT_EMAIL_DOMAINS = /(greenhouse\.io|lever\.co|businesswire\.com|prnewswire\.com|techcrunch\.com|sam\.gov|^jobs\.|^careers\.)/i;
 
 const linkedInPeople = (role: string, company: string) =>
@@ -331,9 +328,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       web: source.type,
     }[requirement?.kind || ''] || source.type;
 
-  const possibleVendor = VENDOR_PATTERNS.test(context);
   // Lead-specific fit analysis and approach, built from the source itself.
-  const brief = buildBrief(lead, { possibleVendor });
+  const brief = buildBrief(lead);
   const timeline = buildTimeline(lead);
   const caseStudies = matchCaseStudies(lead, brief.context.themes);
   const isRfp = brief.context.kind === 'rfp';
@@ -562,13 +558,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         {tab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 space-y-4">
-            {possibleVendor && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <strong>Check before outreach:</strong> the source text reads like this company <em>sells</em> services or
-                products (for example a consultancy or vendor announcement), so it may be a competitor or partner rather
-                than a buyer.
-              </div>
-            )}
               {signals.companyMatch?.status === 'review' && (
                 <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <p className="font-semibold">Review required: is this the right company?</p>
