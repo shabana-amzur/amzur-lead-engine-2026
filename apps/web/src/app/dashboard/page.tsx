@@ -5,11 +5,10 @@ import { activityAPI, authAPI, leadsAPI, scanAPI } from '@/lib/api';
 import { LOB_DROPDOWN_OPTIONS, lobLabel, isJobSeeker, serviceBadge, serviceLabel } from '@/lib/lobs';
 import { INDUSTRY_OPTIONS, PRIORITY_INDUSTRIES, industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isLinkedInLead, leadSource } from '@/lib/sources';
-import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus, vendorStatusReason } from '@/lib/signals';
+import { ICP_OPTIONS, REVENUE_BANDS, revenueBand, SIGNAL_TYPES, SOURCE_TYPES, VENDOR_STATUS_OPTIONS, icpStatus, signalType, sourceType, vendorStatus } from '@/lib/signals';
 import { REGION_OPTIONS, leadRegion, regionLabel, shortLocation } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
 import SidebarIcon, { INDUSTRY_ICONS, SERVICE_ICONS } from '@/components/SidebarIcon';
-import { EligibilityBadge } from '@/components/EligibilityPanel';
 import VerifiedCheckbox from '@/components/VerifiedCheckbox';
 import FollowUpControls from '@/components/FollowUpControls';
 import { QuickNote } from '@/components/LeadNotes';
@@ -1435,11 +1434,6 @@ export default function DashboardPage() {
                         <span className="mt-1 inline-flex text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">NetSuite hiring signal</span>
                       )}
                       <div className="mt-1 empty:hidden"><NewJobTag lead={lead} /></div>
-                      {lead.eligibility && (
-                        <div className="mt-1">
-                          <EligibilityBadge eligibility={lead.eligibility} />
-                        </div>
-                      )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
@@ -1451,9 +1445,6 @@ export default function DashboardPage() {
                         )}
                         {(lead.secondaryServices || []).length > 0 && (
                           <span className="text-[11px] text-gray-500">also {(lead.secondaryServices || []).map((x: any) => x.name).join(', ')}</span>
-                        )}
-                        {vendorStatus(lead) === 'review' && (
-                          <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Review required</span>
                         )}
                         <HiringTypeTag lead={lead} />
                       </div>
@@ -1691,10 +1682,8 @@ export default function DashboardPage() {
                             <SidebarIcon name="energy" className="w-3.5 h-3.5 mt-px shrink-0 text-amber-500" />
                             <span className="line-clamp-2">{lead.intentSignal || 'N/A'}</span>
                           </span>
-                          {(lead.eligibility || lead.signals?.netsuiteHiring || vendorStatus(lead) === 'review' || hiringTypeTag(lead) || (lead.signals?.newJobs || []).length > 0) && (
+                          {(lead.signals?.netsuiteHiring || hiringTypeTag(lead) || (lead.signals?.newJobs || []).length > 0) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {/* Eligibility agent's verdict: can Amzur apply / reach out. */}
-                              <EligibilityBadge eligibility={lead.eligibility} />
                               {/* IT Staffing: how the company is filling the role (2026-12-11). */}
                               <HiringTypeTag lead={lead} />
                               <NewJobTag lead={lead} />
@@ -1704,14 +1693,6 @@ export default function DashboardPage() {
                                   title="A company hiring for a NetSuite job: a potential opportunity, not a confirmed requirement"
                                 >
                                   NetSuite hiring signal
-                                </span>
-                              )}
-                              {vendorStatus(lead) === 'review' && (
-                                <span
-                                  className="inline-flex items-center text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
-                                  title={vendorStatusReason(lead) || 'Vendor selection status unclear'}
-                                >
-                                  <SidebarIcon name="warning" className="w-3 h-3 mr-1" /> Review required
                                 </span>
                               )}
                             </div>
