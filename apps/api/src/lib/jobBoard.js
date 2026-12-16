@@ -12,7 +12,7 @@ const { roleKey, distinctRoles } = require('./distinctRoles');
 const { boardHiringSignals } = require('./hiringSignals');
 const { classifyHiring } = require('./hiringType');
 const { INDIA_PLACE } = require('./indiaPlaces');
-const { legacyIn } = require('./legacyTech');
+const { legacyIn, LEGACY } = require('./legacyTech');
 
 const TIMEOUT_MS = 10000;
 const cache = new Map(); // "kind:slug:text" -> Promise<jobs | null>
@@ -203,16 +203,64 @@ function techStack(text, max = MAX_STACK) {
 }
 
 const MAX_COMPANY_STACK = 15;
+const MAX_QUOTE = 240;
 
-/** The board's stack and legacy systems, from every posting's text. */
+/** The pattern a technology or legacy system is found by (TECH or LEGACY), not global. */
+function patternOf(name) {
+  const found = TECH.find(([tech]) => tech === name) || LEGACY.find(([legacy]) => legacy === name);
+  return found ? new RegExp(found[1].source, found[1].flags.replace('g', '')) : null;
+}
+
+/**
+ * The sentence of a text that names a technology, which usually says what it is
+ * used for ("Build our payments platform in React"), clipped around the name.
+ * null when no sentence names it.
+ */
+function quoteFor(text, name) {
+  const pattern = patternOf(name);
+  if (!pattern || !text) return null;
+  const sentences = String(text)
+    .replace(/<[^>]+>/g, ' ')
+    .split(/(?<=[.!?])\s+|\n+|\s+[•·▪]\s+/)
+    .map((sentence) => sentence.replace(/^[\s\-*•·▪]+/, '').replace(/\s+/g, ' ').trim())
+    .filter((sentence) => sentence.length >= 12);
+  const sentence = sentences.find((candidate) => pattern.test(candidate));
+  if (!sentence) return null;
+  if (sentence.length <= MAX_QUOTE) return sentence;
+  const at = Math.max(0, sentence.search(pattern) - 80);
+  const clipped = sentence.slice(at, at + MAX_QUOTE).replace(/^\S*\s/, '').replace(/\s\S*$/, '');
+  return `${at > 0 ? '…' : ''}${clipped}…`;
+}
+
+/** The first posting that names it, with the sentence: what the technology is used for. */
+function usedInJobs(jobs, name) {
+  for (const job of jobs || []) {
+    const quote = quoteFor(job.text, name);
+    if (quote) return { title: job.title || null, url: job.url || null, quote };
+  }
+  return null;
+}
+
+/** The board's stack and legacy systems, from every posting's text, each with the job ad that names it. */
 function boardStack(jobs) {
   const text = (jobs || []).map((job) => job.text || '').join('\n');
   const legacy = [];
   for (const job of jobs || []) {
-    for (const name of legacyIn(job.text)) if (!legacy.some((found) => found.name === name)) legacy.push({ name, title: job.title || null, url: job.url || null });
+    for (const name of legacyIn(job.text)) {
+      if (!legacy.some((found) => found.name === name)) legacy.push({ name, title: job.title || null, url: job.url || null, quote: quoteFor(job.text, name) });
+    }
   }
-  return { companyStack: techStack(text, MAX_COMPANY_STACK), legacy, stackRule: 'board-v1' };
+  const companyStack = techStack(text, MAX_COMPANY_STACK);
+  // What each technology is used for, in the words of the ad that names it (2026-12-16).
+  const usedIn = {};
+  for (const name of companyStack) {
+    const found = usedInJobs(jobs, name);
+    if (found) usedIn[name] = found;
+  }
+  return { companyStack, legacy, usedIn, stackRule: BOARD_STACK_RULE };
 }
+// 2: each technology keeps the job ad and sentence that name it (signals.*.usedIn).
+const BOARD_STACK_RULE = 'board-v2';
 
 /**
  * The postings on a board counted as IT roles: IT titles, not hardware work,
@@ -417,4 +465,4 @@ async function ashbyPosting(url, { timeout = TIMEOUT_MS } = {}) {
   return jobs.find((job) => String(job.id).toLowerCase() === match[2].toLowerCase()) || null;
 }
 
-module.exports = { boardStack, openItRoles, itBoardJobs, roleKey, distinctRoles, countItRoles, jobBoardOf, boardJobs, forgetBoard, boardUrl, slugsFor, findCareersBoard, ashbyPosting, techStack };
+module.exports = { BOARD_STACK_RULE, quoteFor, boardStack, openItRoles, itBoardJobs, roleKey, distinctRoles, countItRoles, jobBoardOf, boardJobs, forgetBoard, boardUrl, slugsFor, findCareersBoard, ashbyPosting, techStack };

@@ -15,8 +15,8 @@
 // LinkedIn posts are left out (user, 2026-12-16: "we can skip linkedin post from
 // this technology profile list"): the author's company is often unknown.
 // CommonJS so scripts and tests can use it.
-const { jobBoardOf, boardJobs, boardUrl, findCareersBoard, boardStack } = require('./jobBoard');
-const { scanWebsite } = require('./websiteTech');
+const { jobBoardOf, boardJobs, boardUrl, findCareersBoard, boardStack, BOARD_STACK_RULE } = require('./jobBoard');
+const { scanWebsite, WEBSITE_RULE } = require('./websiteTech');
 const apollo = require('./apollo');
 const { checkIcp } = require('./icp');
 const { shownInMainList } = require('./leadVisibility');
@@ -27,10 +27,17 @@ const websiteOf = (lead) => lead.signals?.company?.website || lead.signals?.apol
 /** Leads that get a technology profile: not LinkedIn posts (2026-12-16), not the sales team's own. */
 const hasTechProfile = (lead) => lead.signals?.leadType !== 'linkedin_post' && !isSalesLead(lead);
 
-const needsBoard = (lead) => !lead.signals?.boardStack && !lead.signals?.openItRoles?.stackRule;
+// Read again when read before a technology kept what it's used for (2026-12-16);
+// a company with no board found isn't looked for again.
+const needsBoard = (lead) => {
+  const s = lead.signals || {};
+  if (s.boardStack) return s.boardStack.found && s.boardStack.stackRule !== BOARD_STACK_RULE;
+  return s.openItRoles?.stackRule !== BOARD_STACK_RULE;
+};
+const websiteOutdated = (lead) => !!lead.signals?.websiteTech?.found && lead.signals.websiteTech.rule !== WEBSITE_RULE;
 // Website not known: looked for once (signals.websiteLookup).
 const needsWebsiteFound = (lead) => !websiteOf(lead) && !lead.signals?.websiteLookup && apollo.isConfigured();
-const needsWebsite = (lead) => !lead.signals?.websiteTech && (!!websiteOf(lead) || needsWebsiteFound(lead));
+const needsWebsite = (lead) => websiteOutdated(lead) || (!lead.signals?.websiteTech && (!!websiteOf(lead) || needsWebsiteFound(lead)));
 
 /** Leads with a source not read yet, newest first. */
 function leadsToRead(leads) {
@@ -61,7 +68,7 @@ function stackRecord(board, at) {
 
 /** The signals.websiteTech for a scan (or for a site that couldn't be read). */
 function websiteRecord(scan, at) {
-  return scan ? { found: true, url: scan.url, technologies: scan.technologies, checkedAt: at } : { found: false, checkedAt: at };
+  return scan ? { found: true, url: scan.url, technologies: scan.technologies, apps: scan.apps || [], rule: scan.rule || null, checkedAt: at } : { found: false, checkedAt: at };
 }
 
 /**
@@ -91,8 +98,16 @@ async function readTechStacks(prisma, { limit = 10, until = null, dryRun = false
           if (!lead.outreachEmail || /^contact@/i.test(lead.outreachEmail)) data.outreachEmail = `contact@${domain}`;
         }
       }
-      if (needsBoard(lead)) update.boardStack = stackRecord(await boardOf(lead), at);
-      if (website && !lead.signals?.websiteTech) update.websiteTech = websiteRecord(await scanWebsite(website), at);
+      if (needsBoard(lead)) {
+        const board = await boardOf(lead);
+        // A board found before but not readable now keeps its earlier read.
+        if (board || !lead.signals?.boardStack?.found) update.boardStack = stackRecord(board, at);
+      }
+      if (website && (!lead.signals?.websiteTech || websiteOutdated(lead))) {
+        const scan = await scanWebsite(website);
+        // A site that read before but not now keeps its earlier scan.
+        if (scan || !websiteOutdated(lead)) update.websiteTech = websiteRecord(scan, at);
+      }
     } catch (error) {
       log(`Tech stack of ${lead.companyName}: ${error.message} (tried again next scan)`);
       continue;

@@ -88,10 +88,12 @@ test('job ads are read once per lead', () => {
   const ids = leadsToRead([
     lead('new', {}),
     lead('done', { boardStack: { found: false }, ...looked }),
-    lead('scanned', { openItRoles: { stackRule: 'board-v1' }, ...looked }),
+    lead('scanned', { openItRoles: { stackRule: 'board-v2' }, ...looked }),
+    // Read before technologies kept what they're used for: read again (2026-12-16).
+    lead('old', { boardStack: { found: true, stackRule: 'board-v1' }, ...looked }),
     lead('post', { leadType: 'linkedin_post' }),
   ]).map((l) => l.id);
-  assert.ok(ids.includes('new'));
+  assert.ok(ids.includes('new') && ids.includes('old'));
   assert.ok(!ids.includes('done') && !ids.includes('scanned'));
   // LinkedIn posts get no technology profile (user, 2026-12-16).
   assert.ok(!ids.includes('post'));
@@ -101,4 +103,33 @@ test('a company whose website could not be found says so', () => {
   const stack = companyStack({ signals: { websiteLookup: { at: 'x', found: false }, boardStack: { found: false } } });
   assert.equal(stack.noWebsite, true);
   assert.equal(companyStack({ signals: { company: { website: 'https://acme.com' }, websiteLookup: { found: false } } }).noWebsite, false);
+});
+
+test('each technology says what it is used for, from the source that names it (2026-12-16)', () => {
+  const { quoteFor } = require('../src/lib/jobBoard');
+  assert.equal(quoteFor('About us.\nYou will build our payments platform in React.\nPerks.', 'React'), 'You will build our payments platform in React.');
+  assert.equal(quoteFor('Nothing here.', 'React'), null);
+  const stack = companyStack({
+    signals: {
+      websiteTech: { found: true, url: 'https://acme.com/', technologies: [
+        { name: 'WordPress', categories: ['CMS'], usedOn: [{ page: 'website', url: 'https://acme.com/' }] },
+        { name: 'Angular', categories: ['JavaScript frameworks'], usedOn: [{ page: 'app', url: 'https://portal.acme.com/', label: 'Client Login' }] },
+      ] },
+      apollo: { company: { techStack: [{ name: 'Microsoft Excel', category: 'Business Intelligence' }] } },
+      boardStack: { found: true, url: 'https://b', jobs: 1, companyStack: ['React'], usedIn: { React: { title: 'Senior Engineer', url: 'https://j/1', quote: 'You will build our payments platform in React.' } }, legacy: [], stackRule: 'board-v2' },
+    },
+  });
+  const uses = Object.fromEntries(stack.categories.flatMap((c) => c.technologies).map((t) => [t.name, t.usedFor.map((u) => u.text)]));
+  assert.deepEqual(uses.WordPress, ['Their public website, acme.com']);
+  assert.deepEqual(uses.Angular, ['Their application at portal.acme.com (“Client Login” on their homepage)']);
+  assert.deepEqual(uses.React, ['Their “Senior Engineer” job ad: “You will build our payments platform in React.”']);
+  // Apollo gives names only: no line made up, counted for one note on the page.
+  assert.deepEqual(uses['Microsoft Excel'], []);
+  assert.equal(stack.usesUnknown, 1);
+});
+
+test('the homepage links to the company’s own applications, not its blog or a vendor login', () => {
+  const { appLinks } = require('../src/lib/websiteTech');
+  const html = '<a href="https://portal.acme.com/login">Client Login</a><a href="https://blog.acme.com">Blog</a><a href="https://login.microsoftonline.com">Sign in</a><a href="https://app.acme.com/">Open the app</a><a href="/about">About</a>';
+  assert.deepEqual(appLinks(html, 'https://www.acme.com/').map((l) => l.url), ['https://portal.acme.com/login', 'https://app.acme.com/']);
 });

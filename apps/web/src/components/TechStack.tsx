@@ -4,6 +4,9 @@
 // Amzur pitch ("by knowing this we can pitch them legacy modernization"). Built
 // by the API (apps/api/src/lib/companyStack.js).
 
+// What it is used for: the product or application, in a source's own words (2026-12-16).
+export type StackUse = { text: string; url: string | null; from: string };
+
 export type StackTechnology = {
   name: string;
   version: string | null;
@@ -11,12 +14,15 @@ export type StackTechnology = {
   tags: string[];
   from: string[];
   includes: string[];
+  usedFor?: StackUse[];
 };
 
 export type CompanyStack = {
   categories: { name: string; technologies: StackTechnology[] }[];
-  legacy: { name: string; pitch: string; from: string[]; where?: string }[];
+  legacy: { name: string; pitch: string; from: string[]; where?: string; usedFor?: StackUse[] }[];
   total: number;
+  // Technologies with no source saying which product or application uses them (Apollo lists names only).
+  usesUnknown?: number;
   sources: string[];
   apollo: 'found' | 'not_found' | 'not_checked';
   website: { url: string | null; found: boolean } | null;
@@ -34,6 +40,26 @@ const SOURCE_TONE: Record<string, string> = {
 };
 const sourceText = (from: string[]) => from.map((f) => (f === 'job ads' ? 'their job ads' : f === 'website' ? 'their website' : f)).join(' and ');
 
+/** "Used for" lines: which product or application, with a link to the source. */
+function UsedFor({ uses }: { uses?: StackUse[] }) {
+  if (!uses || uses.length === 0) return null;
+  return (
+    <ul className="mt-1.5 space-y-0.5">
+      {uses.map((use) => (
+        <li key={use.text} className={`text-xs ${use.from === 'Apollo' ? 'text-gray-400' : 'text-gray-700'}`}>
+          <span className="font-medium text-gray-500">Used for: </span>
+          {use.text}
+          {use.url && (
+            <a href={use.url} target="_blank" rel="noopener noreferrer" className="ml-1 text-blue-600 hover:underline">
+              {use.from === 'website' ? 'Open' : 'View'} ↗
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LegacyList({ legacy }: { legacy: CompanyStack['legacy'] }) {
   return (
     <ul className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3">
@@ -41,6 +67,7 @@ function LegacyList({ legacy }: { legacy: CompanyStack['legacy'] }) {
         <li key={item.name} className="text-sm">
           <span className="font-medium text-gray-900">{item.name}</span>
           <span className="text-xs text-gray-500"> · in {item.where || sourceText(item.from)}</span>
+          <UsedFor uses={item.usedFor} />
           <span className="block text-xs text-amber-800">Pitch: {item.pitch}</span>
         </li>
       ))}
@@ -99,6 +126,15 @@ export default function TechStackProfile({ stack, company }: { stack?: CompanySt
             <LegacyList legacy={stack.legacy} />
           </section>
         )}
+        {!!stack.usesUnknown && stack.usesUnknown < stack.total && (
+          <p className="text-xs text-gray-500">
+            “Used for” shows the product or application where a source says it: their website, an app it links to, or a job ad. Apollo lists{' '}
+            {stack.usesUnknown} of these {stack.total} by name only, so those have no “Used for” line.
+          </p>
+        )}
+        {!!stack.usesUnknown && stack.usesUnknown === stack.total && (
+          <p className="text-xs text-gray-500">These come from Apollo, which lists technologies by name only, so which product or application uses each isn’t known.</p>
+        )}
         {stack.categories.length === 0 && (
           <section className="bg-white border border-gray-200 rounded-lg p-5 text-sm text-gray-500">{nothingYet(stack)}</section>
         )}
@@ -123,6 +159,7 @@ export default function TechStackProfile({ stack, company }: { stack?: CompanySt
                     </span>
                   </div>
                   {tech.description && <p className="mt-1 text-sm text-gray-600">{tech.description}</p>}
+                  <UsedFor uses={tech.usedFor} />
                   {tech.includes.length > 0 && <p className="mt-1 text-xs text-gray-500">Includes {tech.includes.join(', ')}</p>}
                   {tech.tags.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">

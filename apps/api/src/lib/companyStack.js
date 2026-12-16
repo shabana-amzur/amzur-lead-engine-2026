@@ -15,7 +15,7 @@
 //     signals.openItRoles for job leads), the posting itself;
 //   - the post / enquiry text itself.
 // CommonJS so scripts and tests can use it.
-const { techStack } = require('./jobBoard');
+const { techStack, quoteFor } = require('./jobBoard');
 const { legacyIn, pitchOf } = require('./legacyTech');
 const { describe } = require('./websiteTech');
 
@@ -69,9 +69,29 @@ function sourceText(lead) {
     .join('\n');
 }
 
+// What a technology is used for, for its products or applications (user,
+// 2026-12-16: "how they are using the technology I mean for which products or
+// applications"). Only what a source says: the page it runs on (their public
+// website, or an application the homepage links to, like a client portal), or
+// the sentence of a job ad or the post that names it. Apollo lists names only.
+const MAX_USES = 2;
+const hostOf = (url) => {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+};
+function websiteUse(usedOn) {
+  const host = hostOf(usedOn.url);
+  if (usedOn.page === 'app') return { text: `Their application at ${host}${usedOn.label ? ` (“${usedOn.label}” on their homepage)` : ''}`, url: usedOn.url, from: 'website' };
+  return { text: `Their public website${host ? `, ${host}` : ''}`, url: usedOn.url, from: 'website' };
+}
+const jobUse = (found) => found && { text: `${found.title ? `Their “${found.title}” job ad` : 'Their job ad'}: “${found.quote}”`, url: found.url || null, from: 'job ads' };
+
 /**
  * @returns {{
- *   categories: { name: string, technologies: { name: string, version: string | null, description: string | null, tags: string[], from: string[], includes: string[] }[] }[],
+ *   categories: { name: string, technologies: { name: string, version: string | null, description: string | null, tags: string[], from: string[], includes: string[], usedFor: { text: string, url: string | null, from: string }[] }[] }[],
  *   legacy: { name: string, pitch: string, from: string[], where?: string }[],
  *   total: number, sources: string[],
  *   apollo: 'found' | 'not_found' | 'not_checked',
@@ -82,14 +102,15 @@ function sourceText(lead) {
 function companyStack(lead) {
   const s = lead.signals || {};
   const items = new Map(); // key: lower-case name
-  const add = ({ name: raw, version = null, description = null, tags = [], category, from }) => {
+  const add = ({ name: raw, version = null, description = null, tags = [], category, from, uses = [] }) => {
     if (!raw || NOT_A_STACK.test(raw)) return;
     const family = familyOf(raw);
     const name = family || raw;
     // A cloud family is listed under cloud, whatever product of it was found ("Azure Active Directory": security).
     if (family) category = 'Cloud, hosting & DevOps';
     const key = name.toLowerCase();
-    const item = items.get(key) || { name, version: null, description: null, tags: [], category, from: [], includes: [] };
+    const item = items.get(key) || { name, version: null, description: null, tags: [], category, from: [], includes: [], usedFor: [] };
+    for (const use of uses) if (use && !item.usedFor.some((u) => u.text === use.text)) item.usedFor.push(use);
     // The family's own short name ("AWS", "Azure") is the family, not a product in it.
     if (family && !SHORT_NAMES.test(raw) && family.toLowerCase() !== raw.toLowerCase() && !item.includes.includes(raw)) item.includes.push(raw);
     if (version && !item.version) item.version = version;
@@ -101,18 +122,21 @@ function companyStack(lead) {
     items.set(key, item);
   };
   const legacy = new Map();
-  const addLegacy = (name, from, where) => {
-    const item = legacy.get(name) || { name, pitch: pitchOf(name), from: [] };
+  const addLegacy = (name, from, where, use = null) => {
+    const item = legacy.get(name) || { name, pitch: pitchOf(name), from: [], usedFor: [] };
     if (!item.from.includes(from)) item.from.push(from);
     if (where && !item.where) item.where = where;
+    if (use && !item.usedFor.some((u) => u.text === use.text)) item.usedFor.push(use);
     legacy.set(name, item);
   };
 
   // Their website.
   const site = s.websiteTech?.found ? s.websiteTech : null;
   for (const tech of site?.technologies || []) {
-    add({ name: tech.name, version: tech.version, description: tech.description, tags: tech.categories, category: displayCategory(tech.categories), from: 'website' });
-    for (const name of legacyIn(tech.name)) addLegacy(name, 'website', 'their website');
+    // Scans before 2026-12-16 kept no page: the homepage.
+    const uses = (tech.usedOn || [{ page: 'website', url: site.url }]).map(websiteUse);
+    add({ name: tech.name, version: tech.version, description: tech.description, tags: tech.categories, category: displayCategory(tech.categories), from: 'website', uses });
+    for (const name of legacyIn(tech.name)) addLegacy(name, 'website', 'their website', uses[0]);
     // X-AspNet-Version is sent only by the old .NET Framework; IIS before 8.5 runs on old Windows servers.
     if (/asp\.net/i.test(tech.name) && /^[1-4]\./.test(tech.version || '')) addLegacy('.NET Framework', 'website', `their website (ASP.NET ${tech.version})`);
     if (/^iis$/i.test(tech.name) && parseFloat(tech.version) < 8.5) addLegacy('Old Windows / SQL Server', 'website', `their website (IIS ${tech.version})`);
@@ -128,17 +152,25 @@ function companyStack(lead) {
   // Their job ads: the whole board, each IT role, the posting itself.
   const roles = s.openItRoles || {};
   const board = s.boardStack?.found ? s.boardStack : {};
-  const jobAd = (name) => add({ name, description: describe(name), category: nameCategory(name), from: 'job ads' });
+  const usedIn = { ...(roles.usedIn || {}), ...(board.usedIn || {}) };
+  const jobAd = (name) => add({ name, description: describe(name), category: nameCategory(name), from: 'job ads', uses: [jobUse(usedIn[name])] });
   for (const name of [...(roles.companyStack || []), ...(board.companyStack || [])]) jobAd(name);
   for (const role of roles.roles || []) for (const name of role.stack || []) jobAd(name);
-  for (const found of [...(roles.legacy || []), ...(board.legacy || [])]) addLegacy(found.name, 'job ads', found.title ? `their "${found.title}" job ad` : null);
+  for (const found of [...(roles.legacy || []), ...(board.legacy || [])]) {
+    addLegacy(found.name, 'job ads', found.title ? `their "${found.title}" job ad` : null, found.quote ? jobUse(found) : null);
+  }
   if (s.requirement?.kind === 'job') for (const name of s.requirement.stack || []) jobAd(name);
 
   // The post / enquiry / job ad text.
   const text = sourceText(lead);
   const textFrom = s.requirement?.kind === 'job' ? 'job ads' : 'the post';
-  for (const name of techStack(text, Infinity)) add({ name, description: describe(name), category: nameCategory(name), from: textFrom });
-  for (const name of legacyIn(text)) addLegacy(name, textFrom, textFrom === 'the post' ? 'the post' : null);
+  const textUse = (name) => {
+    const quote = quoteFor(text, name);
+    if (!quote) return null;
+    return textFrom === 'job ads' ? jobUse({ title: s.requirement?.headline || null, url: s.tavilyUrl || null, quote }) : { text: `The post: “${quote}”`, url: s.tavilyUrl || null, from: 'the post' };
+  };
+  for (const name of techStack(text, Infinity)) add({ name, description: describe(name), category: nameCategory(name), from: textFrom, uses: [textUse(name)] });
+  for (const name of legacyIn(text)) addLegacy(name, textFrom, textFrom === 'the post' ? 'the post' : null, textUse(name));
 
   // Products of a family already listed: "New Relic APM" under "New Relic".
   const keys = [...items.keys()];
@@ -149,8 +181,15 @@ function companyStack(lead) {
     const child = items.get(key);
     if (!parent.includes.includes(child.name)) parent.includes.push(child.name);
     for (const f of child.from) if (!parent.from.includes(f)) parent.from.push(f);
+    for (const use of child.usedFor) if (!parent.usedFor.some((u) => u.text === use.text)) parent.usedFor.push(use);
     items.delete(key);
   }
+
+  // Job ads and the post say most about what it's for, then the website's
+  // applications, then the public website. Apollo lists names only: those are
+  // counted (usesUnknown) and said once on the page, not on every row.
+  const rank = (use) => (use.from === 'website' ? (/^Their application/.test(use.text) ? 1 : 2) : 0);
+  for (const item of [...items.values(), ...legacy.values()]) item.usedFor = item.usedFor.sort((a, b) => rank(a) - rank(b)).slice(0, MAX_USES);
 
   // A legacy system shows once, at the top, not again in its category.
   const legacyNames = new Set([...legacy.keys()]);
@@ -174,6 +213,7 @@ function companyStack(lead) {
     categories,
     legacy: [...legacy.values()],
     total: listed.length,
+    usesUnknown: listed.filter((item) => item.usedFor.length === 0).length,
     sources,
     apollo: s.apollo?.company ? 'found' : s.apolloAuto && !s.apolloAuto.found ? 'not_found' : 'not_checked',
     website: s.websiteTech ? { url: s.websiteTech.url || null, found: !!s.websiteTech.found } : null,
