@@ -29,6 +29,12 @@ const SLIDES = [
     text: 'People publicly asking for a NetSuite partner, a development firm or an automation consultant. Each post is confirmed on LinkedIn itself.',
   },
   {
+    icon: 'tender',
+    tag: 'Tender / RFP',
+    title: 'Open tenders and RFPs',
+    text: 'Open calls for IT and software work from SAM.gov, US public bodies, bid sites and the news. Awarded contracts are left out.',
+  },
+  {
     icon: 'briefcase',
     tag: 'Hiring',
     title: 'Hiring signals',

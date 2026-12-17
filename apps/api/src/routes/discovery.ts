@@ -14,7 +14,9 @@ const { jobSearchDue } = require('../lib/amzurJobSearch');
 const router = Router();
 
 // Lead scans spend paid web-search credits (Tavily / Serper / You.com), so
-// per calendar day there is ONE full scan of every source, and LinkedIn-only
+// per calendar day there are FULL_SCANS_PER_DAY full scans of every source (3
+// since 2026-12-17, user: "let full scan runs 3 times in a day": one in each
+// 8-hour block, from about 00:00, 08:00 and 16:00), and LinkedIn-only
 // refreshes (about 12 Google searches each, lib/linkedinTurns.js) whenever LINKEDIN_REFRESH_HOURS (default
 // 2, decided 2026-12-03) have passed since the last scan: at most 12 a day. Scans
 // are started by the scheduled job (POST /scheduled, from GitHub Actions) or by a
@@ -23,6 +25,7 @@ const router = Router();
 // ALLOW_EXTRA_SCANS=true to lift the limit.
 const SCAN_TIMEZONE = process.env.SCAN_TIMEZONE || 'Asia/Kolkata';
 const ALLOW_EXTRA_SCANS = process.env.ALLOW_EXTRA_SCANS === 'true';
+const FULL_SCANS_PER_DAY = Math.min(24, Math.max(1, parseInt(process.env.FULL_SCANS_PER_DAY || '3', 10) || 3));
 const LINKEDIN_REFRESH_HOURS = Math.max(1, parseInt(process.env.LINKEDIN_REFRESH_HOURS || '2', 10) || 2);
 // GitHub starts scheduled jobs a few minutes late or early: a refresh due within
 // this margin runs now instead of waiting for the next slot (a 4-hour gap).
@@ -33,9 +36,14 @@ const IN_PROGRESS_WINDOW_MINUTES = 5;
 // Calendar day (YYYY-MM-DD) of a moment in the scan timezone.
 const scanDay = (date: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: SCAN_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+// Which of the day's full-scan blocks (0 to FULL_SCANS_PER_DAY - 1) a moment falls in, in the scan timezone.
+const scanBlock = (date: Date) => {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: SCAN_TIMEZONE, hour: '2-digit', hourCycle: 'h23' }).format(date));
+  return Math.floor(hour / (24 / FULL_SCANS_PER_DAY));
+};
 
 /**
- * Whether a scan may run now, and which: 'full' (first of the day) or
+ * Whether a scan may run now, and which: 'full' (the first in this block of the day) or
  * 'linkedin' (the afternoon LinkedIn refresh). Scans count once completed, or
  * while they may still be running; one that crashed part-way doesn't count.
  */
@@ -58,8 +66,10 @@ async function dailyScanGate(): Promise<
   const today = scanDay(new Date());
   const todays = recent.filter((scan) => !isJobSearch(scan) && scanDay(scan.startedAt) === today);
   const modeOf = (scan: any) => (scan.sources && scan.sources.__mode === 'linkedin' ? 'linkedin' : 'full');
-  const fullToday = todays.find((scan) => modeOf(scan) === 'full');
-  if (!fullToday) return { allowed: true, mode: 'full' };
+  // A full scan in each block of the day (a manual "Scan now" counts for its block).
+  const block = scanBlock(new Date());
+  const fullThisBlock = todays.find((scan) => modeOf(scan) === 'full' && scanBlock(scan.startedAt) === block);
+  if (!fullThisBlock) return { allowed: true, mode: 'full' };
 
   // LinkedIn-only refresh once LINKEDIN_REFRESH_HOURS have passed since the last scan.
   const hoursSinceLast = (Date.now() - new Date(todays[0].startedAt).getTime()) / 3600000;
@@ -193,7 +203,7 @@ router.post('/scheduled', async (req, res: Response) => {
   try {
     const gate = await dailyScanGate();
     if (!gate.allowed) return res.json(skippedResponse(gate));
-    console.log(`⏰ Scheduled lead discovery (${gate.mode === 'linkedin' ? 'LinkedIn refresh' : 'daily full scan'})`);
+    console.log(`⏰ Scheduled lead discovery (${gate.mode === 'linkedin' ? 'LinkedIn refresh' : 'full scan'})`);
     const { discoverLeads } = await import('../services/discoveryEngine.js');
     const summary = await discoverLeads({ mode: gate.mode });
     res.json({

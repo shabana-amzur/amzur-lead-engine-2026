@@ -6,7 +6,7 @@ const { validateSearch } = require('../src/lib/searchValidation');
 test('Valid searches pass, with their monthly cost', () => {
   const linkedIn = validateSearch({ kind: 'linkedin', lob: 'ERP', intent: 'NetSuite partner asks', query: 'site:linkedin.com/posts ("can anyone recommend") ("NetSuite partner")' });
   assert.deepEqual(linkedIn.errors, []);
-  assert.equal(linkedIn.paidRunsPerMonth, 30);
+  assert.equal(linkedIn.paidRunsPerMonth, 120);
   assert.equal(validateSearch({ kind: 'news', lob: 'auto', intent: 'ERP RFPs', query: '(RFP OR "request for proposals") ERP' }).paidRunsPerMonth, 0);
 });
 

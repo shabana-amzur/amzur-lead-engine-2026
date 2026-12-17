@@ -12,7 +12,9 @@ const LOBS = ['auto', 'Cloud', 'ERP', 'Solution', 'Application Development', 'Le
 
 // Paid search requests a month: added LinkedIn searches run in the daily scan
 // only (not the 2-hourly refresh), like the other added searches.
-const RUNS_PER_MONTH = { jobs: 30, linkedin: 30, web: 30, news: 0 };
+// Paid requests a month: web / job searches run in every full scan (3 a day since
+// 2026-12-17); LinkedIn searches 4 times a day (lib/linkedinTurns.js).
+const RUNS_PER_MONTH = { jobs: 90, linkedin: 120, web: 90, news: 0 };
 
 /**
  * @param {{ kind: string, lob: string, intent: string, query: string }} search

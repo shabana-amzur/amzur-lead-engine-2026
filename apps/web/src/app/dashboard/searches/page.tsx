@@ -110,7 +110,7 @@ function SearchForm({ initial, editing, onSave, onCancel }: { initial: FormValue
             <div key={message} className="text-amber-700">! {message}</div>
           ))}
           <div className="text-gray-600">
-            {check.paidRunsPerMonth ? `About ${check.paidRunsPerMonth} paid search requests a month (runs once a day).` : 'Free: Google News, runs once a day.'}
+            {check.paidRunsPerMonth ? `About ${check.paidRunsPerMonth} paid search requests a month.` : 'Free: Google News, runs in every full scan (3 times a day).'}
           </div>
         </div>
       )}

@@ -554,3 +554,13 @@ test('LinkedIn: NetSuite consultant posts from recruiters, NetSuite firms and se
     assert.match(verdict.reason, reason);
   }
 });
+
+test('asks to move current systems / processes to AI automation are Amzur work (2026-12-17)', () => {
+  const url = 'https://www.linkedin.com/posts/someone_activity-1';
+  for (const post of [
+    'Can anyone recommend a Claude consultant? I would like someone to help us work through some early setup/decisions for Claude Enterprise, setting up connectors and our workflows.',
+    'Can anyone recommend someone to help us automate our processes? We still run order entry in spreadsheets.',
+    'Any recommendations for a Copilot consultant to roll it out across our finance team?',
+  ]) assert.equal(classifyLinkedInPost(url, post).ok, true, post);
+  assert.equal(classifyLinkedInPost(url, 'Any recommendations for a good accountant in Austin?').ok, false);
+});

@@ -29,7 +29,7 @@ const VIEW_KEY = 'lead-engine:dashboard-view';
 const CAME_FROM_DASHBOARD_KEY = 'lead-engine:came-from-dashboard';
 const leadHref = (lead: any) => `/dashboard/leads/${lead.id}`;
 
-type SavedView = { filters: Filters; activeView: string; scrollTop: number };
+type SavedView = { filters: Filters; activeView: string; scrollTop: number; page?: number };
 function readSavedView(): SavedView | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null');
@@ -48,6 +48,8 @@ const DAY_MS = 86400000;
 // All leads are loaded at once (counts, filters and the table work on the full
 // set); well above current volumes so the totals are never cut off.
 const LEADS_LIMIT = 1000;
+// Opportunities shown per page of the table, with page navigation below it (user, 2026-12-17).
+const PAGE_SIZE = 15;
 const startOfDay = (offsetDays = 0) => {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -409,6 +411,8 @@ export default function DashboardPage() {
   const [search, setSearch] = useState('');
   // 'dashboard' scrolls to the top; 'all' jumps to the table. Both clear filters.
   const [activeView, setActiveView] = useState('dashboard');
+  // Page of the opportunities table (PAGE_SIZE a page).
+  const [pageNo, setPageNo] = useState(1);
   const hasFilters = Object.values(filters).some((value) => value !== 'all');
 
   // Restore the saved view when the dashboard opens (filters now, scroll once
@@ -422,6 +426,7 @@ export default function DashboardPage() {
       setFilters({ ...NO_FILTERS, ...savedView.current.filters });
       // Unverified NetSuite has no sidebar item any more (2026-12-15): back to the dashboard.
       setActiveView(savedView.current.activeView === 'netsuite-unverified' ? 'dashboard' : savedView.current.activeView || 'dashboard');
+      setPageNo(savedView.current.page || 1);
     }
     setViewRestored(true);
   }, []);
@@ -432,14 +437,22 @@ export default function DashboardPage() {
       try {
         sessionStorage.setItem(
           VIEW_KEY,
-          JSON.stringify({ filters, activeView, scrollTop: scrollTop ?? main?.scrollTop ?? 0 })
+          JSON.stringify({ filters, activeView, page: pageNo, scrollTop: scrollTop ?? main?.scrollTop ?? 0 })
         );
       } catch {
         // storage unavailable (private mode): the view just isn't remembered
       }
     },
-    [filters, activeView, viewRestored]
+    [filters, activeView, pageNo, viewRestored]
   );
+  // A new filter, search or list starts again at page 1 (not the restore itself).
+  const listKey = JSON.stringify([filters, search, activeView]);
+  const lastListKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!viewRestored) return;
+    if (lastListKey.current !== null && lastListKey.current !== listKey) setPageNo(1);
+    lastListKey.current = listKey;
+  }, [listKey, viewRestored]);
   useEffect(() => {
     saveView();
   }, [saveView]);
@@ -647,6 +660,8 @@ export default function DashboardPage() {
   const totalLeads = leads.length;
   // Review-required leads aren't qualified yet, so they never count as high intent.
   const highIntentLeads = leads.filter(isHighIntent).length;
+  const tenderLeads = leads.filter((l: any) => signalType(l) === 'Tender / RFP');
+  const tenders = tenderLeads.length;
   const websiteEnquiries = leads.filter((l: any) => signalType(l) === 'Website enquiry').length + internalTests.length;
   const hiringLeads = leads.filter((l: any) => signalType(l) === 'Hiring');
   const hiringCompanies = hiringLeads.length;
@@ -655,16 +670,23 @@ export default function DashboardPage() {
   const newThisWeek = leads.filter(foundThisWeek).length;
   const highIntentThisWeek = leads.filter((l: any) => isHighIntent(l) && foundThisWeek(l)).length;
   const hiringThisWeek = hiringLeads.filter(foundThisWeek).length;
+  // Tenders whose deadline (from the notice or set on the lead) is within 7 days.
+  const tendersClosingSoon = tenderLeads.filter((l: any) => {
+    const due = l.signals?.rfp?.deadline || l.signals?.rfp?.detectedDeadline;
+    const deadline = due ? new Date(`${due}T23:59:59`).getTime() : null;
+    return deadline !== null && deadline >= Date.now() && deadline - Date.now() <= 7 * DAY_MS;
+  }).length;
 
   // Clicking a number card shows exactly the leads it counts.
-  // (The "Active RFPs" card was removed on 2026-12-11, when RFPs stopped being collected.)
-  const showCard = (card: 'total' | 'new-today' | 'high-intent' | 'latest-scan' | 'hiring') => {
+  const showCard = (card: 'total' | 'new-today' | 'high-intent' | 'latest-scan' | 'tenders' | 'hiring') => {
     const next: Filters =
       card === 'new-today' || card === 'high-intent' || card === 'latest-scan'
         ? { ...NO_FILTERS, quick: card }
-        : card === 'hiring'
-          ? { ...NO_FILTERS, signal: 'Hiring' }
-          : NO_FILTERS;
+        : card === 'tenders'
+          ? { ...NO_FILTERS, signal: 'Tender / RFP' }
+          : card === 'hiring'
+            ? { ...NO_FILTERS, signal: 'Hiring' }
+            : NO_FILTERS;
     setActiveView('all');
     setFilters(next);
     scrollToTable();
@@ -672,9 +694,11 @@ export default function DashboardPage() {
   const cardActive = (card: string) =>
     card === 'total'
       ? !hasFilters
-      : card === 'hiring'
-        ? filters.signal === 'Hiring'
-        : filters.quick === card;
+      : card === 'tenders'
+        ? filters.signal === 'Tender / RFP'
+        : card === 'hiring'
+          ? filters.signal === 'Hiring'
+          : filters.quick === card;
 
   // "Not relevant" is marked on the lead page only (dashboard column removed
   // 2026-12-07 to save space).
@@ -722,6 +746,14 @@ export default function DashboardPage() {
   const filteredLeads = [...leads, ...(showingEnquiries ? internalTests : [])].filter(
     (lead: any) => matchesFilters(lead, activeFilters) && matchesSearch(lead)
   );
+  // The page of the table shown now; a page past the end (leads removed) shows the last one.
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE));
+  const currentPage = Math.min(pageNo, totalPages);
+  const pageLeads = filteredLeads.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const goToPage = (page: number) => {
+    setPageNo(Math.min(Math.max(1, page), totalPages));
+    scrollToTable();
+  };
   // Only what the list shows now: a filter or search never hides something about to be deleted.
   const tickedLeads = filteredLeads.filter((lead: any) => ticked.includes(lead.id));
   const industryCount = (industry: string) => leads.filter((l: any) => (l.industry || 'Other') === industry).length;
@@ -1120,6 +1152,7 @@ export default function DashboardPage() {
             const tiles = [
               { card: 'new-today', label: 'New today', icon: 'pulse', value: newToday, delta: newYesterday, deltaLabel: 'yesterday', signed: false },
               { card: 'high-intent', label: 'High intent (75+)', icon: 'star', value: highIntentLeads, delta: highIntentThisWeek, deltaLabel: 'this week', signed: true },
+              { card: 'tenders', label: 'Active RFPs', icon: 'tender', value: tenders, delta: tendersClosingSoon, deltaLabel: 'closing within 7 days', signed: false },
               { card: 'hiring', label: 'Hiring companies', icon: 'briefcase', value: hiringCompanies, delta: hiringThisWeek, deltaLabel: 'this week', signed: true },
             ];
             const tileClass = (card: string) =>
@@ -1129,8 +1162,8 @@ export default function DashboardPage() {
                   : 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
               }`;
             return (
-              <div className="grid grid-cols-2 gap-3 mb-5 lg:grid-cols-3 xl:grid-cols-5">
-                <div className={`col-span-2 lg:col-span-3 xl:col-span-2 ${tileClass('total')}`} onClick={() => showCard('total')} role="button" tabIndex={0}
+              <div className="grid grid-cols-2 gap-3 mb-5 lg:grid-cols-4 xl:grid-cols-6">
+                <div className={`col-span-2 lg:col-span-4 xl:col-span-2 ${tileClass('total')}`} onClick={() => showCard('total')} role="button" tabIndex={0}
                   onKeyDown={(event) => { if (event.key === 'Enter') showCard('total'); }}
                   title="Show all current opportunities in the table">
                   <div className="flex items-start justify-between gap-3">
@@ -1406,7 +1439,7 @@ export default function DashboardPage() {
               )}
               {/* Phones and tablets: one card per lead (the table needs a laptop-width screen). */}
               <ul className="divide-y divide-gray-200 xl:hidden">
-                {filteredLeads.map((lead: any) => {
+                {pageLeads.map((lead: any) => {
                   const source = leadSource(lead);
                   return (
                     <li
@@ -1574,7 +1607,7 @@ export default function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredLeads.map((lead: any) => (
+                    {pageLeads.map((lead: any) => (
                       <tr
                         key={lead.id}
                         onClick={(event) => clickLead(event, lead)}
@@ -1731,6 +1764,7 @@ export default function DashboardPage() {
                   </tbody>
                 </table>
               </div>
+              <Pager page={currentPage} totalPages={totalPages} total={filteredLeads.length} onPage={goToPage} />
               </>
             )}
           </div>
@@ -1772,5 +1806,44 @@ export default function DashboardPage() {
         />
       )}
     </div>
+  );
+}
+
+// Page navigation under the opportunities table: "16–30 of 87", Previous / Next
+// and page numbers (the first, the last and two either side of this one).
+function Pager({ page, totalPages, total, onPage }: { page: number; totalPages: number; total: number; onPage: (page: number) => void }) {
+  if (total <= PAGE_SIZE) return null;
+  const pages: (number | '…')[] = [];
+  for (let n = 1; n <= totalPages; n++) {
+    if (n === 1 || n === totalPages || Math.abs(n - page) <= 2) pages.push(n);
+    else if (pages[pages.length - 1] !== '…') pages.push('…');
+  }
+  const button = 'min-w-[2rem] rounded-md border px-2.5 py-1 text-sm';
+  return (
+    <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3" aria-label="Pages">
+      <span className="text-sm text-gray-600">
+        {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+      </span>
+      <div className="flex flex-wrap items-center gap-1">
+        <button type="button" onClick={() => onPage(page - 1)} disabled={page === 1}
+          className={`${button} border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white`}>
+          ‹ Previous
+        </button>
+        {pages.map((n, i) =>
+          n === '…' ? (
+            <span key={`gap-${i}`} className="px-1 text-sm text-gray-400">…</span>
+          ) : (
+            <button key={n} type="button" onClick={() => onPage(n)} aria-current={n === page ? 'page' : undefined}
+              className={`${button} ${n === page ? 'border-[#2f0a4d] bg-[#2f0a4d] text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}>
+              {n}
+            </button>
+          )
+        )}
+        <button type="button" onClick={() => onPage(page + 1)} disabled={page === totalPages}
+          className={`${button} border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white`}>
+          Next ›
+        </button>
+      </div>
+    </nav>
   );
 }
