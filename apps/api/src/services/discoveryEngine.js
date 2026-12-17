@@ -2838,6 +2838,12 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const rfpDeadline = isRfp
           ? await findRfpDeadline({ url: result.url, title: result.title, text: result.content, postedAt: published ? published.date : null }).catch(() => null)
           : null;
+        // A closed RFP isn't an opportunity (user, 2026-12-17): skip it when its deadline has passed.
+        const due = rfpDeadline?.deadline || rfpDeadline?.detectedDeadline;
+        if (due && new Date(`${due}T23:59:59`).getTime() < Date.now()) {
+          console.log(`   ⏭️  Skipped: ${companyName} (RFP deadline passed: ${due})`);
+          return;
+        }
         const score = needsReview
           ? scoreLead(industry, 50, 64)
           : vendorCheck?.status === 'open'

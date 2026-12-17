@@ -564,3 +564,18 @@ test('asks to move current systems / processes to AI automation are Amzur work (
   ]) assert.equal(classifyLinkedInPost(url, post).ok, true, post);
   assert.equal(classifyLinkedInPost(url, 'Any recommendations for a good accountant in Austin?').ok, false);
 });
+
+test('an RFP whose deadline has passed is closed, unless the team is working on it (2026-12-17)', () => {
+  const { rfpClosed, stillOpen, hiddenReason } = require('../src/lib/leadVisibility');
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  const rfp = (deadline, extra = {}) => ({ lob: 'ERP', intentSignal: 'Open RFP for ERP / NetSuite', signals: { postedAt: new Date().toISOString(), rfp: { detectedDeadline: deadline }, ...extra } });
+  assert.equal(rfpClosed(rfp(day(-1))), true);
+  assert.equal(rfpClosed(rfp(day(0))), false); // due today: still open until the end of the day
+  assert.equal(rfpClosed(rfp(day(5))), false);
+  assert.equal(rfpClosed({ signals: {} }), false); // no deadline known
+  assert.equal(stillOpen(rfp(day(-1))), false);
+  assert.equal(stillOpen(rfp(day(3))), true);
+  // A deadline set by hand wins over the one read from the page.
+  assert.equal(rfpClosed({ signals: { rfp: { deadline: day(10), detectedDeadline: day(-3) } } }), false);
+  assert.match(hiddenReason(rfp(day(-1)), { status: 'inside' }).reason, /RFP deadline has passed/);
+});

@@ -81,6 +81,16 @@ function openDeadline(lead) {
   return !Number.isNaN(end) && end >= Date.now();
 }
 
+// An RFP whose deadline has passed is closed (user, 2026-12-17, after
+// Southeast Delco's RFP, due Dec 16, was still listed): it leaves the lists
+// unless the team is working on it.
+function rfpClosed(lead) {
+  const deadline = lead.signals?.rfp?.deadline || lead.signals?.rfp?.detectedDeadline;
+  if (!deadline) return false;
+  const end = new Date(`${deadline}T23:59:59`).getTime();
+  return !Number.isNaN(end) && end < Date.now();
+}
+
 // LinkedIn asks that Google lists late (user, 2026-12-08: Michael Pettit's
 // Nov 10 ask was found on Dec 7, already in Older leads) stay in the current
 // list for LATE_FIND_DAYS after they're found, whatever the post's age.
@@ -107,7 +117,7 @@ function inOlderWindow(lead) {
   return age !== null && age > maxAgeFor(lead.lob, isHiringLead(lead)) && age <= archiveFor(lead.lob, isHiringLead(lead));
 }
 
-/** Still worth contacting: not a closed job, deleted post or non-request, nor an internal test enquiry. */
+/** Still worth contacting: not a closed job or RFP, deleted post or non-request, nor an internal test enquiry. */
 function stillOpen(lead) {
   const s = lead.signals || {};
   if (s.leadType === 'inbound_form' && assessEnquiry(s).status === 'internal') return false;
@@ -115,7 +125,7 @@ function stillOpen(lead) {
   // Leads the team is working on stay when the post or posting is gone (2026-12-07).
   // (The daily recheck also marks a deleted post isRequest: false; that alone doesn't hide it.)
   if (isWorkedOn(lead)) return !!s.linkedinPost?.removed || s.linkedinPost?.isRequest !== false;
-  return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false;
+  return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false && !rfpClosed(lead);
 }
 
 /**
@@ -195,6 +205,7 @@ function hiddenReason(lead, icp) {
   const offTarget = offTargetReason(lead);
   if (offTarget) return { reason: offTarget };
   if (s.jobOpen === false) return { reason: 'The job posting has closed', expired: true };
+  if (rfpClosed(lead)) return { reason: `The RFP deadline has passed (${s.rfp.deadline || s.rfp.detectedDeadline})`, expired: true };
   if (s.linkedinPost?.removed) return { reason: 'The post was deleted on LinkedIn', expired: true };
   if (s.linkedinPost?.isRequest === false) return { reason: notARequest(s.linkedinPost.notRequestReason) };
   const outside = Object.values((icp && icp.checks) || {}).filter((check) => check.status === 'outside').map((check) => check.reason);
@@ -207,4 +218,4 @@ function notARequest(why) {
   return `The LinkedIn post is not a request for a provider${why ? `: ${why}` : ''}`;
 }
 
-module.exports = { usesOffshoreTeam, inOffshoreList, inTargetRegion, openDeadline, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard, offTargetReason, hiddenReason, notARequest };
+module.exports = { usesOffshoreTeam, inOffshoreList, inTargetRegion, openDeadline, rfpClosed, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard, offTargetReason, hiddenReason, notARequest };
