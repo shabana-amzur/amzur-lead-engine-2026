@@ -15,6 +15,7 @@ const { HIRING_LOBS } = require('./searchValidation');
 const { isNetSuiteHiringLead } = require('./netsuiteHiring');
 const { netsuiteRelationship } = require('./netsuiteRelationship');
 const { restoredByTeam } = require('./notRelevant');
+const { leadIsFederalRfp } = require('./federalRfp');
 
 // Why a lead is outside what the dashboard shows (region, buyer, kind of work),
 // or null when it's fine: in a target region (or location unknown), and the kind
@@ -132,7 +133,7 @@ function stillOpen(lead) {
   // Leads the team is working on stay when the post or posting is gone (2026-12-07).
   // (The daily recheck also marks a deleted post isRequest: false; that alone doesn't hide it.)
   if (isWorkedOn(lead)) return !!s.linkedinPost?.removed || s.linkedinPost?.isRequest !== false;
-  return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false && !rfpClosed(lead) && !rfpChargesFee(lead);
+  return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false && !rfpClosed(lead) && !rfpChargesFee(lead) && !leadIsFederalRfp(lead);
 }
 
 /**
@@ -213,6 +214,7 @@ function hiddenReason(lead, icp) {
   if (offTarget) return { reason: offTarget };
   if (s.jobOpen === false) return { reason: 'The job posting has closed', expired: true };
   if (rfpClosed(lead)) return { reason: `The RFP deadline has passed (${s.rfp.deadline || s.rfp.detectedDeadline})`, expired: true };
+  if (leadIsFederalRfp(lead)) return { reason: 'Federal RFP: the team no longer pursues federal RFPs' };
   if (rfpChargesFee(lead)) return { reason: `The RFP asks for a fee to apply${s.rfp.applicationFee.fee ? ` (${s.rfp.applicationFee.fee})` : ''}` };
   if (s.linkedinPost?.removed) return { reason: 'The post was deleted on LinkedIn', expired: true };
   if (s.linkedinPost?.isRequest === false) return { reason: notARequest(s.linkedinPost.notRequestReason) };

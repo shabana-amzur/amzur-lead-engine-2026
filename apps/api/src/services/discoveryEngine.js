@@ -34,6 +34,7 @@ import { techCompanyReason, softwareCompanyReason, extendedSoftwareReason, IT_SE
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
 import { findRfpFee } from '../lib/rfpFee';
+import { isFederalRfp } from '../lib/federalRfp';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
 import { noAgencyNotice } from '../lib/agencyNotice';
@@ -954,7 +955,9 @@ const SEARCHES = [
   // US public bodies are leads again since 2026-12-08, so US federal
   // solicitations come straight from SAM.gov (user, 2026-12-10): open calls for
   // IT services work Amzur can bid as a small business, no defence, no resale
-  // (filters in lib/samGov.js). Free; needs SAM_GOV_API_KEY.
+  // (filters in lib/samGov.js). Free; needs SAM_GOV_API_KEY. Paused on the
+  // Searches page since 2026-12-19 (user: "Dont scan for federal RFPs from
+  // now"); lib/federalRfp.js skips federal RFPs even if it is resumed.
   {
     kind: 'tender',
     feed: 'sam',
@@ -2836,6 +2839,11 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           !fromTender &&
           isRequirementItem &&
           (vendorCheck?.status === 'open' || /\b(rfps?|rfqs?|rfis?|tenders?|request for (proposals?|quotations?|information|qualifications)|solicitations?|bids?)\b/i.test(`${result.title || ''} ${search.intent || ''}`));
+        // Federal RFPs are not pursued (user, 2026-12-19), whichever search finds them.
+        if ((isRfp || fromTender) && isFederalRfp({ name: companyName, url: result.url })) {
+          console.log(`   ⏭️  Skipped: ${companyName} (federal RFP)`);
+          return;
+        }
         const rfpDeadline = isRfp
           ? await findRfpDeadline({ url: result.url, title: result.title, text: result.content, postedAt: published ? published.date : null }).catch(() => null)
           : null;

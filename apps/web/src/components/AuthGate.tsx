@@ -32,7 +32,7 @@ const SLIDES = [
     icon: 'tender',
     tag: 'Tender / RFP',
     title: 'Open tenders and RFPs',
-    text: 'Open calls for IT and software work from SAM.gov, US public bodies, bid sites and the news. Awarded contracts are left out.',
+    text: 'Open calls for IT and software work from US state and local public bodies, bid sites and the news. Awarded contracts are left out.',
   },
   {
     icon: 'briefcase',
