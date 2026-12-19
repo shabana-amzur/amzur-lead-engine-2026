@@ -65,7 +65,7 @@ const RESELLER =
 // guide covers 7 ...") are content marketing, not requests.
 const CONTENT_MARKETING =
   // Research / report announcements (Gartner Magic Quadrant, James McCormick 2026-12-02).
-  /\b(announce (the )?publication|magic quadrant|forrester wave|idc marketscape|(co-?author(ed|ing)?|published) (the |our |a )?(latest |new )?(report|research|study|magic quadrant|wave|guide)|(access|download|read) the (full )?(report|research|study)|our (latest |new )?(guide|article|blog|list|report|research)|read the full (article|guide|post|blog|story)|here['’]?s what you['’]?ll learn|discover (what|how|the|why)|companies to consider|(top|best) [\w\s/-]{0,50}compan(y|ies) (in|for) \w+|in this (guide|article|post|blog)|check out (our|the) (guide|article|list|blog))\b/i;
+  /\b(announce (the )?publication|magic quadrant|forrester wave|idc marketscape|(co-?author(ed|ing)?|published) (the |our |a )?(latest |new )?(report|research|study|magic quadrant|wave|guide)|(access|download|read) the (full )?(report|research|study)|our (latest |new )?(guide|article|blog|list|report|research)|read the full (article|guide|post|blog|story)|here['’]?s what you['’]?ll learn|discover (what|how|the|why)|companies to consider|\d+ leading [\w\s/-]{0,50}compan(y|ies)|(top|best) [\w\s/-]{0,50}compan(y|ies) (in|for) \w+|in this (guide|article|post|blog)|check out (our|the) (guide|article|list|blog))\b/i;
 
 // Rhetorical or second-hand phrasing around the ask.
 const NOT_A_REAL_ASK =
@@ -77,6 +77,19 @@ const NOT_A_REAL_ASK =
 // no longer just looking for a tech partner...", James McCormick; both flagged 2026-12-02).
 const THIRD_PARTY_ASK =
   /\b((\d+|one|two|three|four|five|six|seven|eight|nine|ten|half|most|many|some) (in|of|out of) (\d+|two|three|four|five|ten|every|all) (companies|businesses|organi[sz]ations|firms|leaders|smbs|teams|buyers|ctos|cios|cfos|executives)|(most|many) (companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders)|(companies|businesses|organi[sz]ations|firms|smbs|teams|buyers|leaders|enterprises) (that are |who are |that |who |are |were )?(no longer |now |still |increasingly |often |always |typically |usually )?(just |only |simply )?(looking for|searching for|shopping for|evaluating|choosing) (a|an|their|the right)|(?<!\bour )(companies|businesses|organi[sz]ations|firms|smbs|teams|leaders|enterprises) (now |still |increasingly |today )?need (more than|a|an)\b|when (companies|businesses|organi[sz]ations|teams|leaders|you) (look|are looking|start looking|go looking) for)\b/i;
+
+// What the author's customers need, said in general ("When a customer needs help
+// urgently, they need a technology partner who ...", Bigleaf Networks, flagged
+// 2026-12-19). The text up to and including the ask is checked.
+const CUSTOMERS_NEED =
+  /\b(when|whenever|if|once) (a|an|your|our|their|the)?\s*(customers?|clients?|compan(y|ies)|business(es)?|organi[sz]ations?|teams?)\b[^.?!]{0,100}\b(they|it) (also |often |always |really )?need (a|an) [^.?!]{0,60}$/i;
+
+// Other people's posts described, not an ask ("Every other day, I come across a
+// post on LinkedIn looking for recommendations for ... an AI agency", Apeksha
+// Asthana, flagged 2026-12-19). The text just before the ask is checked, within
+// its sentence: "I saw a post about this. Looking for ..." is still an ask.
+const OTHERS_POSTS =
+  /\b(come|came|coming|stumbled?|see|saw|seen|seeing|read|reading|notic(e|ed|ing)|scroll(ed|ing)?)\b[^.?!,;:]{0,40}\b(posts?|messages?|requests?|briefs?|threads?)\b[^.?!,;:]{0,60}$/i;
 
 // Awareness / thought-leadership posts that quote a request as an example
 // ("Posts like: 'We're looking for a software development partner'") and then
@@ -133,7 +146,9 @@ const ASKS_THE_READER =
 // A question aimed at the reader ("Need an elite development partner?",
 // "Looking for a reliable app developer?") is how agencies advertise, unlike a
 // genuine "Can anyone recommend ...?".
-const READER_QUESTION = /^(need|looking for|searching for|want|struggling (with|to find))\b[^.?!]{0,90}\?/i;
+// Up to 200 characters: MeeTri Infotech's and CrinPro's questions ran past 90 and
+// were taken for asks (flagged 2026-12-19).
+const READER_QUESTION = /^(need|looking for|searching for|want|struggling (with|to find))\b[^.?!]{0,200}\?/i;
 // Sales copy anywhere in the post.
 const SALES_COPY =
   /\b(\d+\+?\s*(years|clients|customers|projects|products|apps|engineers|developers)\b|years of (engineering |industry )?(experience|excellence)|track record|our (portfolio|clients|team of|services|expertise)|we (build|provide|deliver|offer|specialize|help)|book a (call|demo|consultation)|dm (me|us)|get in touch|contact us|visit (our|us)|free consultation|let'?s (talk|connect|build)|our team (helps|can|will|works)|explore our|we asked chatgpt|(top|best) \d+\+?\s|\d+\+? (companies|firms|agencies|partners|vendors) (worth|to consider|you should|in [A-Z])|worth considering|put together a list|list of (the )?(top|best)|compare their)\b/i;
@@ -207,6 +222,7 @@ function findAsk(text) {
     before: clean.slice(0, match.index + match[0].length),
     // The few words just before the request phrase ("Are you ").
     preceding: clean.slice(Math.max(0, match.index - 40), match.index),
+    leadIn: clean.slice(Math.max(0, match.index - 160), match.index),
     fromAsk: clean.slice(match.index),
     around: clean.slice(Math.max(0, match.index - 60), match.index + match[0].length + 200),
     // The ask is inside quotation marks: someone quoting others' asks (an advert).
@@ -241,10 +257,10 @@ function classifyLinkedInPost(url, text) {
   if (READER_QUESTION.test(ask.fromAsk) && /^[^?]{0,120}\bfor (your|you)\b[^?]*\?/i.test(ask.fromAsk)) return { ok: false, reason: 'self-promotion' };
   // Only the author's own text up to the ask: replies from vendors come after it.
   if (SELF_PROMOTION.test(ask.before)) return { ok: false, reason: 'self-promotion' };
-  if (THIRD_PARTY_ASK.test(`${ask.before.slice(-120)} ${ask.around}`)) {
+  if (THIRD_PARTY_ASK.test(`${ask.before.slice(-120)} ${ask.around}`) || CUSTOMERS_NEED.test(ask.before)) {
     return { ok: false, reason: 'statement about what other companies look for (a provider’s marketing post)' };
   }
-  if (NOT_A_REAL_ASK.test(ask.around) || AWARENESS.test(cleanPostText(text))) {
+  if (NOT_A_REAL_ASK.test(ask.around) || OTHERS_POSTS.test(ask.leadIn) || AWARENESS.test(cleanPostText(text))) {
     return { ok: false, reason: 'rhetorical or second-hand' };
   }
   // A question to the reader followed by a sales pitch is an advert.

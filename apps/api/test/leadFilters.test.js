@@ -121,6 +121,22 @@ const NOT_LEADS = {
     'If your business is looking for a NetSuite implementation partner, send a message.',
     /self-promotion/,
   ],
+  'IT firm’s advert with a long question to the reader (MeeTri Infotech, flagged 2026-12-19)': [
+    "In regulated industries like fintech, healthcare, and supply chain, knowing the current database value isn't enough, auditors demand to see every state change that ever happened. ⏳🔍\n\nStandard CRUD databases overwrite historical records on every update, forcing engineering teams to bolt on fragile logging tables that break during compliance audits or dispute investigations.\n\nHow Meetri Infotech builds Event-Sourced Enterprise Software Systems:\n\n📜 Immutable Event Logs: Recording every state transition as an append-only cryptographic event—enabling instant point-in-time state replay\n\n🔄 CQRS Read/Write Separation: Decoupling high-throughput command writes from ultra-fast, customized reporting read models\n\n🛡️ Zero-Friction Regulatory Audits: Generating complete, tamper-evident compliance histories in seconds without manual SQL forensics\n\nLooking for a custom software development company to engineer audit-ready, mission-\ncritical enterprise platforms?\n\n📩 DM us or comment below to discuss your core system architecture!\n\n#CustomSoftwareDevelopment #EnterpriseSoftware #SystemArchitecture #FintechDevelopment #BackendEngineering #MeetriInfotech #SoftwareEngineering #DataIntegrity",
+    /self-promotion/,
+  ],
+  'network vendor on what customers need (Bigleaf Networks, flagged 2026-12-19)': [
+    "Sometimes, the biggest challenge isn't finding the right network solution. It's getting it in place before a problem becomes a bigger one.\n\nFor channel partners, those moments matter. \n\nWhen a customer needs help urgently, they need a technology partner who understands the situation, responds quickly, and helps them move forward.\n\nThat's exactly the experience Kyle J. described in his G2 review:\n\"I like Bigleaf because they helped my customer in a time of need. We needed to scramble to get a solution in place and they saved the day!\"\n\nWe're proud to earn G2's Fall 2026 Best Meets Requirements recognition in the SD-WAN Mid-Market category.\n\nEvery business has different network challenges. Whether it's an urgent deployment, unpredictable connectivity, or applications that aren't performing as expected, our goal is to help partners find practical solutions that meet their customers' needs.\n\nBecause the right solution isn't just about what the technology can do. It's about whether it solves the problem when it matters.\n\nExplore more customer stories: https://lnkd.in/gDPMccqQ\n\n#BigleafNetworks #G2Reviews #ChannelPartners #NetworkPerformance",
+    /other companies look for/,
+  ],
+  '"10 leading companies" list opening with a question (CrinPro, 2026-12-19)': [
+    "🚀 **10 Leading API Development Companies in the USA**\n\nLooking for a reliable API development partner to streamline business operations and enhance digital connectivity?\n\nDiscover 10 leading API development companies in the USA offering scalable, secure, and high-performance API solutions. From custom API development and third-party integrations to RESTful APIs and enterprise connectivity, these companies help businesses build seamless digital ecosystems.\n\nExplore the list and find the right technology partner for your business requirements.\n\n#APIDevelopment #APIDevelopmentCompany #APIIntegration #CustomAPI #RESTAPI #SoftwareDevelopment #WebDevelopment #DigitalTransformation #CloudComputing #EnterpriseSolutions #Technology #USA #BusinessGrowth #SoftwareEngineering",
+    /content marketing/,
+  ],
+  'describing other people’s requests to promote a consulting studio (Apeksha Asthana, flagged 2026-12-19)': [
+    "Every other day, I come across a post on LinkedIn looking for recommendations for a creative agency, a performance marketing partner, an AI agency or a digital transformation consultancy. \n\nI have found myself wondering about a brief I rarely come across.\n\n“We are looking for a partner to help us understand why people aren't behaving the way our business strategy expects them to.”\n\nOver the past 14 years, I have worked across agencies, navigating briefs spanning marketing, data, technology, customer experience and business strategy. Each brief has given me a different lens through which to understand businesses, their ambitions and their challenges. Over time, however, I found myself increasingly drawn to something that rarely made it into the brief itself - the assumptions about human behaviour that underpin some of our biggest business decisions.\n\nWe build loyalty programmes assuming people will become more loyal. We invest in personalisation assuming people will engage more. We simplify experiences assuming people will convert. We introduce automation assuming people will appreciate the convenience. And now, we are investing heavily in AI, assuming people will adopt and trust it.\n\nBut how often do we examine these assumptions with the same rigour with which we evaluate the investments themselves? This is one of the fundamental questions that led me to build the practice at  Eleven01. \nA specialised consulting studio bringing together behavioural science, neuroscience, customer experience, data and business strategy to understand how human behaviour translates into business performance.\n\nAs we head into 2027, with the world accelerating towards artificial intelligence, automation and increasingly sophisticated technologies, I believe there is an equally important capability that businesses need to invest in developing.\n\nA deeper, more scientific understanding of human behaviour- of their consumers!\n\nBecause underneath every growth projection, technology investment, marketing brief and business strategy lies an assumption about what a human being will do next.\nAnd what if that assumption is wrong?\n\nStarting January 2027, through Eleven01, I will be exploring this question across industries, uncovering some of the overlooked behavioural dimensions of business challenges and why I believe a specialised offering like ours deserves a seat at the strategy table.\n\nSome of these conversations might just change the way we write our next brief.\n\nUntil then, if you are building, growing or reimagining your business for 2027, let's connect. I would love to explore what this could mean for your organisation.\n\nEleven01 LLC\n\n#Eleven01 #BehaviouralScience #BusinessStrategy #CustomerExperience #ArtificialIntelligence",
+    /rhetorical or second-hand/,
+  ],
   'vendor article (BrightLink Technologies)': [
     'Custom Software Development in Kigali: Costs, Services, and What Businesses Should Know. Looking for custom software development in Kigali? Discover what influences software development costs in Rwanda. Read the full article: https://lnkd.in/dPYB3QuG',
     /content marketing/,
@@ -552,6 +568,19 @@ test('LinkedIn: NetSuite consultant posts from recruiters, NetSuite firms and se
     const verdict = classifyLinkedInPost(POST_URL, text);
     assert.equal(verdict.ok, false, `${text.slice(0, 50)}: was kept`);
     assert.match(verdict.reason, reason);
+  }
+});
+
+test('LinkedIn: the 2026-12-19 advert rules keep real asks with similar wording', () => {
+  for (const text of [
+    'Looking for a custom software development company to rebuild our claims intake system, connect it to our policy database and support it after launch, ideally with insurance experience? Any names welcome.',
+    'I saw a post here last week about AI agents. Looking for recommendations for an AI development partner to automate our claims intake.',
+    'I have read all the posts here, but still looking for recommendations for a NetSuite partner for our warehouse business.',
+    'A friend runs a distribution business and they need a NetSuite partner. Can anyone recommend one?',
+    'We lose orders when a customer calls after hours. We need a software development partner to automate order entry.',
+  ]) {
+    const verdict = classifyLinkedInPost(POST_URL, text);
+    assert.equal(verdict.ok, true, `${text.slice(0, 50)}: skipped as "${verdict.reason}"`);
   }
 });
 
