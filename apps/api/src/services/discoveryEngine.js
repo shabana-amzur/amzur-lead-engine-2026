@@ -33,6 +33,7 @@ import { checkCompany } from '../lib/companyMatch';
 import { techCompanyReason, softwareCompanyReason, extendedSoftwareReason, IT_SERVICES_LINKEDIN_INDUSTRY } from '../lib/techCompany';
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
+import { findRfpFee } from '../lib/rfpFee';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
 import { noAgencyNotice } from '../lib/agencyNotice';
@@ -2842,6 +2843,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const due = rfpDeadline?.deadline || rfpDeadline?.detectedDeadline;
         if (due && new Date(`${due}T23:59:59`).getTime() < Date.now()) {
           console.log(`   ⏭️  Skipped: ${companyName} (RFP deadline passed: ${due})`);
+          return;
+        }
+        // Only RFPs that are free to apply for (user, 2026-12-19).
+        const rfpFee =
+          isRfp || fromTender
+            ? await findRfpFee({ url: result.url, title: result.title, text: `${result.content || ''} ${result.requirement?.summary || ''}` }).catch(() => null)
+            : null;
+        if (rfpFee) {
+          console.log(`   ⏭️  Skipped: ${companyName} (the RFP asks for a fee to apply${rfpFee.fee ? `: ${rfpFee.fee}` : ''}: "${rfpFee.quote}")`);
           return;
         }
         const score = needsReview

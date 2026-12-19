@@ -146,4 +146,4 @@ async function findRfpDeadline({ url, title = '', text = '', postedAt = null }) 
   return byAi ? { detectedDeadline: byAi.deadline, deadlineFrom: 'The RFP page (read by AI)', deadlineQuote: byAi.quote } : null;
 }
 
-module.exports = { findRfpDeadline, deadlineInText };
+module.exports = { findRfpDeadline, deadlineInText, pageText };

@@ -91,6 +91,13 @@ function rfpClosed(lead) {
   return !Number.isNaN(end) && end < Date.now();
 }
 
+// An RFP that asks for money to apply is not an opportunity (user, 2026-12-19):
+// read by the scan (lib/rfpFee.js). Like a closed RFP, it stays only when the
+// team is working on it.
+function rfpChargesFee(lead) {
+  return !!lead.signals?.rfp?.applicationFee;
+}
+
 // LinkedIn asks that Google lists late (user, 2026-12-08: Michael Pettit's
 // Nov 10 ask was found on Dec 7, already in Older leads) stay in the current
 // list for LATE_FIND_DAYS after they're found, whatever the post's age.
@@ -125,7 +132,7 @@ function stillOpen(lead) {
   // Leads the team is working on stay when the post or posting is gone (2026-12-07).
   // (The daily recheck also marks a deleted post isRequest: false; that alone doesn't hide it.)
   if (isWorkedOn(lead)) return !!s.linkedinPost?.removed || s.linkedinPost?.isRequest !== false;
-  return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false && !rfpClosed(lead);
+  return s.jobOpen !== false && !s.linkedinPost?.removed && s.linkedinPost?.isRequest !== false && !rfpClosed(lead) && !rfpChargesFee(lead);
 }
 
 /**
@@ -206,6 +213,7 @@ function hiddenReason(lead, icp) {
   if (offTarget) return { reason: offTarget };
   if (s.jobOpen === false) return { reason: 'The job posting has closed', expired: true };
   if (rfpClosed(lead)) return { reason: `The RFP deadline has passed (${s.rfp.deadline || s.rfp.detectedDeadline})`, expired: true };
+  if (rfpChargesFee(lead)) return { reason: `The RFP asks for a fee to apply${s.rfp.applicationFee.fee ? ` (${s.rfp.applicationFee.fee})` : ''}` };
   if (s.linkedinPost?.removed) return { reason: 'The post was deleted on LinkedIn', expired: true };
   if (s.linkedinPost?.isRequest === false) return { reason: notARequest(s.linkedinPost.notRequestReason) };
   const outside = Object.values((icp && icp.checks) || {}).filter((check) => check.status === 'outside').map((check) => check.reason);
@@ -218,4 +226,4 @@ function notARequest(why) {
   return `The LinkedIn post is not a request for a provider${why ? `: ${why}` : ''}`;
 }
 
-module.exports = { usesOffshoreTeam, inOffshoreList, inTargetRegion, openDeadline, rfpClosed, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard, offTargetReason, hiddenReason, notARequest };
+module.exports = { usesOffshoreTeam, inOffshoreList, inTargetRegion, openDeadline, rfpClosed, rfpChargesFee, foundRecently, LATE_FIND_DAYS, inCurrentWindow, inOlderWindow, stillOpen, shownInMainList, listedOnDashboard, offTargetReason, hiddenReason, notARequest };
