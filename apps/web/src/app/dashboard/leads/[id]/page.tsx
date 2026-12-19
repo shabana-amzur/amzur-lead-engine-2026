@@ -436,6 +436,15 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     </span>
                   );
                 })()}
+                {/* Only when the buyer's RFP document was read and asks for no money (user, 2026-12-19): "no fee found" on a listing page isn't enough. */}
+                {signals.rfp?.freeToApply && !signals.rfp?.applicationFee && (
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    title={`No fee, deposit or bond to apply found in the buyer’s RFP document${signals.rfp.freeToApply.checkedAt ? ` (checked ${formatDate(signals.rfp.freeToApply.checkedAt)})` : ''}`}
+                  >
+                    Free to apply
+                  </span>
+                )}
               </div>
               {lead.erpOpportunity && <p className="text-xs text-gray-600 mt-1.5">{lead.erpOpportunity.reason}</p>}
               {/* NetSuite jobs / pages: does the company use NetSuite itself or sell NetSuite services? (api lib/netsuiteRelationship.js, 2026-12-07) */}
