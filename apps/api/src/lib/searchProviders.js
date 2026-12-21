@@ -1,4 +1,5 @@
-// Web search with automatic fallback: Tavily -> Serper (Google results) -> You.com -> Brave.
+// Web search with automatic fallback: Tavily -> Serper (Google results) -> You.com.
+// Brave and Exa only serve the searches that name them.
 // A provider is used when its API key is set; when one fails with a
 // limit/auth error it is skipped for a while so a scan doesn't keep hitting it.
 // All providers return the same shape:
@@ -286,9 +287,13 @@ const PROVIDERS = [
   },
   {
     // Brave Search API: GET https://api.search.brave.com/res/v1/web/search, key in
-    // X-Subscription-Token. Last fallback: about 1,000 searches a month are free
-    // ($5 monthly credit), then requests are refused until credit is added.
+    // X-Subscription-Token. About 1,000 searches a month are free ($5 monthly credit).
+    // Finds the publisher's article behind a news lead (lib/newsArticle.js,
+    // `only: 'brave'`) and is the last resort for company look-ups
+    // (lib/companyProfile.js, `backup: 'brave'`). It never found a lead as the
+    // fallback of the lead searches, so that was removed (user, 2026-12-21).
     name: 'brave',
+    explicit: true,
     key: () => process.env.BRAVE_API_KEY,
     async search(query, { maxResults = 10, recentDays } = {}) {
       const { data } = await withBraveRetry(() => axios.get('https://api.search.brave.com/res/v1/web/search', {
@@ -404,13 +409,15 @@ async function searchWeb(query, options = {}) {
   // options.prefer: try that provider first (e.g. 'serper' for LinkedIn, since
   // Google honours quotes, OR and -exclusions; Tavily treats them loosely).
   // options.only: that provider and no other (no fallback onto paid ones).
-  // Explicit providers (Exa) only serve searches that name them.
+  // options.backup: an explicit provider to try last, when all the others fail.
+  // Explicit providers (Exa, Brave) only serve searches that name them.
   const general = PROVIDERS.filter((p) => !p.explicit);
   const ordered = options.only
     ? PROVIDERS.filter((p) => p.name === options.only)
     : options.prefer
     ? [...PROVIDERS.filter((p) => p.name === options.prefer), ...general.filter((p) => p.name !== options.prefer)]
     : general;
+  if (options.backup) ordered.push(...PROVIDERS.filter((p) => p.name === options.backup && !ordered.includes(p)));
   for (const provider of ordered) {
     if (!provider.key()) continue;
     const off = disabled.get(provider.name);

@@ -296,7 +296,7 @@ async function findCompanyProfile(companyName, hints = {}) {
 
   const { results, provider, errors } = await searchWeb(
     `"${companyName}" ${industryWord} company official website LinkedIn revenue employees`,
-    { depth: 'basic', maxResults: 8 }
+    { depth: 'basic', maxResults: 8, backup: 'brave' }
   );
   // Every provider failed (limits, outage): throw so the caller retries later.
   if (!provider && errors.length) throw new Error(`Search unavailable: ${errors.map((e) => e.message).join('; ')}`);

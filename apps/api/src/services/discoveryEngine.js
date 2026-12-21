@@ -11,7 +11,6 @@ import { findRequirementDetails } from '../lib/requirementDetails';
 import { searchWeb } from '../lib/searchProviders';
 import { searchNews } from '../lib/freeSources';
 import { fetchContractsFinder, fetchTed } from '../lib/tenderFeeds';
-import { fetchSamGov } from '../lib/samGov';
 import { buyerFromBidPage, isPrimeSubcontract } from '../lib/bidPages';
 import { LEAD_MAX_AGE_DAYS, LEAD_ARCHIVE_DAYS, archiveFor, isRecent, isHiringLead } from '../config/recency';
 import { classifyGeography, leadGeography, linkedInGeography, regionAllows, isOutsideRegion } from '../lib/geography';
@@ -331,7 +330,7 @@ const SEARCHES = [
   },
   // ---- Open RFPs / RFQs / RFIs on the web (paid web search) ----
   // Stopped on 2026-12-11 and brought back on 2026-12-17 (user: "add the RFPs
-  // back"), with the Exa, Starbridge, Google News, Texas and SAM.gov searches below.
+  // back"), with the Exa, Starbridge, Google News and Texas searches below.
   {
     query: '"request for proposals" OR RFP OR RFQ ERP OR NetSuite implementation (2026 OR 2027) proposals due -awarded',
     lob: 'ERP',
@@ -952,19 +951,9 @@ const SEARCHES = [
   },
   // Official public-tender feeds (UK Contracts Finder, EU TED) were removed on
   // 2026-12-01: public-sector buyers are not Amzur leads (lib/publicSector.js).
-  // US public bodies are leads again since 2026-12-08, so US federal
-  // solicitations come straight from SAM.gov (user, 2026-12-10): open calls for
-  // IT services work Amzur can bid as a small business, no defence, no resale
-  // (filters in lib/samGov.js). Free; needs SAM_GOV_API_KEY. Paused on the
-  // Searches page since 2026-12-19 (user: "Dont scan for federal RFPs from
-  // now"); lib/federalRfp.js skips federal RFPs even if it is resumed.
-  {
-    kind: 'tender',
-    feed: 'sam',
-    query: 'SAM.gov: open federal IT solicitations',
-    lob: 'auto',
-    intent: 'Open federal solicitation (SAM.gov)',
-  },
+  // The SAM.gov feed (US federal RFPs, 2026-12-10) was removed on 2026-12-21:
+  // federal RFPs aren't pursued (user, 2026-12-19; lib/federalRfp.js skips them
+  // in every other search).
   // Regional tender news searches (UAE, UK / Ireland, Kenya) were removed on
   // 2026-12-01: they mostly found government tenders, and public-sector buyers
   // are not Amzur leads.
@@ -1379,7 +1368,7 @@ const LINKEDIN_RECENT_DAYS = LEAD_ARCHIVE_DAYS;
 async function fetchForSearch(search) {
   try {
     if (search.kind === 'news') return await searchNews(search.query, { days: LEAD_ARCHIVE_DAYS, edition: search.edition });
-    if (search.kind === 'tender') return search.feed === 'sam' ? await fetchSamGov() : search.feed === 'ted' ? await fetchTed() : await fetchContractsFinder();
+    if (search.kind === 'tender') return search.feed === 'ted' ? await fetchTed() : await fetchContractsFinder();
   } catch (error) {
     console.error(`Free source error for "${search.query}":`, error.message);
     return [];
@@ -2608,9 +2597,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         continue;
       }
 
-      // Federal agencies post many separate solicitations (SAM.gov): each notice
-      // is its own opportunity, matched by its link, not one per agency.
-      const key = result.provider === 'sam-gov' && companyKey(companyName) ? `${companyKey(companyName)}#${result.url}` : companyKey(companyName);
+      const key = companyKey(companyName);
       if (!key || NOT_COMPANIES.has(key) || looksLikeJobTitle(companyName) || seenCompanies.has(key)) {
         continue;
       }
@@ -2796,7 +2783,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
         const fromFeed = search.kind === 'news';
         const published = fromTender
           ? result.published_date
-            ? { date: result.published_date, method: { ted: 'EU TED notice', 'sam-gov': 'SAM.gov notice' }[result.provider] || 'UK Contracts Finder notice' }
+            ? { date: result.published_date, method: { ted: 'EU TED notice' }[result.provider] || 'UK Contracts Finder notice' }
             : null
           : fromFeed
             ? result.published_date
@@ -3154,7 +3141,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             intentSignal,
             recommendedService: LOB_SERVICES[lob] || search.service,
             leadScore: score,
-            source: `${query} (${{ news: 'Google News', 'contracts-finder': 'Contracts Finder', ted: 'TED', 'sam-gov': 'SAM.gov' }[result.provider] || result.provider || 'web search'})`,
+            source: `${query} (${{ news: 'Google News', 'contracts-finder': 'Contracts Finder', ted: 'TED' }[result.provider] || result.provider || 'web search'})`,
             outreachEmail: website ? `contact@${website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')}` : null,
             signals: {
               techStack: [],
@@ -3173,7 +3160,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
                 : null,
               searchContext: result.content?.substring(0, 500),
               dataSource:
-                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', exa: 'Exa', 'amzur-job-search': 'Amzur-job-search API', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED', 'sam-gov': 'SAM.gov' }[
+                { news: 'Google News', tavily: 'Tavily', serper: 'Serper (Google)', exa: 'Exa', 'amzur-job-search': 'Amzur-job-search API', you: 'You.com', 'contracts-finder': 'UK Contracts Finder', ted: 'EU TED' }[
                   result.provider
                 ] || 'Web search',
               // Official tenders: the deadline feeds the lead page's RFP panel.

@@ -1,5 +1,5 @@
 // Federal RFPs are not pursued (user, 2026-12-19: "Dont scan for federal RFPs
-// from now"). The SAM.gov search is paused on the Searches page; this keeps out
+// from now"). The SAM.gov search was removed on 2026-12-21; this keeps out
 // those the other searches find (bid sites, news). State, county, city, school
 // and transit RFPs stay. CommonJS so scripts and tests can use it.
 const { US_STATES } = require('./geography');
