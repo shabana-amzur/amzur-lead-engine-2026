@@ -20,12 +20,37 @@ test('A fee to apply is found, with the amount when stated', () => {
   }
 });
 
-test('No fee, bid bonds, the vendor’s price and fees the system handles are not a fee to apply', () => {
+test('A bid bond / bid security every bidder must give counts as money to apply (user, 2026-12-21)', () => {
+  for (const [text, fee] of [
+    ['A bid bond of 5% or a cashier’s check for $5,000 must accompany each bid.', '5% bid bond'],
+    ['Each proposal shall include a bid security in the amount of $10,000.', '$10,000 bid security'],
+    ['Proposers must submit a proposal guarantee equal to ten percent of the price.', 'Bid guarantee'],
+    ['A $5,000,000 final offer security is required with the final offer.', '$5,000,000 bid security'],
+    ['Bid bond required.', 'Bid bond'],
+  ]) {
+    const found = feeInText(text);
+    assert.ok(found, `no bond found: ${text}`);
+    assert.equal(found.fee, fee, text);
+  }
+});
+
+test('No bid bond, an optional one, the winner’s performance bond or bonds the system tracks are not money to apply', () => {
+  for (const text of [
+    'No bid bond is required for this solicitation.',
+    'Bid bond: not required.',
+    'Bid security will not be required.',
+    'A bid bond may be required for proposals over $100,000.',
+    'The selected vendor shall furnish a performance bond of 100% of the contract price.',
+    'The awarded contractor must provide payment and performance bonds within 10 days.',
+    'The software must track bid bonds and contractor insurance certificates.',
+  ]) assert.equal(feeInText(text), null, text);
+});
+
+test('No fee, the vendor’s price and fees the system handles are not a fee to apply', () => {
   for (const text of [
     'There is no application fee for bidders.',
     'Vendors can register free of charge. Bid document fee: $0.00',
     'Bid documents fee: None. Proposals are due January 15, 2027.',
-    'A bid bond of 5% or a cashier’s check for $5,000 must accompany each bid.',
     'The proposal fee shall include all travel and expenses, not to exceed $150,000.',
     'The system must let applicants pay permit application fees of $50 online.',
     'Vendor shall provide a portal where students submit applications and the $40 application fee.',
