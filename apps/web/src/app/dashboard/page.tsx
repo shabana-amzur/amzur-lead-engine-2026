@@ -17,7 +17,7 @@ import NotRelevantReason from '@/components/NotRelevantReason';
 import { ConfirmDelete, DeleteOne, SelectBox, SelectionBar } from '@/components/NotRelevantDelete';
 import { NewJobTag } from '@/components/NewJobs';
 import { HiringTypeTag, hiringTypeTag } from '@/components/HiringTypePanel';
-import RfpFeeTag, { rfpFeeTag } from '@/components/RfpFeeTag';
+import RfpFeeTag, { RfpFeeReason, rfpFeeTag } from '@/components/RfpFeeTag';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
@@ -1476,6 +1476,7 @@ export default function DashboardPage() {
                       )}
                       <div className="mt-1 empty:hidden"><NewJobTag lead={lead} /></div>
                       <div className="mt-1 empty:hidden"><RfpFeeTag lead={lead} /></div>
+                      <RfpFeeReason lead={lead} compact />
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
@@ -1741,6 +1742,7 @@ export default function DashboardPage() {
                               )}
                             </div>
                           )}
+                          <RfpFeeReason lead={lead} compact />
                         </td>
                         <td className="px-3 py-3 align-middle">
                           <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full text-xs font-medium font-mono ${scoreTone(lead, 'soft')}`} title={scoreClassLabel(lead) || undefined}>
