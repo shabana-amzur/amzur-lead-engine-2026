@@ -17,6 +17,7 @@ import NotRelevantReason from '@/components/NotRelevantReason';
 import { ConfirmDelete, DeleteOne, SelectBox, SelectionBar } from '@/components/NotRelevantDelete';
 import { NewJobTag } from '@/components/NewJobs';
 import { HiringTypeTag, hiringTypeTag } from '@/components/HiringTypePanel';
+import RfpFeeTag, { rfpFeeTag } from '@/components/RfpFeeTag';
 import GoogleSignIn from '@/components/GoogleSignIn';
 import { notRelevantByLine } from '@/components/NotRelevantCheckbox';
 import { leadMatchesSearch, searchTerms } from '@/lib/leadSearch';
@@ -1474,6 +1475,7 @@ export default function DashboardPage() {
                         <span className="mt-1 inline-flex text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">NetSuite hiring signal</span>
                       )}
                       <div className="mt-1 empty:hidden"><NewJobTag lead={lead} /></div>
+                      <div className="mt-1 empty:hidden"><RfpFeeTag lead={lead} /></div>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${serviceBadge(lead)}`}>{serviceLabel(lead)}</span>
                         <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium ${industryBadge(lead.industry || 'Other')}`}>
@@ -1722,8 +1724,10 @@ export default function DashboardPage() {
                             <SidebarIcon name="energy" className="w-3.5 h-3.5 mt-px shrink-0 text-amber-500" />
                             <span className="line-clamp-2">{lead.intentSignal || 'N/A'}</span>
                           </span>
-                          {(lead.signals?.netsuiteHiring || hiringTypeTag(lead) || (lead.signals?.newJobs || []).length > 0) && (
+                          {(rfpFeeTag(lead) || lead.signals?.netsuiteHiring || hiringTypeTag(lead) || (lead.signals?.newJobs || []).length > 0) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {/* RFPs: free to apply, or not confirmed yet (2026-12-21). */}
+                              <RfpFeeTag lead={lead} />
                               {/* IT Staffing: how the company is filling the role (2026-12-11). */}
                               <HiringTypeTag lead={lead} />
                               <NewJobTag lead={lead} />
