@@ -33,6 +33,7 @@ import { techCompanyReason, softwareCompanyReason, extendedSoftwareReason, IT_SE
 import { jobAdvertReason } from '../lib/jobAdvert';
 import { findRfpDeadline } from '../lib/rfpDeadline';
 import { findRfpFee } from '../lib/rfpFee';
+import { rfpServiceFromTitle, rfpIntentFor } from '../lib/rfpService';
 import { isFederalRfp } from '../lib/federalRfp';
 // The services a job posting can be a lead for: IT Staffing / Extended Team (2026-12-03).
 import { HIRING_LOBS } from '../lib/searchValidation';
@@ -2728,6 +2729,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
           : search.lob === 'auto'
             ? result.lob || inferLob(sourceText)
             : search.lob;
+      // An RFP is filed under the service its title names, not the one its search
+      // looked for (De Pere's ERP RFP came from the legacy search, 2026-12-22).
+      const rfpSearch = fromTender || /\b(rfps?|tenders?)\b/i.test(search.intent || '');
+      const titledService = rfpSearch && !isJobBoard(domain) && !netsuiteHire ? rfpServiceFromTitle(result.title) : null;
+      if (titledService && titledService !== lob) {
+        console.log(`   🏷️  ${companyName}: filed as ${titledService} from the RFP title, not ${lob}`);
+        lob = titledService;
+        intentSignal = rfpIntentFor(intentSignal, lob);
+      }
       // NetSuite hiring signal: the full NetSuite job title and the NetSuite
       // roles open, not the company's IT roles.
       // Job posts: the full job title and, for a team, the open IT roles
