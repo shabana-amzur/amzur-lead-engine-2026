@@ -85,7 +85,7 @@ function withChecks(rawLead: any) {
   const erpOpportunity = netsuiteOpportunity(lead);
   // NetSuite job postings / pages: end user, provider or unverified, with the evidence (2026-12-07).
   const netsuiteRelation = netsuiteRelationship(lead);
-  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, ...(score.classification ? { scoreClass: score.classification, scoreNote: score.note, contactScore: score.contactScore } : {}), websiteService, secondaryServices, noItTeam, eligibility, erpOpportunity, netsuiteRelation, ...(enquiry ? { enquiry } : {}) };
+  return { ...lead, recommendedService, icp, leadScore: score.score, scoreBreakdown: score.breakdown, ...(score.classification ? { scoreClass: score.classification, scoreNote: score.note, contactScore: score.contactScore } : {}), ...(score.note ? { scoreNote: score.note } : {}), websiteService, secondaryServices, noItTeam, eligibility, erpOpportunity, netsuiteRelation, ...(enquiry ? { enquiry } : {}) };
 }
 
 // Apollo credits are spent only when someone clicks Reveal (email / phone)

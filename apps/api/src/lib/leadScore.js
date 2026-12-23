@@ -25,7 +25,7 @@ const { maxAgeFor, isHiringLead } = require('../config/recency');
 const { isTargetRegion, normalizeRegion, isAfricaTier2, isExtendedTeamsPriorityEurope } = require('./geography');
 const { assessEnquiry } = require('./inbound');
 const { icpRules } = require('./icp');
-const { scoreStaffing } = require('./staffingScore');
+const { scoreStaffing, classify } = require('./staffingScore');
 // Extended Team and Offshore Extended Team have their own model too (user, 2026-12-15): lib/extendedScore.js.
 const { scoreExtended, EXTENDED_LOBS } = require('./extendedScore');
 const industryConfig = require('../config/industries.json');
@@ -181,7 +181,7 @@ const total = (breakdown) => Math.min(100, breakdown.reduce((sum, item) => sum +
  * @param {object} lead Lead row; `icp` (from checkIcp) when already computed.
  * @returns {{ score: number, breakdown: { label: string, points: number, max: number }[] }}
  */
-function scoreLead(lead, icp) {
+function baseScore(lead, icp) {
   const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
   const breakdown = [];
 
@@ -258,4 +258,25 @@ function scoreLead(lead, icp) {
   return { score: total(breakdown), breakdown };
 }
 
-module.exports = { scoreLead, jobOutsideHelp };
+// A lead whose Fit note (the eligibility check, lib/eligibilityAgent.js) says
+// "Not eligible" is held at 30, whatever its points (user, 2026-12-23, after
+// Spokane County scored 80 with a note saying Amzur can't bid). The lead stays on
+// the dashboard: the note is advice for the team, so it only lowers the score.
+const NOT_ELIGIBLE_CAP = 30;
+
+function scoreLead(lead, icp) {
+  const result = baseScore(lead, icp);
+  const eligibility = lead && lead.signals && lead.signals.eligibility;
+  if (!eligibility || eligibility.verdict !== 'not_eligible' || result.score <= NOT_ELIGIBLE_CAP) return result;
+  const reason = String(eligibility.summary || '').replace(/^not eligible[^:]*:\s*/i, '').trim();
+  const capped = {
+    ...result,
+    score: NOT_ELIGIBLE_CAP,
+    note: `Held at ${NOT_ELIGIBLE_CAP} (from ${result.score}): the Fit note says not eligible${reason ? ` – ${reason}` : ''}`,
+  };
+  // IT Staffing / Extended Team bands (High Priority, Qualified ...) follow the held score.
+  if (result.classification) capped.classification = classify(NOT_ELIGIBLE_CAP);
+  return capped;
+}
+
+module.exports = { scoreLead, jobOutsideHelp, NOT_ELIGIBLE_CAP };
