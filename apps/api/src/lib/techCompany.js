@@ -20,7 +20,13 @@ const IT_SERVICES_LINKEDIN_INDUSTRY = /\b(it services|it consulting|information 
 // Only the company's own description counts: job ads for any company mention
 // "software engineering" or "IT services".
 const IT_SERVICES_DESCRIPTION =
-  /\b(it services (company|firm|provider|partner)|it consulting (company|firm)|managed (it )?service provider|managed it services|software (development|engineering) (company|firm|partner|services|provider|agency|shop)|(provides|delivers|offers) [\w\s,]{0,40}(software engineering|software development|it services|it solutions|it staffing|technology consulting)( services)?( to| for)|(partner|company|firm|provider) (for|in|of) [\w\s,]{0,40}software (engineering|development)|it (solutions|staffing) (company|firm|provider|partner)|technology (solutions|consulting) (company|firm|provider|partner)|digital (engineering|transformation) (company|firm|partner|agency|consultancy)|(nearshore|offshore) (software )?(development|engineering) (company|partner|services|team))\b/i;
+  /\b(it services (company|firm|provider|partner)|it consulting (company|firm)|managed (it )?service provider|managed it services|software (development|engineering) (company|firm|partner|services|provider|agency|shop)|(provides|delivers|offers) [\w\s,]{0,40}(software engineering|software development|it services|it solutions|it staffing|technology consulting)( services)?( to| for)|(partner|company|firm|provider) (for|in|of) [\w\s,]{0,40}software (engineering|development)|it (solutions|staffing) (company|firm|provider|partner)|technology (solutions|consulting) (company|firm|provider|partner)|digital (engineering|transformation) (company|firm|partner|agency|consultancy)|(nearshore|offshore) (software )?(development|engineering) (company|partner|services|team)|(technology|tech|it|digital|engineering|consulting) (firm|company|consultancy|partner|services company) speciali[sz]\w* in [\w\s,&/-]{0,80}?(digital transformation|enterprise (it )?solutions|it solutions|staff(ing| augmentation)|technology consulting)|(solutions|services|offerings|expertise) (spanning|across) [\w\s,&/-]{0,40}?digital transformation|(it|technology|tech) (staffing|recruitment|recruiting) (agency|firm|company|services|partner|provider)|staff(ing)? augmentation (services|company|firm|provider|partner))\b/i;
+// The last four (user, 2026-12-23): IT staffing / consulting firms that describe
+// themselves in general terms got past the wording above (Two95 International:
+// "a leading global technology firm specializing in cutting-edge enterprise
+// solutions spanning Digital Transformation, Cybersecurity, Edge Computing, Cloud
+// and GenAI"). A "1099 / W2 / C2C" rate in a job ad is deliberately not a sign:
+// end clients use it too, and "C2C accepted" shows a client that uses vendors.
 
 /**
  * Why the lead's company is an IT services firm or a big-tech unit (a
