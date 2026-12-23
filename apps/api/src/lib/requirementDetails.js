@@ -184,23 +184,74 @@ async function fromAts(url, companyName) {
   return withFullText({ kind: 'job', headline: posting.title, facts, summary, sections, stack: postingStack(posting.descriptionHtml || ''), from: posting.from }, posting.descriptionHtml || '');
 }
 
+// Words of an organisation's name that say nothing about which one it is
+// ("City of Edmonds" is found by "Edmonds", not "City").
+const GENERIC_NAME_WORDS = new Set(
+  'the of and for at in on city county town township village borough state states department dept office offices division university college school schools district unit public authority board commission agency council regional metropolitan metro area center centre services service united national international inc llc ltd corp corporation company group institute'.split(' ')
+);
+
+/** The distinctive words of an organisation's name, lower case (at most three). */
+function nameWords(companyName) {
+  return String(companyName || '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 3 && !GENERIC_NAME_WORDS.has(word))
+    .slice(0, 3);
+}
+
+// Site furniture rather than the article / notice: menus, sign-up blurbs and
+// scripts. RFP listing sites put these in <p> tags too (Starbridge: "See your
+// top accounts Scan your site in seconds ...", TechBids: "Toggle menu Home
+// Pricing ...", CLEATUS: schema.org JSON, LightRFP: "Back Marketplace / Utah /
+// ...", Starbridge contact cards with hidden emails: "*******@**** Reveal").
+const SITE_TEXT = /cookie|subscribe|javascript|see your top accounts|toggle menu|skip to (main )?content|start (for )?free|sign (in|up)\b|log ?in\b|"@context"|\$R[SC]\(|\$RS=function|self\.__next_f|\*{4,}@|\bReveal\b|^back marketplace\b/i;
+
+// RFP / bid listing pages (Starbridge, Bidscope, Shaavir, GovTribe ...): their own
+// description names the buyer and the work, while the paragraphs below it are
+// often other buyers' "similar RFPs", budget tables or contact cards.
+const LISTING_PAGE = /\b(rfps?|rfqs?|rfis?|bids?|tenders?|solicitations?|opportunit(y|ies)|procurement|request for (proposals?|qualifications?|quotes?|information))\b/i;
+
+/**
+ * Headline and summary of an article or RFP listing page (pure, for tests).
+ * @param {string} html
+ * @param {{ url?: string, companyName?: string }} [context]
+ * @returns {{ headline: string, summary: string|null }}
+ */
+function articleSummary(html, { url = '', companyName = '' } = {}) {
+  const meta = (property) =>
+    // The closing quote must match the opening one: "Mayor's Office" in a
+    // double-quoted content="..." is not the end of the text.
+    (html.match(new RegExp(`(?:property|name)=["']${property}["'][^>]*content=(["'])([\\s\\S]*?)\\1`, 'i')) ||
+      html.match(new RegExp(`content=(["'])([\\s\\S]*?)\\1[^>]*(?:property|name)=["']${property}["']`, 'i')) ||
+      [])[2];
+  const headline = stripTags(meta('og:title') || (html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '')
+    .replace(/\s*[|–-]\s*(PR Newswire|Business Wire|TechCrunch).*$/i, '');
+  // The page's own description, without a "| City of Edmonds | Due: Jan 8, 2027" tail.
+  const description = stripTags(meta('og:description') || meta('description') || '').split(/\s+\|\s+/)[0].trim() || null;
+
+  const words = nameWords(companyName);
+  const namesBuyer = (text) => words.length > 0 && words.every((word) => new RegExp(`\\b${word}\\b`, 'i').test(text));
+  const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+    .map((m) => stripTags(m[1]))
+    .filter((text) => text.length > 120 && !SITE_TEXT.test(text));
+  const listing = LISTING_PAGE.test(`${url} ${headline}`);
+  const usableDescription = description && description.length > 40 && !SITE_TEXT.test(description) ? description : null;
+
+  let opening;
+  // A listing page's own description, even when it doesn't repeat the buyer's
+  // name ("Provide ERP software & implementation."): the paragraphs below it are
+  // too often contact cards, budget tables or other buyers' RFPs.
+  if (listing && usableDescription) opening = usableDescription;
+  else opening = paragraphs.find(namesBuyer) || usableDescription || paragraphs[0];
+  // Drop the dateline, e.g. "CALGARY, Alberta, Nov 25, 2019 /PRNewswire/ --".
+  const summary = opening ? clip(opening.replace(/^.{0,140}?\/\s*(PRNewswire|Business Wire|BUSINESS WIRE)[^/]*\/\s*(--|—|–)?\s*/i, '')) : null;
+  return { headline, summary };
+}
+
 async function fromArticle(url, companyName) {
   const { data: html } = await axios.get(url, { timeout: TIMEOUT_MS, headers: HEADERS, responseType: 'text' });
   if (typeof html !== 'string') return null;
-  const meta = (property) =>
-    (html.match(new RegExp(`(?:property|name)=["']${property}["'][^>]*content=["']([^"']+)["']`, 'i')) ||
-      html.match(new RegExp(`content=["']([^"']+)["'][^>]*(?:property|name)=["']${property}["']`, 'i')) ||
-      [])[1];
-  const headline = stripTags(meta('og:title') || (html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '')
-    .replace(/\s*[|–-]\s*(PR Newswire|Business Wire|TechCrunch).*$/i, '');
-
-  const company = (companyName || '').toLowerCase().split(/\s+/)[0];
-  const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-    .map((m) => stripTags(m[1]))
-    .filter((text) => text.length > 120 && !/cookie|subscribe|javascript/i.test(text));
-  const opening = paragraphs.find((text) => company && text.toLowerCase().includes(company)) || paragraphs[0];
-  // Drop the dateline, e.g. "CALGARY, Alberta, Nov 25, 2019 /PRNewswire/ --".
-  const summary = opening ? clip(opening.replace(/^.{0,140}?\/\s*(PRNewswire|Business Wire|BUSINESS WIRE)[^/]*\/\s*(--|—|–)?\s*/i, '')) : null;
+  const { headline, summary } = articleSummary(html, { url, companyName });
   if (!headline && !summary) return null;
   return { kind: 'press', headline, facts: [], summary, sections: [], from: 'Press release' };
 }
@@ -256,4 +307,4 @@ async function findRequirementDetails(url, context = {}) {
   return details || fromSearchResult(context.title, context.text);
 }
 
-module.exports = { findRequirementDetails };
+module.exports = { findRequirementDetails, articleSummary };
