@@ -11,6 +11,7 @@ import adminRoutes from './routes/admin';
 import activityRoutes from './routes/activity';
 import jobSearchRoutes from './routes/jobSearch';
 import agentsRoutes from './routes/agents';
+import checksRoutes from './routes/checks';
 import prisma from './lib/prisma';
 import { signedInUser } from './lib/signedInUser';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -76,6 +77,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/amzur-job-search', jobSearchRoutes);
 app.use('/api/agents', agentsRoutes);
+app.use('/api/checks', checksRoutes);
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
