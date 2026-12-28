@@ -34,6 +34,15 @@ test('Software development RFPs are Application Development', () => {
   assert.equal(rfpServiceFromTitle('REQUEST FOR PROPOSALS (RFP) FOR SOFTWARE DEVELOPMENT SERVICES - Clean Power Alliance'), 'Application Development');
 });
 
+test('An application RFP is Application Development, not Cloud (Shawnee County EMR, 2026-12-28)', () => {
+  assert.equal(rfpServiceFromTitle('Electronic Medical Record Application RFP - Shawnee County Bid & RFP - Due Jan 29, 2027 | Starbridge'), 'Application Development');
+  assert.equal(rfpServiceFromTitle('Electronic Health Records System RFP'), 'Application Development');
+  assert.equal(rfpServiceFromTitle('Patient Portal RFP - County Health Department'), 'Application Development');
+  // Hosting still wins when the title names it; a grant call is no application.
+  assert.equal(rfpServiceFromTitle('Application, Infrastructure, Hosting, Data Hosting and Cloud Computing Services (Due January 20, 2027)'), 'Cloud');
+  assert.equal(rfpServiceFromTitle('Request for Applications - Community Grants'), null);
+});
+
 test('A title that names no service leaves the search’s service in place', () => {
   assert.equal(rfpServiceFromTitle('Recreation Management Software - Bidscope'), null);
   assert.equal(rfpServiceFromTitle('Permitting, Licensing, and Inspections Software - Bidscope'), null);

@@ -15,7 +15,9 @@ const RFP_TITLE_SERVICES = [
   ['Process Automation', /\b(rpa|robotic process automation|process automation|workflow automation)\b/i],
   ['Cloud', /\b(cloud|managed (it )?services?|msp|it services provider|hosting|data cent(er|re)|disaster recovery|help ?desk|service desk)\b/i],
   ['Legacy Modernization', /\b(legacy|moderni[sz]ation|moderni[sz]e|system replacement|replacement|mainframe)\b/i],
-  ['Application Development', /\b(software development|application development|app development|custom software|mobile app(lication)?s?)\b/i],
+  // "Electronic Medical Record Application RFP" (Shawnee County, 2026-12-28) is
+  // an application, not cloud work. "Request for Applications" is a grant call.
+  ['Application Development', /\b(software development|application development|app development|custom software|mobile app(lication)?s?|(?<!request for )applications?|electronic (medical|health) records?|emr|ehr|web portal|patient portal)\b/i],
 ];
 
 /** Wording each service gets in an RFP's intent signal, as the RFP searches word it. */

@@ -3,7 +3,7 @@
 import { use } from 'react';
 import useSWR from 'swr';
 import { apolloAPI, leadsAPI } from '@/lib/api';
-import { serviceBadge, serviceLabel } from '@/lib/lobs';
+import { lobLabel, serviceBadge, serviceLabel } from '@/lib/lobs';
 import { industryBadge, isPriorityIndustry } from '@/lib/industries';
 import { isInboundLead, isLinkedInLead, leadSource } from '@/lib/sources';
 import { regionLabel } from '@/lib/regions';
@@ -302,6 +302,17 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const fundedView = requirement?.kind === 'funded';
   // Told from the outside: "our team" -> "their team" (lib/theirVoice.ts, 2026-12-14).
   const voice = { job: requirement?.kind === 'job' || (!requirement?.kind && signals.leadType !== 'linkedin_post') };
+  // Written by the requirement agent from the source (api lib/requirementAgent.js,
+  // run in chat): replaces the paragraph copied from the page.
+  const writtenNeed: {
+    service?: string | null;
+    serviceReason?: string | null;
+    description?: string;
+    scope?: string[];
+    detail?: string;
+    previousLob?: string;
+    by?: string;
+  } | null = signals.requirementBrief?.description ? signals.requirementBrief : null;
   const needSummary = theirVoice(withoutHeadline(requirement?.summary, needHeadline, requirement?.kind === 'job'), voice);
   // IT Staffing job leads: the offer and the vendor check in one box (components/StaffingNeed.tsx, 2026-12-14).
   const staffingView = lead.lob === 'Staffing' && requirement?.kind === 'job';
@@ -679,7 +690,30 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 {staffingView && <StaffingNeed lead={lead} onChange={() => mutate()} />}
                 {!fundedView && !staffingView && <WhyLead lead={lead} kind={brief.context.kind} teamView={teamView} />}
 
-                {teamView || fundedView ? null : needSummary ? (
+                {teamView || fundedView ? null : writtenNeed ? (
+                  <div className="mt-4">
+                    <p className="text-gray-800 leading-relaxed">{writtenNeed.description}</p>
+                    {(writtenNeed.scope || []).length > 0 && (
+                      <ul className="mt-3 space-y-1.5 text-sm text-gray-700">
+                        {(writtenNeed.scope || []).map((item) => (
+                          <li key={item} className="flex gap-2">
+                            <span className="text-gray-400 mt-0.5">•</span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {writtenNeed.serviceReason && (
+                      <p className="mt-3 text-sm text-gray-700">
+                        <span className="font-medium">Service: {writtenNeed.service ? lobLabel(writtenNeed.service) : 'none Amzur offers'}.</span> {writtenNeed.serviceReason}
+                        {writtenNeed.previousLob && writtenNeed.previousLob !== writtenNeed.service ? ` (The scan had filed it under ${lobLabel(writtenNeed.previousLob)}.)` : ''}
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-gray-400">
+                      Written by Claude from the source{writtenNeed.detail === 'thin' ? ' · the source gives little detail: read the full document' : ''}
+                    </p>
+                  </div>
+                ) : needSummary ? (
                   <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
                 ) : needContext ? (
                   <div className="mt-4">
@@ -722,10 +756,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   );
                 })}
 
-                {/* The source itself, right under what it asks for. */}
-                {!teamView && !fundedView && sourceUrl && (requirement?.sections || []).length > 0 && (
+                {/* The source itself, right under what it asks for: the summary is
+                    only an extract, so the full text is always one click away. */}
+                {!teamView && !fundedView && sourceUrl && ((requirement?.sections || []).length > 0 || writtenNeed || needSummary || needContext) && (
                   <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-blue-700 hover:text-blue-900">
-                    View the full {source.type.toLowerCase()} ↗
+                    {isRfp ? 'Read the full RFP' : `View the full ${source.type.toLowerCase()}`} ↗
                   </a>
                 )}
 

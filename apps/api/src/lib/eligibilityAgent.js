@@ -470,6 +470,8 @@ async function validatePendingLeads(prisma, { limit = 40, force = false, ids = n
 }
 
 module.exports = {
+  AMZUR_PROFILE,
+  storedText,
   checkEligibility,
   modelUnavailable: () => (modelDisabled ? modelProblem : null),
   modelInput,

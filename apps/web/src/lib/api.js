@@ -201,6 +201,13 @@ export const apolloAPI = {
     }),
 };
 
+// "Ask an agent" chat (api routes/agents.ts): builds prompts for the person's own Claude chat.
+export const agentsAPI = {
+  list: async () => fetchAPI('/api/agents'),
+  prompt: async (agent, leadId, question) => fetchAPI('/api/agents/prompt', { method: 'POST', body: JSON.stringify({ agent, leadId, question }) }),
+  saveRequirement: async (leadId, answer) => fetchAPI('/api/agents/requirement/answer', { method: 'POST', body: JSON.stringify({ leadId, answer }) }),
+};
+
 // Discovery Scan API
 export const scanAPI = {
   trigger: async () => {

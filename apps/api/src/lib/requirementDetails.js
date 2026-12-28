@@ -235,7 +235,11 @@ function articleSummary(html, { url = '', companyName = '' } = {}) {
     .map((m) => stripTags(m[1]))
     .filter((text) => text.length > 120 && !SITE_TEXT.test(text));
   const listing = LISTING_PAGE.test(`${url} ${headline}`);
-  const usableDescription = description && description.length > 40 && !SITE_TEXT.test(description) ? description : null;
+  // A listing page's description can be short and still be the RFP's own words
+  // (Shawnee County: "Electronic medical record application."); anything below
+  // it there is another buyer's RFP or a meeting transcript.
+  const usableDescription =
+    description && description.length > (listing ? 15 : 40) && !SITE_TEXT.test(description) ? description : null;
 
   let opening;
   // A listing page's own description, even when it doesn't repeat the buyer's

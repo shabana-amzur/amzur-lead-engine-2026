@@ -50,3 +50,12 @@ test('press releases keep the opening paragraph that names the company, without 
   assert.equal(headline, 'Acme picks a new ERP');
   assert.match(summary, /^Acme Corp today announced/);
 });
+
+test('a short listing description beats a meeting transcript naming the buyer (Shawnee County, 2026-12-28)', () => {
+  const html = page({
+    title: 'Electronic Medical Record Application RFP - Shawnee County Bid &amp; RFP - Due Jan 29, 2027 | Starbridge',
+    description: 'Electronic medical record application. | Shawnee County | Due: Jan 29, 2027',
+    paragraphs: ['thank you Comm our next item item K Health Department number one approval to transfer unexpended fiscal year 2024 funds from the health department budget to a special technology project… Show more Shawnee Coun…'],
+  });
+  assert.equal(articleSummary(html, { url: 'https://starbridge.ai/rfp/electronic-medical-record-application-rfp', companyName: 'Shawnee County' }).summary, 'Electronic medical record application.');
+});
