@@ -133,4 +133,4 @@ function buildPrompt({ key, lead = null, leads = [], question = '', source = nul
   return { prompt };
 }
 
-module.exports = { AGENTS, AGENT_KEYS, buildPrompt, unavailableReason, opportunityLine, leadDetails };
+module.exports = { AGENTS, AGENT_KEYS, buildPrompt, unavailableReason, opportunityLine, leadDetails, RFP_FEE_INSTRUCTIONS };

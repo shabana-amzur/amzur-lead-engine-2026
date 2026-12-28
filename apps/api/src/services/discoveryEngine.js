@@ -19,7 +19,7 @@ import { classifyHiring } from '../lib/hiringType';
 import { staffingSignals } from '../lib/staffingScore';
 import { teamQualifies, teamOutsideHelp, indiaHiring, extendedProspect } from '../lib/hiringSignals';
 import { hardwareRole, isContractRole, isItRole, isServicesFirm, securityStaffingRole, staffingPosting } from '../lib/staffing';
-import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason } from '../lib/publicSector';
+import { publicSectorReason, isEducationRfp, inUsa, nonProfitReason, isUsPublicBody } from '../lib/publicSector';
 import { defenseReason } from '../lib/defense';
 import { providerJobReason, employerInTitle } from '../lib/providerHiring';
 import { isTexasDirBuyer, isTexasCountyName, publicBodyFromHeadline } from '../lib/texasDir';
@@ -2879,7 +2879,10 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
             .upsert({ where: { key: OUTSIDE_TEAM + key }, create: { key: OUTSIDE_TEAM + key, source: 'outside-team', outcome }, update: { source: 'outside-team', outcome, checkedAt: new Date() } })
             .catch(() => null);
         }
-        const tooLargeByProfile = largeEnterpriseReason(companyName, profile?.employees);
+        // A US government buyer is judged on its RFP, not its headcount (user, 2026-12-28:
+        // state agencies such as the Ohio Department of Health were skipped for 52,000 employees).
+        const usPublicBuyer = isUsPublicBody({ name: companyName, tender: fromTender, title: result.title || '', publisher: result.publisher || null, location: texasLocation, region: nameRegion, url: result.url, linkedinIndustry: profile?.linkedinIndustry, website: profile?.website });
+        const tooLargeByProfile = largeEnterpriseReason(companyName, usPublicBuyer ? null : profile?.employees);
         if (tooLargeByProfile) {
           console.log(`   ⏭️  Skipped: ${companyName} (${tooLargeByProfile})`);
           return;

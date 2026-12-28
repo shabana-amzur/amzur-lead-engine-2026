@@ -4,7 +4,7 @@
 //   node scripts/eligibility-in-chat.js prep --env .env.live [--limit 20] [--id <leadId>] [--force]
 //     Writes, for each lead due a check, what the eligibility agent would give
 //     the model (instructions, lead details, source text) to tmp/eligibility-prep.json.
-//   node scripts/eligibility-in-chat.js save --env .env.live --answers <file.json>
+//   node scripts/eligibility-in-chat.js save --env .env.live --answers <file.json> [--by "Claude (scheduled check)"]
 //     Reads Claude's answers ([{ "id": "<leadId>", "answer": { ...agent JSON... } }])
 //     and saves them through checkEligibility, so every rule the automatic check
 //     applies (deadlines, buyer rules, work location) still applies.
@@ -36,8 +36,9 @@ const PREP_FILE = path.resolve(__dirname, '..', 'tmp', 'eligibility-prep.json');
   const step = opts._[0];
   if (!['prep', 'save'].includes(step)) throw new Error('Usage: eligibility-in-chat.js prep|save --env <file> ...');
   const envFile = path.resolve(__dirname, '..', String(opts.env || '.env'));
-  dotenv.config({ path: envFile, override: true });
-  console.log(`Database: ${new URL(process.env.DATABASE_URL).hostname} (${path.basename(envFile)})`);
+  // A missing env file (a scheduled cloud task) means DATABASE_URL comes from the environment.
+  if (fs.existsSync(envFile)) dotenv.config({ path: envFile, override: true });
+  console.log(`Database: ${new URL(process.env.DATABASE_URL).hostname} (${fs.existsSync(envFile) ? path.basename(envFile) : 'environment'})`);
 
   const { PrismaClient } = require('@prisma/client');
   const agent = require(path.join(__dirname, '..', 'src', 'lib', 'eligibilityAgent.js'));
@@ -79,7 +80,7 @@ const PREP_FILE = path.resolve(__dirname, '..', 'tmp', 'eligibility-prep.json');
         console.log(`no verdict: ${lead.companyName}`);
         continue;
       }
-      eligibility.model = 'Claude (in chat)';
+      eligibility.model = typeof opts.by === 'string' ? opts.by : 'Claude (in chat)';
       // Re-read so a change made meanwhile (e.g. marked not relevant) isn't overwritten.
       const fresh = await prisma.lead.findUnique({ where: { id }, select: { signals: true } });
       await prisma.lead.update({ where: { id }, data: { signals: { ...(fresh?.signals || lead.signals), eligibility } } });

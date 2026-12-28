@@ -1,6 +1,6 @@
 // Move to Not relevant the leads for very large enterprises Amzur can't realistically reach
 // (src/config/large-enterprises.json, or more than MAX_COMPANY_EMPLOYEES
-// employees in the company profile). Discovery skips these going forward;
+// employees in the company profile; not for US government buyers since 2026-12-28). Discovery skips these going forward;
 // this moves ones saved before that filter existed.
 // Safe to run repeatedly. DRY_RUN=1 lists what would be moved.
 require('dotenv').config();
@@ -10,6 +10,7 @@ const { isWorkedOn } = require('../src/lib/followUp');
 const { markedNotRelevant, moveToNotRelevant, restoredByTeam } = require('../src/lib/notRelevant');
 const { largeEnterpriseReason } = require('../src/lib/largeEnterprise');
 const { isSalesLead } = require('../src/lib/salesLeads');
+const { isUsPublicBody, leadFields } = require('../src/lib/publicSector');
 
 const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
@@ -22,7 +23,8 @@ async function main() {
     .filter((lead) => lead.signals?.leadType !== 'inbound_form' && !markedNotRelevant(lead) && !isWorkedOn(lead) && !restoredByTeam(lead))
     .map((lead) => ({
       lead,
-      reason: largeEnterpriseReason(lead.companyName, lead.employees ?? lead.signals?.company?.employees ?? null),
+      // US government buyers are judged on the RFP, not on headcount (user, 2026-12-28).
+      reason: largeEnterpriseReason(lead.companyName, isUsPublicBody(leadFields(lead)) ? null : lead.employees ?? lead.signals?.company?.employees ?? null),
     }))
     .filter(({ reason }) => reason);
 
