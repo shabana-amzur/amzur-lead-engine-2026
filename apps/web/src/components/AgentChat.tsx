@@ -13,6 +13,8 @@ import { agentsAPI } from '@/lib/api';
 const BRAND = '#2f0a4d';
 // claude.ai/new?q= fills the chat box; longer prompts go by the clipboard.
 const MAX_URL_PROMPT = 6000;
+// Shown when a lead page's opportunity isn't on the main list.
+const PAGE_OPPORTUNITY = 'This page’s opportunity';
 
 type Agent = { key: string; name: string; needs: string | null; saves: boolean; description: string };
 type Opportunity = { id: string; company: string; title: string; service: string | null; rfp: boolean; sales: boolean };
@@ -51,10 +53,18 @@ export default function AgentChat() {
       .catch((e: any) => setLoadError(e?.message || 'Could not load the agents'));
   }, [open, agents.length]);
 
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: 'smooth' }), [turns, busy]);
+  // Braces matter: newer Chrome returns a Promise from scrollIntoView, and an
+  // effect that returns anything but a cleanup function crashes the page.
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [turns, busy]);
 
   const agent = agents.find((a) => a.key === agentKey);
-  const lead = opportunities.find((o) => o.id === leadId);
+  // A lead page's opportunity may not be on the main list (older, Not relevant):
+  // it is still the one asked about.
+  const lead: Opportunity | undefined =
+    opportunities.find((o) => o.id === leadId) ||
+    (leadId && leadId === pageLeadId ? { id: leadId, company: PAGE_OPPORTUNITY, title: '', service: null, rfp: true, sales: false } : undefined);
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
@@ -247,7 +257,7 @@ function AgentBubble({ turn }: { turn: Extract<Turn, { role: 'agent' }> }) {
   return (
     <div className="mr-8 space-y-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800">
       <p>
-        Ready for Claude{turn.company ? ` with ${turn.company}’s details` : ''}
+        Ready for Claude{turn.company ? `, with the details of ${turn.company === PAGE_OPPORTUNITY ? 'the opportunity on this page' : turn.company}` : ''}
         {turn.company ? (turn.sourceRead ? ' and its source page.' : '; its source page couldn’t be read, so the saved details are used.') : '.'}
       </p>
       <div className="flex flex-wrap gap-2">
