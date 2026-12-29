@@ -541,16 +541,16 @@ test('Contract Salesforce and ServiceNow roles are wanted (user, 2026-12-09: "In
 });
 
 // NetSuite consultants (user, 2026-12-16: "whoever is asking for NetSuite
-// consulting and a consultant, as well as job ads"): asks and a company's own
-// hiring posts count; recruiters, NetSuite firms, sellers and job seekers don't.
-test('LinkedIn: NetSuite consultant asks and hiring posts are kept', () => {
-  const HIRING_POST = 'https://www.linkedin.com/posts/someone_hiring-netsuite-activity-7531254676856553472-AAAA';
+// consulting and a consultant"): asks count. Job adverts don't (user, 2026-12-30:
+// "we should avoid job advert posts from linkedin"), nor do recruiters, NetSuite
+// firms, sellers and job seekers.
+test('LinkedIn: NetSuite consultant asks are kept', () => {
   for (const [url, text] of [
     [POST_URL, 'We are looking for a NetSuite consultant to help with our month-end close and custom reports. Any recommendations?'],
     [POST_URL, 'Can anyone recommend a NetSuite consultant? We run a 60-person distribution business.'],
     [POST_URL, 'Need NetSuite help: our saved searches and approval workflows are a mess after our partner left.'],
-    [HIRING_POST, 'We are hiring a NetSuite Administrator (contract, remote). 5+ years of experience with SuiteScript. Apply here.'],
-    [POST_URL, 'We are hiring a NetSuite Functional Consultant to join our finance systems team. Hybrid in Dallas.'],
+    [POST_URL, "We're looking for an experienced NetSuite consultant to fix our inventory setup before year end. Who have you worked with?"],
+    [POST_URL, 'Seeking a NetSuite developer with experience in manufacturing to help our team with work orders. Recommendations welcome.'],
   ]) {
     const verdict = classifyLinkedInPost(url, text);
     assert.equal(verdict.ok, true, `${text.slice(0, 50)}: skipped as "${verdict.reason}"`);
@@ -568,6 +568,24 @@ test('LinkedIn: NetSuite consultant posts from recruiters, NetSuite firms and se
     const verdict = classifyLinkedInPost(POST_URL, text);
     assert.equal(verdict.ok, false, `${text.slice(0, 50)}: was kept`);
     assert.match(verdict.reason, reason);
+  }
+});
+
+test('LinkedIn: job adverts are skipped, NetSuite ones too (2026-12-30)', () => {
+  const FORT_WORTH = `#hiring NetSuite Implementation Specialist Apply here: https://lnkd.in/x NetSuite Implementation Specialist A growing global organization is seeking an experienced NetSuite Implementation Specialist to support a high-priority ERP rollout. The ideal candidate will be proactive. Why Work Here? Fully remote opportunity.`;
+  for (const [url, text] of [
+    ['https://www.linkedin.com/posts/fort-worth-jobs-tx_httpsjobsrminecomjobusnetsuite-implementation-specialist-activity-7543446357714354176-OXUd', FORT_WORTH],
+    [POST_URL, FORT_WORTH],
+    [POST_URL, 'A growing company is seeking an experienced NetSuite Implementation Specialist. The ideal candidate enjoys complex rollouts.'],
+    [POST_URL, 'We are hiring a NetSuite Administrator (contract, remote). 5+ years of experience with SuiteScript. Apply here.'],
+    [POST_URL, 'We are hiring a NetSuite Functional Consultant to join our finance systems team. Hybrid in Dallas.'],
+    ['https://www.linkedin.com/posts/someone_hiring-netsuite-activity-7531254676856553472-AAAA', 'We are looking for a NetSuite Administrator in Dallas.'],
+    [POST_URL, 'Seeking a NetSuite Administrator in Austin. Base salary $110k. #careers'],
+    [POST_URL, 'Looking for a NetSuite Developer. Full-time position, salary up to $120k.'],
+  ]) {
+    const verdict = classifyLinkedInPost(url, text);
+    assert.equal(verdict.ok, false, `${text.slice(0, 50)}: was kept`);
+    assert.match(verdict.reason, /job ad/, text.slice(0, 50));
   }
 });
 

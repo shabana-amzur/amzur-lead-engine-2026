@@ -558,16 +558,13 @@ const SEARCHES = [
     service: 'NetSuite & ERP Services',
     intent: 'NetSuite user asking on LinkedIn for NetSuite help',
   },
-  // Anyone asking for a NetSuite consultant, or hiring one (user, 2026-12-16:
-  // "whoever is asking for NetSuite consulting and a consultant, as well as job
-  // ads"). No -hiring / -jobs here: a company's own "we're hiring a NetSuite
-  // consultant" post is wanted; recruiters', staffing firms' and NetSuite firms'
-  // posts are dropped by RECRUITER_POST in lib/linkedinFilters.js. Runs 4 times
-  // a day (lib/linkedinTurns.js).
+  // Anyone asking for a NetSuite consultant (user, 2026-12-16). Job adverts are left
+  // out (user, 2026-12-30), here and by JOB_ADVERT in lib/linkedinFilters.js, as are
+  // recruiters' and NetSuite firms' posts. Runs 4 times a day (lib/linkedinTurns.js).
   {
     kind: 'linkedin',
     depth: 'basic',
-    query: 'site:linkedin.com/posts ("NetSuite consultant" OR "NetSuite consulting" OR "NetSuite functional consultant" OR "NetSuite technical consultant" OR "NetSuite freelancer" OR "NetSuite contractor" OR "NetSuite expert") ("looking for" OR "need" OR "seeking" OR "hiring" OR "recommend") -"open to work" -webinar',
+    query: 'site:linkedin.com/posts ("NetSuite consultant" OR "NetSuite consulting" OR "NetSuite functional consultant" OR "NetSuite technical consultant" OR "NetSuite freelancer" OR "NetSuite contractor" OR "NetSuite expert") ("looking for" OR "need" OR "seeking" OR "recommend")' + LINKEDIN_EXCLUDE,
     lob: 'ERP',
     service: 'NetSuite & ERP Services',
     intent: 'Asked on LinkedIn for a NetSuite consultant',

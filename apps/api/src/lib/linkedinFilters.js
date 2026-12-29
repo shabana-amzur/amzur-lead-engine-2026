@@ -14,18 +14,24 @@ const ASK =
   /\b(seeking recommendations?|looking for (some )?recommendations?|any recommendations|does anyone have (any )?recommendations?|can anyone recommend|could anyone recommend|can you recommend|who (would|do) you recommend|recommend (a|an) (good|reliable|trusted|solid)?\s*[^.?!]{0,40}(partner|vendor|agency|firm|company|provider|consultancy)|looking for (a |an )?(good|reliable|trusted|solid|experienced)?\s*[^.?!]{0,40}(implementation partner|consulting (firm|partner|company)|consultancy|partner|vendor|agency|firm|provider|development (company|shop|team))|need (a|an) [^.?!]{0,40}(partner|vendor|agency|firm|consultancy)|looking for (some )?(help|support|assistance) (with|for|on)|looking for (an? )?([\w/.+-]+ ){0,3}(app|application|software|web|website|mobile|android|ios|flutter|react native) (development|modernization|modernisation)|looking for (an? )?([\w-]+ ){0,2}(nearshore|offshore) (partner|team|support|resources?|help|vendor|company)|looking for (an? )?(hyper ?automation|automation) (partner|vendor|company|expert|experts|solution|help)|looking to (connect|partner) with (an? )?(good|reliable|trusted|solid|experienced|established)?\s*[^.?!]{0,40}(development (company|team|partner|firm|agency|shop)|implementation partner|consulting (firm|partner|company)|consultancy|partner|vendor|agency|firm|provider))\b/i;
 
 // NetSuite consultants (user, 2026-12-16: "whoever is asking for NetSuite
-// consulting and a consultant, as well as job ads"). Amzur supplies NetSuite
-// consultants, so asking for one is a lead, unlike "consultant" for other skills
-// (a person's job, above). A post hiring a NetSuite consultant counts too,
-// unless a recruiter, a staffing firm or a NetSuite firm wrote it (RECRUITER_POST).
+// consulting and a consultant"). Amzur supplies NetSuite consultants, so asking for
+// one is a lead, unlike "consultant" for other skills (a person's job, above). Job
+// adverts for one no longer count (user, 2026-12-30: "we should avoid job advert
+// posts from linkedin"): JOB_ADVERT below. Nor do recruiters' posts (RECRUITER_POST).
 const NETSUITE_CONSULTANT_ASK =
   /\b((looking for|in search of|searching for|seeking|need|needs|needed|require|requires|recommend|hire|hiring|engage|bring on)\s+(an?\s+|some\s+|one\s+|two\s+|\d+\s+)?((good|reliable|trusted|solid|experienced|strong|senior|certified|skilled|freelance|contract|part[- ]time|independent|functional|technical)\s+)*(oracle\s+)?net ?suite\s+((functional|technical|implementation|integration|erp)\s+)?(consultants?|consulting|consultancy|experts?|specialists?|freelancers?|contractors?|developers?|administrators?|admins?|help|support|resources?)|net ?suite (consultants?|experts?|developers?|help|support) (needed|wanted|required))\b/i;
 // Hiring posts written for someone else's company, or by a NetSuite firm.
 const RECRUITER_POST =
   /\b((my|our|a) clients?\b|on behalf of|client of ours|staffing|recruit(er|ing|ment) (agency|firm|partner)|talent (solutions|partners?)|c2c|corp[- ]to[- ]corp|join our (net ?suite|consulting|erp) (practice|team)|our net ?suite (practice|consulting))/i;
+// What makes a NetSuite post an advert for a job and not someone asking for help.
+// Narrower than HIRING: a buyer may well write "we're looking for an experienced
+// NetSuite consultant" or "with experience in manufacturing".
+const JOB_ADVERT =
+  /(#(now)?hiring\b|#(jobs?|recruiting|recruitment|careers?)\b|\b(is|are|we['’]?re|now|actively|urgently) hiring\b|\bhiring (for|an?|now)\b|\bhiring:|\bapply (now|here|today|via|at|online|below|through)\b|\b(click|link|how) to apply\b|\b(resumes?|cvs?)\b|\bcandidates?\b|\bjob (type|opening|description|title|summary|opportunity|alert)s?\b|\bopen (role|position)s?\b|\bposition:|\b(contract(or)?|full[- ]time|part[- ]time|permanent|w2|c2c|on-?site|hybrid|remote) (role|position|opportunity|job)\b|\bwhy work (here|with us|for us)\b|\b(key |main )?responsibilities( include|:| of the)|\b(required |preferred )?qualifications:|\bjoin (our|the) [\w ]{0,30}team\b|\byears of experience\b|\brecruit(er|ers|ing|ment)\b|\btalent acquisition\b|\bsalary\b)/i;
+/** Someone asking for a NetSuite consultant or help, not advertising a job. */
 function netsuiteConsultantAsk(text) {
   const clean = cleanPostText(text);
-  return NETSUITE_CONSULTANT_ASK.test(clean) && !RECRUITER_POST.test(clean);
+  return NETSUITE_CONSULTANT_ASK.test(clean) && !RECRUITER_POST.test(clean) && !JOB_ADVERT.test(clean);
 }
 
 // The ask must be about something Amzur sells (checked in the text right after the ask).
@@ -235,10 +241,10 @@ function findAsk(text) {
  */
 function classifyLinkedInPost(url, text) {
   if (IGNORED_FIRMS.test(text || '')) return { ok: false, reason: 'the team chose to ignore this firm' };
-  // A company hiring a NetSuite consultant is a NetSuite lead (2026-12-16).
+  // Asking for a NetSuite consultant can sound like hiring; a job advert is still out.
   const netsuiteHire = netsuiteConsultantAsk(text);
-  if (HIRING_URL.test(url || '') && !netsuiteHire) return { ok: false, reason: 'job ad (hiring in post URL)' };
-  if (HIRING.test(text || '') && !netsuiteHire) return { ok: false, reason: 'job ad / recruiting' };
+  if (HIRING_URL.test(url || '')) return { ok: false, reason: 'job ad (hiring in post URL)' };
+  if ((HIRING.test(text || '') || (NETSUITE_CONSULTANT_ASK.test(text || '') && JOB_ADVERT.test(text || ''))) && !netsuiteHire) return { ok: false, reason: 'job ad / recruiting' };
   if (JOB_SEEKER.test(cleanPostText(text))) return { ok: false, reason: 'job seeker' };
   if (EXECUTIVE_ROLE.test(cleanPostText(text))) return { ok: false, reason: 'looking for a fractional / interim executive (a role, not a delivery partner)' };
   if (RESELLER.test(cleanPostText(text))) return { ok: false, reason: 'reseller looking for a delivery partner (not a buyer)' };
