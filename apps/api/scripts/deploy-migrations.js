@@ -2,10 +2,16 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { databaseUrl, sessionDatabaseUrl } = require('../src/lib/databaseUrl');
 
 if (process.env.VERCEL_ENV !== 'production') {
   process.exit(0);
 }
+
+// Everything below runs as a child process and reads this address.
+const releaseUrl = sessionDatabaseUrl(databaseUrl());
+if (releaseUrl) process.env.DATABASE_URL = releaseUrl;
+console.log(`Database: ${releaseUrl ? new URL(releaseUrl).hostname : 'not set'}`);
 
 const repositoryRoot = path.resolve(__dirname, '../../..');
 const prismaCli = path.join(repositoryRoot, 'node_modules', '.bin', 'prisma');

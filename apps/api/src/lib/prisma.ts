@@ -1,4 +1,10 @@
 import { PrismaClient } from '@prisma/client';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { databaseUrl } = require('./databaseUrl');
+
+// Set here, before the first client, so every client in this process uses the same database.
+const url = databaseUrl();
+if (url) process.env.DATABASE_URL = url;
 
 // Read-only operations are safe to repeat, so retry them when the database
 // connection hiccups (seen on serverless cold starts when several requests
