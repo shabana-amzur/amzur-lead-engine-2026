@@ -10,7 +10,6 @@ import inboundRoutes from './routes/inbound';
 import adminRoutes from './routes/admin';
 import activityRoutes from './routes/activity';
 import jobSearchRoutes from './routes/jobSearch';
-import agentsRoutes from './routes/agents';
 import checksRoutes from './routes/checks';
 import prisma from './lib/prisma';
 import { signedInUser } from './lib/signedInUser';
@@ -76,7 +75,6 @@ app.use('/api/inbound', inboundRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/amzur-job-search', jobSearchRoutes);
-app.use('/api/agents', agentsRoutes);
 app.use('/api/checks', checksRoutes);
 
 // Error handling middleware

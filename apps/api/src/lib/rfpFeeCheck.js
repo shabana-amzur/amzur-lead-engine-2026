@@ -11,7 +11,12 @@
 // CommonJS so scripts and tests can use it.
 const { shownInMainList } = require('./leadVisibility');
 const { checkIcp } = require('./icp');
-const { RFP_FEE_INSTRUCTIONS } = require('./agentPrompts');
+
+const RFP_FEE_INSTRUCTIONS = `You are Amzur's RFP fee checker. Amzur only applies to RFPs that are free to apply for (team rule, 2026-12-19 and 2026-12-21).
+Find the buyer's own full RFP document (its procurement page, bid portal notice or attached PDF), not just a listing site's summary: search the web for it using the buyer, title and solicitation number below. Read the whole document and any addenda.
+Money to apply rules it out: an application / bid / tender / registration fee, RFP documents that must be bought, or a bid bond / bid security / proposal guarantee / bid deposit / earnest money every bidder must give. Not counted: performance or payment bonds the winner gives after the award, insurance the winner needs, fees the system being bought has to handle (permit fees, student fees), and "bond not required / may be requested".
+Also note anything else that would stop Amzur bidding: a mandatory pre-bid meeting (and whether it has passed), a set-aside Amzur doesn't hold (8(a), MBE, WOSB, SDVOSB, HUBZone), in-state office or registration requirements, paid vendor registration.
+Answer with: a label ("Free to apply", "Fee to apply: <amount>" or "Fee not confirmed"), the reason in one or two sentences with a short quote from the document, the document's link, and any other blockers. If you can't reach the full document, say "Fee not confirmed" and why (login portal, not posted).`;
 
 const RESULTS = new Set(['free', 'fee', 'unconfirmed']);
 const MAX_REASON = 600;
