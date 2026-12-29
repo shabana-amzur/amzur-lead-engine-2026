@@ -126,8 +126,8 @@ async function greenhouseName(slug) {
 
 /**
  * Save what a check found with as few database calls as possible: the database
- * plan counts every call, and one per board (up to 400 an hour) probably helped use up the
- * month's allowance (2026-12-29). Boards whose saved row changes the same way are
+ * plan counts every call (its 200,000 a month ran out on 2026-12-29), and one per
+ * board meant about 300 an hour. Boards whose saved row changes the same way are
  * updated together; only a board with new or removed matches, or a newly learned
  * company name, gets a call of its own.
  * @param {{ id: string, data: object }[]} checked
