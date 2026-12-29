@@ -18,6 +18,7 @@ import RfpPanel from '@/components/RfpPanel';
 import OpenItRoles from '@/components/OpenItRoles';
 import FundedNeed from '@/components/FundedNeed';
 import WhyLead from '@/components/WhyLead';
+import LongText, { isLongText } from '@/components/LongText';
 import NewJobs from '@/components/NewJobs';
 import StaffingNeed from '@/components/StaffingNeed';
 import { theirHeading, theirVoice } from '@/lib/theirVoice';
@@ -313,6 +314,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     previousLob?: string;
     by?: string;
   } | null = signals.requirementBrief?.description ? signals.requirementBrief : null;
+  // A whole post saved as the headline: shortened, in normal text (components/LongText.tsx).
+  const longHeadline = !teamView && !fundedView && isLongText(needHeadline);
   const needSummary = theirVoice(withoutHeadline(requirement?.summary, needHeadline, requirement?.kind === 'job'), voice);
   // IT Staffing job leads: the offer and the vendor check in one box (components/StaffingNeed.tsx, 2026-12-14).
   const staffingView = lead.lob === 'Staffing' && requirement?.kind === 'job';
@@ -348,6 +351,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   // The closest case study goes into the automatic follow-up email (2026-12-16).
   brief.sequence = addProofPoint(brief.sequence, caseStudies[0]?.study);
   const isRfp = brief.context.kind === 'rfp';
+  const sourceLinkLabel = isRfp ? 'Read the full RFP' : `View the full ${source.type.toLowerCase().replace('linkedin', 'LinkedIn')}`;
 
   const emailDomain = (lead.outreachEmail || '').split('@')[1] || '';
   const reliableEmail = lead.outreachEmail && !NON_PROSPECT_EMAIL_DOMAINS.test(emailDomain);
@@ -615,6 +619,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     itRoles={signals.openItRoles?.itRoles}
                     newsUrl={sourceUrl || signals.funding?.url}
                   />
+                ) : longHeadline ? (
+                  <LongText text={needHeadline} url={sourceUrl} urlLabel={sourceLinkLabel} />
                 ) : (
                 <h3 className="text-xl font-semibold text-gray-900">
                   {teamView
@@ -714,7 +720,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     </p>
                   </div>
                 ) : needSummary ? (
-                  <p className="mt-4 text-gray-800 leading-relaxed">{needSummary}</p>
+                  <LongText text={needSummary} className="mt-4" />
                 ) : needContext ? (
                   <div className="mt-4">
                     <p className="text-xs text-gray-400 mb-1">From the search result (may be partial):</p>
@@ -758,9 +764,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
                 {/* The source itself, right under what it asks for: the summary is
                     only an extract, so the full text is always one click away. */}
-                {!teamView && !fundedView && sourceUrl && ((requirement?.sections || []).length > 0 || writtenNeed || needSummary || needContext) && (
+                {!teamView && !fundedView && !longHeadline && sourceUrl && ((requirement?.sections || []).length > 0 || writtenNeed || needSummary || needContext) && (
                   <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-blue-700 hover:text-blue-900">
-                    {isRfp ? 'Read the full RFP' : `View the full ${source.type.toLowerCase()}`} ↗
+                    {sourceLinkLabel} ↗
                   </a>
                 )}
 

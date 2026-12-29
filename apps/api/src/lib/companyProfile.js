@@ -65,12 +65,21 @@ function parseRevenue(text) {
   return null;
 }
 
+// A headcount as written in either style: 31,376 or, in much of Europe, 31.376, 31'376
+// or 31 376. Eni's "31.376 employees" was read as 376 (2026-12-30).
+const HEADCOUNT = String.raw`(?<![\d.,'’])(\d{1,3}(?:[.,'’]\d{3})+|\d{1,2}(?: \d{3})+|[\d,]+)`;
+const COMPANY_SIZE_RANGE = new RegExp(String.raw`Company size:?\s*${HEADCOUNT}\s*[-–]\s*${HEADCOUNT}\s*employees`, 'i');
+const COMPANY_SIZE_OVER = new RegExp(String.raw`Company size:?\s*${HEADCOUNT}\+\s*employees`, 'i');
+const EMPLOYEES_NOW = new RegExp(String.raw`Employees\s*-\s*Now:\s*${HEADCOUNT}`);
+const EMPLOYEES_IN_TEXT = new RegExp(String.raw`${HEADCOUNT}\s+employees`, 'i');
+const headcount = (written) => parseInt(written.replace(/\D/g, ''), 10);
+
 // LinkedIn "Company size: 51-200 employees" -> midpoint headcount.
 function parseCompanySize(text) {
-  const match = (text || '').match(/Company size:?\s*([\d,]+)\s*[-–]\s*([\d,]+)\s*employees/i) || (text || '').match(/Company size:?\s*([\d,]+)\+\s*employees/i);
+  const match = (text || '').match(COMPANY_SIZE_RANGE) || (text || '').match(COMPANY_SIZE_OVER);
   if (!match) return null;
-  const low = parseInt(match[1].replace(/,/g, ''), 10);
-  const high = match[2] ? parseInt(match[2].replace(/,/g, ''), 10) : low;
+  const low = headcount(match[1]);
+  const high = match[2] ? headcount(match[2]) : low;
   return { employees: Math.round((low + high) / 2), range: match[2] ? `${match[1]}–${match[2]}` : `${match[1]}+` };
 }
 
@@ -139,13 +148,13 @@ function parseTavilyProfile(result) {
 function parseLinkedInCompany(result) {
   const text = (result.content || '').replace(/\s+/g, ' ');
   const name = (text.match(/^#\s*(.+?)\s+Description:/) || [])[1];
-  const employees = text.match(/Employees\s*-\s*Now:\s*([\d,]+)/);
+  const employees = text.match(EMPLOYEES_NOW);
   return {
     name: name || null,
     linkedinUrl: result.url.replace(/^https?:\/\/[a-z]{2}\./, 'https://www.').replace(/\/$/, ''),
     headquarters: field(text, 'Headquarters'),
     linkedinIndustry: field(text, 'Industry'),
-    employees: employees ? parseInt(employees[1].replace(/,/g, ''), 10) : parseCompanySize(text)?.employees || null,
+    employees: employees ? headcount(employees[1]) : parseCompanySize(text)?.employees || null,
     employeesRange: parseCompanySize(text)?.range || null,
     founded: (field(text, 'Founded') || '').match(/\d{4}/)?.[0] || null,
     description: shorten(field(text, 'Description')),
@@ -171,12 +180,12 @@ function parseGenericLinkedIn(result) {
   const title = (result.title || '').split(/\s+[|\-–]\s+/)[0].trim();
   const content = (result.content || '').replace(/\s+/g, ' ');
   const description = content.replace(/^.*?followers on LinkedIn\.?\s*/i, '').replace(/^[^.]{0,60}\|\s*/, '');
-  const employees = content.match(/([\d,]+)\s+employees/i);
+  const employees = content.match(EMPLOYEES_IN_TEXT);
   return {
     name: title || null,
     linkedinUrl: result.url.replace(/^https?:\/\/[a-z]{2}\./, 'https://www.').replace(/[?#].*$/, '').replace(/\/$/, ''),
     description: shorten(description),
-    employees: employees ? parseInt(employees[1].replace(/,/g, ''), 10) : parseCompanySize(content)?.employees || null,
+    employees: employees ? headcount(employees[1]) : parseCompanySize(content)?.employees || null,
     employeesRange: parseCompanySize(content)?.range || null,
     revenue: parseRevenue(content),
   };
@@ -399,4 +408,4 @@ async function findLinkedInIndustry(companyName) {
   return null;
 }
 
-module.exports = { findCompanyProfile, parseTavilyProfile, fullerNameProfiles, matchScore, companyKey, findLinkedInIndustry, parseRevenue, parseCompanySize, siteResemblesName, notOfficial, DATA_VENDOR_SITE };
+module.exports = { findCompanyProfile, parseTavilyProfile, fullerNameProfiles, matchScore, companyKey, findLinkedInIndustry, parseRevenue, parseCompanySize, parseLinkedInCompany, parseGenericLinkedIn, siteResemblesName, notOfficial, DATA_VENDOR_SITE };
