@@ -9,6 +9,7 @@
 // for companies hiring several IT roles) becomes "Extended Team"; it is not an
 // offshore request. Safe to run on every deploy. DRY_RUN=1 lists only.
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { isSalesLead } = require('../src/lib/salesLeads');
 
 const OFFSHORE = /\b(offshore|nearshore|team in india|india[- ]based (team|developers|engineers)|global capability cent(er|re)|offshore development cent(er|re)|odc|outsourc\w+ (to|in) (india|another country|abroad))\b/i;
@@ -45,7 +46,7 @@ function relabelled(signals) {
 async function main() {
   // Old label inside saved summaries, on any lead (funded leads keep it in
   // "Maps to Amzur services" even when their main service is another one).
-  const labelled = (await prisma.lead.findMany({ select: { id: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const labelled = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   let summaries = 0;
   for (const lead of labelled) {
     const signals = relabelled(lead.signals);

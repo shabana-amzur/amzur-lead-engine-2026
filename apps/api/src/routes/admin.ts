@@ -5,6 +5,8 @@ import { signedInUser } from '../lib/signedInUser';
 const { isAdmin } = require('../lib/apiAccess');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { ONLINE_MS } = require('../lib/signIns');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { allLeads } = require('../lib/allLeads');
 
 // Admin only (user, 2026-12-08: "as admin I want to check who is logging and
 // their time of logins. Only I want to access it"): ADMIN_EMAILS in
@@ -53,7 +55,7 @@ router.get('/sign-ins', async (req: Request, res: Response) => {
     // follow-up, notes, Apollo reveals ...), with their last action.
     const known = new Set(people.map((p) => p.email.toLowerCase()));
     const earlier = new Map<string, { email: string; lastAction: string; lastActionAt: string; actions: number }>();
-    const leads = await prisma.lead.findMany({ select: { companyName: true, signals: true } });
+    const leads = await allLeads(prisma);
     for (const lead of leads) {
       for (const entry of ((lead.signals as any)?.activity || []) as any[]) {
         const email = String(entry?.by || '').toLowerCase();

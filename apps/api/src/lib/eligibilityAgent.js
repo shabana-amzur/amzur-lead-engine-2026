@@ -46,6 +46,7 @@ const { boardWorkLocation } = require('./boardWorkLocation');
 const { checkIcp } = require('./icp');
 const { isSalesLead } = require('./salesLeads');
 const { restoredByTeam } = require('./notRelevant');
+const { allLeads, newestFirst } = require('./allLeads');
 
 // 2: the buyer check names what the organisation sells first (v1 passed SaaS
 // companies such as Knack, Aircall and Prove as "private companies", 2026-12-06).
@@ -442,10 +443,7 @@ async function inBatches(items, size, task, until) {
  * by: leads left over are checked by the next scan) and by scripts/validate-leads.js.
  */
 async function validatePendingLeads(prisma, { limit = 40, force = false, ids = null, dryRun = false, until = null, log = console.log } = {}) {
-  const leads = await prisma.lead.findMany({
-    where: ids ? { id: { in: ids } } : undefined,
-    orderBy: { discoveredAt: 'desc' },
-  });
+  const leads = ids ? await prisma.lead.findMany({ where: { id: { in: ids } }, orderBy: { discoveredAt: 'desc' } }) : (await allLeads(prisma)).sort(newestFirst);
   const due = leads.filter((lead) => (ids ? lead.signals?.leadType !== 'inbound_form' : needsCheck(lead, { force }))).slice(0, limit);
   const result = { due: due.length, checked: 0, failed: 0, outOfTime: false, verdicts: { eligible: 0, needs_review: 0, not_eligible: 0 } };
   if (dryRun) {

@@ -5,6 +5,7 @@
 // stored on the lead, so it isn't fetched again. Only the stack is changed.
 // DRY_RUN=1 prints the changes only.
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { findRequirementDetails } = require('../src/lib/requirementDetails');
 const { jobBoardOf, techStack } = require('../src/lib/jobBoard');
 const { isSalesLead } = require('../src/lib/salesLeads');
@@ -30,7 +31,7 @@ async function stackOf(lead) {
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     return s.requirement && s.requirement.kind === 'job' && !Array.isArray(s.requirement.stack) && jobBoardOf(s.tavilyUrl);

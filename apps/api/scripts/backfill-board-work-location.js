@@ -5,6 +5,7 @@
 // Each lead is tried once (signals.boardWorkLocationChecked).
 // DRY_RUN=1 prints the changes only.
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { boardWorkLocation } = require('../src/lib/boardWorkLocation');
 const { jobBoardOf } = require('../src/lib/jobBoard');
 const { isSalesLead } = require('../src/lib/salesLeads');
@@ -14,7 +15,7 @@ const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     const mode = s.eligibility?.workLocation?.mode;

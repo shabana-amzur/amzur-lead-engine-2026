@@ -1,4 +1,6 @@
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 if (process.env.VERCEL_ENV !== 'production') {
@@ -51,9 +53,13 @@ if (process.env.VERCEL_ENV === 'production') {
   // relevant with the reason, or deleted when they only got too old.
   // None of these use paid web search: enrich-companies.js (1 search credit
   // per lead) is run by hand only; scans enrich recent leads themselves.
+  // The scripts share the leads they read (src/lib/allLeads.js), or each would download all of them.
+  const leadsFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'leads-'));
+  const env = { ...process.env, LEADS_CACHE_FILE: path.join(leadsFolder, 'leads') };
   for (const script of ['remove-netsuite-providers.js', 'remove-non-buyer-leads.js', 'remove-invalid-linkedin-leads.js', 'dedupe-leads.js', 'remove-vendor-selected-leads.js', 'remove-large-enterprise-leads.js', 'fix-directory-websites.js', 'backfill-industry.js', 'backfill-posted-date.js', 'backfill-geography.js', 'backfill-service-names.js', 'backfill-linkedin-service.js', 'backfill-extended-team.js', 'backfill-open-it-roles.js', 'backfill-job-stack.js', 'backfill-board-work-location.js', 'refresh-delivery-options.js', 'resolve-news-links.js', 'capture-post-snapshots.js', 'remove-hidden-leads.js']) {
     const cleanup = spawnSync(process.execPath, [path.join(__dirname, script)], {
       cwd: path.join(repositoryRoot, 'apps', 'api'),
+      env,
       stdio: 'inherit',
     });
 
@@ -61,6 +67,8 @@ if (process.env.VERCEL_ENV === 'production') {
       console.warn(`${script} did not complete; continuing deploy.`);
     }
   }
+
+  fs.rmSync(leadsFolder, { recursive: true, force: true });
 
   process.exit(0);
 }

@@ -25,6 +25,7 @@ const WEEKLY_CREDITS = 100;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const industryConfig = require(path.join(__dirname, '..', 'config', 'industries.json'));
 const { isSalesLead } = require('./salesLeads');
+const { allLeads } = require('./allLeads');
 
 /** The company's website only when it was actually found (as on the lead page). */
 const verifiedWebsite = (signals) => signals.company?.website || signals.apollo?.company?.website || null;
@@ -120,7 +121,7 @@ function enrichedUpdate(lead, company, at) {
  */
 async function enrichNewLeads(prisma, { weeklyCredits = WEEKLY_CREDITS, perRun = 15, until = null, now = Date.now(), log = console.log } = {}) {
   if (!process.env.APOLLO_API_KEY) return { looked: 0, found: 0, creditsLeft: 0, skipped: 'APOLLO_API_KEY not set' };
-  const leads = await prisma.lead.findMany();
+  const leads = await allLeads(prisma);
   let creditsLeft = weeklyCredits - creditsUsedThisWeek(leads, now);
   const result = { looked: 0, found: 0, creditsLeft: Math.max(0, creditsLeft) };
   if (creditsLeft <= 0) return { ...result, skipped: 'weekly budget used' };

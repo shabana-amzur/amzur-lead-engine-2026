@@ -9,6 +9,7 @@
 // - a description that is the vendor's own blurb ("About CIENCE ...") is cleared.
 // Free (no searches). Safe to run repeatedly. DRY_RUN=1 lists the changes.
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { notOfficial, DATA_VENDOR_SITE, siteResemblesName } = require('../src/lib/companyProfile');
 const { companyKey } = require('./dedupe-leads');
 const { isSalesLead } = require('../src/lib/salesLeads');
@@ -40,7 +41,7 @@ function statedWebsite(company, companyName) {
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, website: true, outreachEmail: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   let changed = 0;
   for (const lead of leads) {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};

@@ -21,6 +21,7 @@ const apollo = require('./apollo');
 const { checkIcp } = require('./icp');
 const { shownInMainList } = require('./leadVisibility');
 const { isSalesLead } = require('./salesLeads');
+const { allLeads } = require('./allLeads');
 
 /** The company's website, when it was actually found (as on the lead page). */
 const websiteOf = (lead) => lead.signals?.company?.website || lead.signals?.apollo?.company?.website || null;
@@ -76,7 +77,7 @@ function websiteRecord(scan, at) {
  * @returns {Promise<{ looked: number, boards: number, websites: number, legacy: number, found?: number }>}
  */
 async function readTechStacks(prisma, { limit = 10, until = null, dryRun = false, log = console.log } = {}) {
-  const leads = await prisma.lead.findMany();
+  const leads = await allLeads(prisma);
   const result = { looked: 0, boards: 0, websites: 0, legacy: 0 };
   for (const lead of leadsToRead(leads).slice(0, limit)) {
     if (until && Date.now() > until) break;

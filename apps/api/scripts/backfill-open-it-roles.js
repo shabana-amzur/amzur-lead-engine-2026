@@ -25,6 +25,7 @@
 // their careers board too, with their skills, services and summary.
 // DRY_RUN=1 prints the changes only.
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { openItRoles, jobBoardOf, boardJobs } = require('../src/lib/jobBoard');
 const { itJobs, skillsFromJobs, servicesForRoles, MIN_FUNDED_IT_ROLES } = require('../src/lib/fundedCompanies');
 const { LOB_SERVICES } = require('../src/config/lobServices');
@@ -85,7 +86,7 @@ async function fundedFields(lead, s, counted) {
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, intentSignal: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     const roles = s.openItRoles && Array.isArray(s.openItRoles.roles) ? s.openItRoles.roles : null;

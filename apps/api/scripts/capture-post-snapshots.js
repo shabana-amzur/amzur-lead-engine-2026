@@ -3,6 +3,7 @@
 // "Verified" (2026-12-07), or whose screenshot failed. Only live posts; a
 // few per run (microlink.io free plan, about 50 a day).
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { captureLinkedInSnapshot } = require('../src/lib/postSnapshot');
 const { isWorkedOn } = require('../src/lib/followUp');
 const { isSalesLead } = require('../src/lib/salesLeads');
@@ -12,7 +13,7 @@ const LIMIT = Number(process.env.LIMIT || 10);
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     return s.leadType === 'linkedin_post' && isWorkedOn(lead) && !(s.postSnapshot && s.postSnapshot.id) && !(s.linkedinPost && s.linkedinPost.removed);

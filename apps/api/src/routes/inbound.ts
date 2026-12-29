@@ -25,6 +25,8 @@ const inbound = require('../lib/inbound');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const visitorCompany = require('../lib/visitorCompany');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { VISIT_DAYS } = require('../lib/visitRetention');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { contactIntent } = require('../lib/askIntent');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const apollo = require('../lib/apollo');
@@ -377,7 +379,7 @@ const CHANNEL_LABELS: Record<string, string> = {
 
 router.get('/visitors', async (req: Request, res: Response) => {
   try {
-    const days = Math.min(Math.max(parseInt(String(req.query.days), 10) || 30, 1), 90);
+    const days = Math.min(Math.max(parseInt(String(req.query.days), 10) || VISIT_DAYS, 1), VISIT_DAYS);
     const since = new Date(Date.now() - days * 86400000);
     const allVisits = await prisma.webVisit.findMany({
       where: { createdAt: { gte: since } },

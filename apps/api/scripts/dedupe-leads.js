@@ -4,6 +4,7 @@
 // kept, so the company stays in that list instead of coming back unmarked. Safe to run repeatedly; does nothing once clean.
 // DRY_RUN=1 lists what would be deleted without deleting.
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 // Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
 const { isWorkedOn } = require('../src/lib/followUp');
 const { markedNotRelevant, restoredByTeam, onlyExpired } = require('../src/lib/notRelevant');
@@ -42,9 +43,7 @@ async function main() {
 }
 
 async function dedupe(prisma) {
-  const leads = await prisma.lead.findMany({
-    select: { id: true, companyName: true, leadScore: true, discoveredAt: true, signals: true },
-  });
+  const leads = await allLeads(prisma);
 
   const groups = new Map();
   for (const lead of leads) {

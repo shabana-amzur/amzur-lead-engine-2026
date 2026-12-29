@@ -52,6 +52,8 @@ import { linkedInIntent } from '../lib/askIntent';
 import { fetchApifyLinkedIn } from '../lib/apifyLinkedIn';
 import { jobSearchRunning } from '../lib/scanRuns';
 import { linkedInTurn } from '../lib/linkedinTurns';
+import { deleteOldVisits } from '../lib/visitRetention';
+import { allLeads, allLeadKeys, highestScoreFirst } from '../lib/allLeads';
 import { fetchAmzurJobSearch, rememberBoards, NAME as AMZUR_JOB_SEARCH, PROVIDER as AMZUR_JOB_SEARCH_PROVIDER } from '../lib/amzurJobSearch';
 import { aiCompanyIndustry } from '../lib/companyIndustryAi';
 import { openItRoles, findCareersBoard } from '../lib/jobBoard';
@@ -1672,10 +1674,7 @@ export async function addLinkedInPostByHand({ url = '', text = '', author: autho
  * few at a time without depending on the deploy build. ~1 Tavily credit each.
  */
 export async function enrichExistingLeads(limit = 15) {
-  const leads = await prisma.lead.findMany({
-    select: { id: true, companyName: true, industry: true, website: true, hq: true, employees: true, signals: true },
-    orderBy: { leadScore: 'desc' },
-  });
+  const leads = (await allLeads(prisma)).sort(highestScoreFirst);
   const needs = (lead) => {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
     return {
@@ -1767,7 +1766,7 @@ export async function enrichExistingLeads(limit = 15) {
  * checked in the last 12 hours, up to `limit` per scan. Free.
  */
 export async function recheckJobPostings(limit = 25) {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, signals: true } });
+  const leads = await allLeads(prisma);
   const due = leads
     .filter((lead) => {
       const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
@@ -1808,7 +1807,7 @@ export async function recheckJobPostings(limit = 25) {
  * on the next scan.
  */
 export async function recheckLinkedInPosts(limit = 40) {
-  const leads = await prisma.lead.findMany({ select: { id: true, signals: true } });
+  const leads = await allLeads(prisma);
   const due = leads
     .filter((lead) => {
       const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
@@ -2472,7 +2471,7 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
 
   // Skip companies we already have. Compare by company name: job-board results
   // all share a domain (jobs.lever.co), so domains can't identify a company.
-  const existingLeads = await prisma.lead.findMany({ select: { companyName: true, signals: true } });
+  const existingLeads = await allLeadKeys(prisma);
   // Except one kept in Not relevant only because its posting ended: a new posting
   // from that company is new (2026-12-14). The old link stays skipped below.
   const seenCompanies = new Set(existingLeads.filter((lead) => !onlyExpired(lead)).map((lead) => companyKey(lead.companyName)));
@@ -3326,6 +3325,15 @@ export async function discoverLeads({ mode = 'full', only = null, startedBy = nu
     return { removed: [] };
   });
   if (netsuiteProviders.removed.length) console.log(`🚫 NetSuite providers moved to Not relevant: ${netsuiteProviders.removed.map((p) => p.name).join(', ')}`);
+
+  // Website visits older than 30 days (lib/visitRetention.js). A failure never fails the scan.
+  if (mode === 'full' && !only) {
+    const oldVisits = await deleteOldVisits(prisma).catch((error) => {
+      console.error('Deleting old website visits failed:', error.message);
+      return 0;
+    });
+    if (oldVisits) console.log(`🧹 ${oldVisits} website visits older than 30 days deleted`);
+  }
 
   // Email this scan's new leads to the marketing inboxes (lib/alerts.js): only
   // leads found by this scan, never earlier ones (decided 2026-12-03). A failed

@@ -5,6 +5,7 @@
 // nearshore lead saved before travel was noted. Only changed leads are saved.
 // DRY_RUN=1 prints the changes only.
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { deliveryOptions, travelQuote } = require('../src/lib/workLocation');
 const { postingFields } = require('../src/lib/boardWorkLocation');
 const { isSalesLead } = require('../src/lib/salesLeads');
@@ -14,7 +15,7 @@ const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   let updated = 0;
   for (const lead of leads) {
     const s = lead.signals || {};

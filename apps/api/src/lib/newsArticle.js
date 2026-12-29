@@ -9,6 +9,7 @@
 const axios = require('axios');
 const { searchWeb } = require('./searchProviders');
 const { isSalesLead } = require('./salesLeads');
+const { allLeads, newestFirst } = require('./allLeads');
 
 const GOOGLE_NEWS = /^https?:\/\/news\.google\.com\//i;
 const hostOf = (url) => {
@@ -87,7 +88,7 @@ const findArticle = async (story, options) => (await findStory(story, options)).
 
 /** Leads with a Google News link and no article lookup yet, newest first. */
 async function resolveNewsLinks(prisma, { limit = 15, until = Infinity, search, gone, log = console.log } = {}) {
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, source: true, signals: true }, orderBy: { discoveredAt: 'desc' } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).sort(newestFirst).filter((lead) => !isSalesLead(lead));
   const todo = leads.filter((lead) => {
     const s = lead.signals || {};
     return GOOGLE_NEWS.test(s.tavilyUrl || '') && !s.articleChecked && s.sourceTitle;

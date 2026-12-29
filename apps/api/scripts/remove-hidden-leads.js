@@ -19,6 +19,7 @@
 // and open roles. Safe to run repeatedly. DRY_RUN=1 lists what would go.
 require('dotenv').config();
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { isWorkedOn } = require('../src/lib/followUp');
 const { checkIcp } = require('../src/lib/icp');
 const { listedOnDashboard, hiddenReason } = require('../src/lib/leadVisibility');
@@ -42,7 +43,7 @@ function teamTouched(lead) {
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany()).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   const hidden = leads.filter((lead) => !teamTouched(lead) && !listedOnDashboard(lead, checkIcp(lead)));
 
   if (hidden.length === 0) {

@@ -9,6 +9,7 @@
 // CommonJS so scripts and tests can use it.
 const { jobBoardOf } = require('./jobBoard');
 const { companyKey } = require('./dismissedLeads');
+const { allLeadKeys } = require('./allLeads');
 const { markedNotRelevant } = require('./notRelevant');
 const { classifyGeography, isOutsideRegion, regionAllows } = require('./geography');
 const { sapRole } = require('./linkedinFilters');
@@ -69,7 +70,7 @@ function notesFor(lead, postings, openUrls, now = new Date()) {
  * @returns {Promise<number>} postings noted
  */
 async function noteNewJobs(prisma, { postings, openUrls }, now = new Date()) {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } });
+  const leads = await allLeadKeys(prisma);
   let noted = 0;
   for (const lead of leads) {
     if (markedNotRelevant(lead)) continue;

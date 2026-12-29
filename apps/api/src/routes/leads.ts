@@ -50,6 +50,8 @@ const { netsuiteRelationship } = require('../lib/netsuiteRelationship');
 const { EXTENDED_LOBS } = require('../lib/extendedScore');
 const { isSalesLead, buildSalesLead, nextStepsStatus, cleanPerson, peopleOf, MAX_PEOPLE } = require('../lib/salesLeads');
 const { promptFor, parsePastedAnswer } = require('../lib/nextStepsPrompt');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { allLeads, highestScoreFirst } = require('../lib/allLeads');
 
 // A job posting's tech stack. Leads read before 2026-12-07 have none stored:
 // it comes from the stored posting text instead (title, summary, key bullets).
@@ -191,7 +193,9 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
 
     // The posting date lives in the signals JSON, so recency is filtered here
     // and pagination applied afterwards (lead volumes are small).
-    const everything = await prisma.lead.findMany({ where, orderBy: { leadScore: 'desc' } });
+    const everything = Object.keys(where).length
+      ? await prisma.lead.findMany({ where, orderBy: { leadScore: 'desc' } })
+      : (await allLeads(prisma)).sort(highestScoreFirst);
     // Leads the sales team added after a conversation (lib/salesLeads.js) have
     // their own page (view=sales) and are never in the found-opportunity lists.
     const salesLeads = everything.filter(isSalesLead);

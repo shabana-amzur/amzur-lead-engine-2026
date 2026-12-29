@@ -3,6 +3,7 @@
 // so it re-runs on every deploy and picks up rule changes. DRY_RUN=1 prints counts.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { leadGeography, linkedInGeography } = require(path.join(__dirname, '..', 'src', 'lib', 'geography.js'));
 const { isSalesLead } = require('../src/lib/salesLeads');
 
@@ -11,7 +12,7 @@ const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, hq: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   const counts = {};
   let changed = 0;
   for (const lead of leads) {

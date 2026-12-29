@@ -10,7 +10,7 @@ import CreditSignIn from '@/components/CreditSignIn';
 import { SIGN_IN_FOR_CREDITS, signedInForCredits } from '@/lib/marketingUser';
 import { regionLabel } from '@/lib/regions';
 
-const RANGES = [7, 30, 90];
+const RANGES = [7, 30];
 const PAGE_SIZE = 10;
 
 // Page numbers to show: first, last, and the current page with its neighbours.

@@ -7,7 +7,9 @@ const { isAdmin } = require('../lib/apiAccess');
 import { Response } from 'express';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { isJobSearch } = require('../lib/scanRuns');
+const { isJobSearch, scanTimes } = require('../lib/scanRuns');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { allLeads } = require('../lib/allLeads');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { jobSearchDue } = require('../lib/amzurJobSearch');
 
@@ -51,7 +53,8 @@ async function dailyScanGate(): Promise<
   { allowed: true; mode: 'full' | 'linkedin' } | { allowed: false; status: string; lastScanAt: Date }
 > {
   // The hourly job search is no scan: it doesn't hold one up or stand in for one.
-  const latest = (await prisma.scanRun.findMany({ orderBy: { startedAt: 'desc' }, take: 10 })).find((scan) => !isJobSearch(scan));
+  const scans: any[] = await scanTimes(prisma, new Date(Date.now() - 36 * 3600000));
+  const latest = scans.find((scan) => !isJobSearch(scan));
   if (!latest) return { allowed: true, mode: 'full' };
   const minutesSinceStart = (Date.now() - new Date(latest.startedAt).getTime()) / 60000;
   if (!latest.completedAt && minutesSinceStart < IN_PROGRESS_WINDOW_MINUTES) {
@@ -59,10 +62,7 @@ async function dailyScanGate(): Promise<
   }
   if (ALLOW_EXTRA_SCANS) return { allowed: true, mode: 'full' };
 
-  const recent = await prisma.scanRun.findMany({
-    where: { completedAt: { not: null }, startedAt: { gte: new Date(Date.now() - 36 * 3600000) } },
-    orderBy: { startedAt: 'desc' },
-  });
+  const recent = scans.filter((scan) => scan.completedAt);
   const today = scanDay(new Date());
   const todays = recent.filter((scan) => !isJobSearch(scan) && scanDay(scan.startedAt) === today);
   const modeOf = (scan: any) => (scan.sources && scan.sources.__mode === 'linkedin' ? 'linkedin' : 'full');
@@ -293,7 +293,7 @@ router.get('/searches/performance', async (req, res: Response) => {
     const { searchPerformance } = require('../lib/searchPerformance');
     const [scanRuns, leads] = await Promise.all([
       prisma.scanRun.findMany({ where: { startedAt: { gte: since }, completedAt: { not: null } }, select: { startedAt: true, sources: true } }),
-      prisma.lead.findMany({ where: { discoveredAt: { gte: since } } }),
+      allLeads(prisma).then((all: any[]) => all.filter((lead) => new Date(lead.discoveredAt) >= since)),
     ]);
     const searches = searchPerformance({ catalog: await searchCatalog(), scanRuns, leads });
     res.json({ days, since, scans: scanRuns.length, searches });

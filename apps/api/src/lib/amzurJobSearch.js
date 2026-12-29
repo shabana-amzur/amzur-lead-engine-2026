@@ -23,6 +23,7 @@ const { contractPosting } = require('./staffing');
 const { NETSUITE_TITLE } = require('./netsuiteHiring');
 const { classifyHiring } = require('./hiringType');
 const { noteNewJobs } = require('./newJobs');
+const { allLeadKeys } = require('./allLeads');
 
 const NAME = 'Amzur-job-search API';
 const PROVIDER = 'amzur-job-search';
@@ -93,7 +94,7 @@ async function rememberBoards(prisma, items, source) {
  * the same company and doesn't become a second lead.
  */
 async function rememberLeadBoards(prisma) {
-  const leads = await prisma.lead.findMany({ select: { companyName: true, signals: true } });
+  const leads = await allLeadKeys(prisma);
   const items = [];
   for (const lead of leads) {
     const s = lead.signals || {};

@@ -10,6 +10,7 @@
 // Safe to run repeatedly. DRY_RUN=1 lists what would be moved.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { markedNotRelevant, moveToNotRelevant, restoredByTeam } = require(path.join(__dirname, '..', 'src', 'lib', 'notRelevant.js'));
 const { classifyLinkedInPost } = require(path.join(__dirname, '..', 'src', 'lib', 'linkedinFilters.js'));
 // Leads the team is working on (verified, followed up) are never deleted here (2026-12-07).
@@ -32,7 +33,7 @@ const prisma = new PrismaClient();
 const dryRun = process.env.DRY_RUN === '1';
 
 async function main() {
-  const leads = await prisma.lead.findMany({ select: { id: true, companyName: true, lob: true, signals: true } });
+  const leads = await allLeads(prisma);
   // Leads the team marked not relevant stay in that list (not re-checked).
   const linkedInLeads = leads.filter((lead) => lead.signals && lead.signals.leadType === 'linkedin_post' && !markedNotRelevant(lead) && !isWorkedOn(lead) && !restoredByTeam(lead));
 

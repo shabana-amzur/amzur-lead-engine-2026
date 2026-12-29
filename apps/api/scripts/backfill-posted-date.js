@@ -4,6 +4,7 @@
 // deploy only processes new gaps. DRY_RUN=1 prints results without saving.
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
+const { allLeads } = require('../src/lib/allLeads');
 const { findPublishedDate } = require(path.join(__dirname, '..', 'src', 'lib', 'publishedDate.js'));
 const { isSalesLead } = require('../src/lib/salesLeads');
 
@@ -13,7 +14,7 @@ const CONCURRENCY = 8;
 
 async function main() {
   // Sales leads (src/lib/salesLeads.js) are the team's own: never changed here.
-  const leads = (await prisma.lead.findMany({ select: { id: true, companyName: true, signals: true } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => !isSalesLead(lead));
   const pending = leads.filter((lead) => {
     const signals = lead.signals && typeof lead.signals === 'object' ? lead.signals : {};
     return !signals.postedAtChecked;

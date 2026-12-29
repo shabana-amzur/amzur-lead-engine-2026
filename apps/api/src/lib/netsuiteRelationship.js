@@ -175,8 +175,9 @@ async function netsuiteProviderKeys(prisma) {
  */
 async function removeNetSuiteProviders(prisma, { dryRun = false, log = () => {} } = {}) {
   const { isWorkedOn } = require('./followUp');
+  const { allLeads } = require('./allLeads');
   // Sales leads (salesLeads.js) are the team's own: never judged here.
-  const leads = (await prisma.lead.findMany({ where: { lob: 'ERP' } })).filter((lead) => !isSalesLead(lead));
+  const leads = (await allLeads(prisma)).filter((lead) => lead.lob === 'ERP' && !isSalesLead(lead));
   const removed = [];
   const kept = [];
   for (const lead of leads) {

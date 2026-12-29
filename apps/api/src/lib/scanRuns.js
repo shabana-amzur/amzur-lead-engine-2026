@@ -11,4 +11,19 @@ async function jobSearchRunning(prisma, now = Date.now()) {
   return open.some(isJobSearch);
 }
 
-module.exports = { isJobSearch, jobSearchRunning };
+/**
+ * When the scans since `since` ran, newest first, and their mode: all that
+ * deciding the next scan needs. Asked every 10 minutes, so without each scan's
+ * full search counts (about 7 KB each).
+ */
+async function scanTimes(prisma, since) {
+  try {
+    return await prisma.$queryRaw`select id, "startedAt", "completedAt", jsonb_build_object('__mode', sources->'__mode') as sources
+      from "ScanRun" where "startedAt" >= ${since.toISOString().slice(0, 23)}::timestamp order by "startedAt" desc`;
+  } catch (error) {
+    console.warn('Reading the scan times failed, reading the full records:', error.message);
+    return prisma.scanRun.findMany({ where: { startedAt: { gte: since } }, orderBy: { startedAt: 'desc' } });
+  }
+}
+
+module.exports = { isJobSearch, jobSearchRunning, scanTimes };
