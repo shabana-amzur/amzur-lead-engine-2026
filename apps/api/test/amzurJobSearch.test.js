@@ -17,6 +17,7 @@ function fakePrisma(boards = []) {
       },
       findMany: async ({ take, where }) => [...rows.values()].filter((r) => !where?.id?.in || where.id.in.includes(r.id)).filter((r) => r.active).sort((a, b) => (a.checkedAt ? +a.checkedAt : 0) - (b.checkedAt ? +b.checkedAt : 0)).slice(0, take),
       update: async ({ where, data }) => Object.assign(rows.get(where.id), data),
+      updateMany: async ({ where, data }) => (where.id.in.forEach((id) => Object.assign(rows.get(id), data)), { count: where.id.in.length }),
       count: async () => rows.size,
     },
   };
@@ -132,4 +133,25 @@ test('the hourly run is due an hour after the boards were last read', async () =
   assert.equal(isJobSearch({ sources: { __mode: 'linkedin' } }), false);
   assert.equal(isJobSearch({ sources: null }), false);
   assert.equal(await jobSearchRunning({ scanRun: { findMany: async () => [{ sources: {} }] } }, now), false);
+});
+
+test('boards with nothing new are saved together, not one database call each', async () => {
+  const now = new Date('2026-12-29T12:00:00Z');
+  const prisma = fakePrisma(Array.from({ length: 400 }, (_, i) => ({ id: `lever:c${i}`, kind: 'lever', slug: `c${i}`, company: `C${i}` })));
+  let calls = 0;
+  for (const name of ['update', 'updateMany']) {
+    const original = prisma.jobBoard[name];
+    prisma.jobBoard[name] = async (args) => (calls++, original(args));
+  }
+  const read = async (kind, slug) => {
+    if (slug === 'c0') return null; // unreadable
+    const job = { title: 'QA Engineer (Contract)', text: 'contract', url: 'https://jobs.lever.co/c1/1', postedAt: '2026-12-29T08:00:00Z' };
+    return slug === 'c1' ? [job] : Array.from({ length: Number(slug.slice(1)) % 7 }, () => ({ title: 'Office Manager', url: 'x', postedAt: '2026-12-01T00:00:00Z' }));
+  };
+  const { boards, postings } = await checkBoards(prisma, { now, read });
+  assert.deepEqual([boards, postings.length], [400, 1]);
+  assert.equal(calls, 3); // unreadable, unchanged, and the one with a match
+  assert.ok([...prisma.rows.values()].every((row) => +row.checkedAt === +now));
+  assert.equal(prisma.rows.get('lever:c0').failures, 1);
+  assert.equal(prisma.rows.get('lever:c1').matches.length, 1);
 });

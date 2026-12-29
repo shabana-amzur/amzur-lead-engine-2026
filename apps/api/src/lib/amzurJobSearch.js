@@ -125,6 +125,31 @@ async function greenhouseName(slug) {
 }
 
 /**
+ * Save what a check found with as few database calls as possible: the database
+ * plan counts every call, and one per board (up to 400 an hour) probably helped use up the
+ * month's allowance (2026-12-29). Boards whose saved row changes the same way are
+ * updated together; only a board with new or removed matches, or a newly learned
+ * company name, gets a call of its own.
+ * @param {{ id: string, data: object }[]} checked
+ */
+async function saveChecked(prisma, checked) {
+  const together = new Map();
+  const single = [];
+  for (const { id, data } of checked) {
+    if ('matches' in data || 'company' in data) {
+      single.push({ id, data });
+      continue;
+    }
+    const key = JSON.stringify(data);
+    if (!together.has(key)) together.set(key, { ids: [], data });
+    together.get(key).ids.push(id);
+  }
+  const failed = (error) => console.error(`${NAME}: checked boards not saved:`, error.message);
+  for (const { ids, data } of together.values()) await prisma.jobBoard.updateMany({ where: { id: { in: ids } }, data }).catch(failed);
+  for (const { id, data } of single) await prisma.jobBoard.update({ where: { id }, data }).catch(failed);
+}
+
+/**
  * Read the boards due a check and return the new postings that matched.
  * @param {import('@prisma/client').PrismaClient} prisma
  * @param {{ limit?: number, now?: Date, read?: typeof boardJobs, timeLimitMs?: number }} [options]
@@ -140,6 +165,7 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
   const postings = [];
   // Every posting open now, per board: notes on postings since taken down are removed.
   const openUrls = new Map();
+  const checked = [];
   let unreadable = 0;
   let next = 0;
   async function worker() {
@@ -150,7 +176,7 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
       if (!jobs) {
         unreadable++;
         const failures = board.failures + 1;
-        await prisma.jobBoard.update({ where: { id: board.id }, data: { checkedAt: now, failures, active: failures < MAX_FAILURES } }).catch(() => {});
+        checked.push({ id: board.id, data: { checkedAt: now, failures, active: failures < MAX_FAILURES } });
         continue;
       }
       const knownName = board.company || (board.kind === 'greenhouse' && (await greenhouseName(board.slug))) || null;
@@ -176,23 +202,21 @@ async function checkBoards(prisma, { limit = BOARDS_PER_SCAN, now = new Date(), 
       const kept = earlier.filter((match) => open.has(match.url) || new Date(match.postedAt).getTime() > now.getTime() - 2 * OVERLAP_MS);
       // Hundreds of boards with full job texts: keep only those the scan reads again.
       if (!matches.length) forgetBoard(board.kind, board.slug);
-      await prisma.jobBoard
-        .update({
-          where: { id: board.id },
-          data: {
-            checkedAt: now,
-            failures: 0,
-            ...(knownName ? { company: knownName } : {}),
-            openJobs: jobs.length,
-            ...(matches.length || kept.length !== earlier.length
-              ? { matches: [...matches.map(({ text, companyKnown, directContract, ...rest }) => rest), ...kept] }
-              : {}),
-          },
-        })
-        .catch(() => {});
+      const matchesChanged = matches.length || kept.length !== earlier.length;
+      checked.push({
+        id: board.id,
+        data: {
+          checkedAt: now,
+          failures: 0,
+          ...(knownName && knownName !== board.company ? { company: knownName } : {}),
+          // The count is for reference only: refreshed when the matches change, not for its own sake.
+          ...(matchesChanged ? { openJobs: jobs.length, matches: [...matches.map(({ text, companyKnown, directContract, ...rest }) => rest), ...kept] } : {}),
+        },
+      });
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  await saveChecked(prisma, checked);
   return { boards: next, leftOver: due.length - next, unreadable, postings, openUrls };
 }
 
